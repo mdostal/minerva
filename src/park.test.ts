@@ -107,7 +107,7 @@ test("parkRun round-trip: bundle carries every file, portable paths, and a pushe
   // questions.yaml: the pending human question survives.
   const questions = yamlParse(readFileSync(join(out, "questions.yaml"), "utf8"));
   assert.equal(questions.pending.length, 1);
-  assert.equal(questions.pending[0].id, getQuestions({ run_id: runId, channel: "human" }).questions[0].id);
+  assert.equal(questions.pending[0].id, (getQuestions({ run_id: runId, channel: "human" }) as { questions: { id: string }[] }).questions[0]!.id);
 
   // transcript.jsonl: byte copy of the run's transcript, with the start turn in it.
   const { entries } = readTranscript(runId);

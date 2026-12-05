@@ -6,12 +6,17 @@
 import { lstatSync } from "node:fs";
 import { basename, join } from "node:path";
 import { claimResume, readResumeBundle, restoreWorkspace } from "./resume-workspace.ts";
+import {
+  isValidAnswerValue, questionsPath, readStagedAnswers, serializeQuestions, writePlanEdit, writeStagedFile,
+  type AnswerValue,
+} from "./staged-input.ts";
 import { MinervaError } from "./errors.ts";
 import {
   allocateRun,
   importParkedRun,
   parseTranscript,
   readRunRecord,
+  readTranscript,
   updateRunRecord,
   mutateRunRecord,
   isTerminalStatus,
@@ -22,6 +27,7 @@ import {
   updateRunMetricsDriver,
   appendTranscriptTurn,
   type TranscriptTurnKind,
+  type TranscriptEntry,
   type Question,
   type Channel,
   type RunRecord,
@@ -240,6 +246,7 @@ export interface TurnLog {
   kind?: TranscriptTurnKind;
   question_id?: string;
   answer?: string;
+  answers?: TranscriptEntry["answers"];
 }
 
 export async function recordTurn(runId: string, rawResult: string, turn?: TurnLog): Promise<void> {
@@ -591,10 +598,6 @@ interface Answer {
   answer: string | string[];
 }
 
-function isValidAnswerValue(value: unknown): value is string | string[] {
-  return typeof value === "string" || (Array.isArray(value) && value.every((v) => typeof v === "string"));
-}
-
 // Exported for docs-contract.test.ts, which checks the documented submitAnswers example against it.
 export function isAnswerArray(value: unknown): value is Answer[] {
   return (
@@ -603,15 +606,6 @@ export function isAnswerArray(value: unknown): value is Answer[] {
       (a) => a && typeof a === "object" && typeof (a as any).question_id === "string" && isValidAnswerValue((a as any).answer),
     )
   );
-}
-
-// Undo a mark-answered after its resumed turn failed: the question goes back to pending and the
-// run back to waiting_on_human (what recordTurn set when it surfaced the question), so a later
-// answer can advance it again.
-function restorePendingQuestion(runId: string, questionId: string): void {
-  const current = readRunRecord(runId);
-  const questions = current.questions.map((q) => (q.id === questionId ? { ...q, status: "pending" as const } : q));
-  updateRunRecord(runId, { questions, status: "waiting_on_human" });
 }
 
 function suppliedAnswer(params: Record<string, unknown>, method: string): { channel: Channel; answer: Answer } {
@@ -661,35 +655,129 @@ export async function submitAnswers(params: Record<string, unknown>): Promise<Re
     );
   }
 
-  await driveAnswer(record, question, answer.answer);
+  await driveAnswers(record, () => [{ question, value: answer.answer }]);
   return { result: {} };
 }
 
-async function driveAnswer(
+type ResolvedAnswer = { question: Question; value: AnswerValue };
+
+function stagingRunId(params: Record<string, unknown>): string {
+  if (typeof params.run_id !== "string") {
+    throw new MinervaError("VALIDATION_FAILED", "Staging requires a string run_id");
+  }
+  return params.run_id;
+}
+
+function ensureWaiting(record: RunRecord): void {
+  if (record.status !== "waiting_on_human") {
+    throw new MinervaError("NOT_READY", `Run ${record.run_id} is ${record.status}, expected waiting_on_human`);
+  }
+}
+
+function editStaging(params: Record<string, unknown>, edit: (record: RunRecord, question: Question) => void) {
+  const runId = stagingRunId(params);
+  const { question_id: id, channel } = params;
+  if (typeof id !== "string" || (channel !== "agent" && channel !== "human")) {
+    throw new MinervaError("VALIDATION_FAILED", 'Staging requires question_id and channel "agent" or "human"');
+  }
+  mutateRunRecord(runId, (record) => {
+    ensureWaiting(record);
+    if (record.claimed_by) throw new MinervaError("NOT_READY", `Run ${runId} is claimed for resume`);
+    edit(record, pendingQuestion(record, id, channel));
+    return null;
+  });
+  return { run_id: runId, question_id: id };
+}
+
+export function stageAnswer(params: Record<string, unknown>): Record<string, unknown> {
+  const { answer } = params;
+  if (!isValidAnswerValue(answer)) throw new MinervaError("VALIDATION_FAILED", "Expected a string or string array answer");
+  return editStaging(params, (record, question) => {
+    const answers = readStagedAnswers(record);
+    answers.set(question.id, answer);
+    writeStagedFile(questionsPath(record), serializeQuestions(record, answers));
+  });
+}
+
+export function stageEdit(params: Record<string, unknown>): Record<string, unknown> {
+  const { path, content } = params;
+  if (typeof path !== "string" || typeof content !== "string") {
+    throw new MinervaError("VALIDATION_FAILED", "Expected a plan-state path and string content");
+  }
+  return editStaging(params, (record) => {
+    const root = record.park ? join(record.park.bundle_path, "plan-state") : record.state_path;
+    writePlanEdit(root, path, content);
+  });
+}
+
+function selectStaged(record: RunRecord): ResolvedAnswer[] {
+  ensureWaiting(record);
+  const staged = readStagedAnswers(record);
+  const answers = record.questions.flatMap((question) => {
+    const value = staged.get(question.id);
+    return value === undefined ? [] : [{ question, value }];
+  });
+  if (!answers.length) throw new MinervaError("VALIDATION_FAILED", "No staged answers to submit");
+  return answers;
+}
+
+export async function submitStaged(params: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const runId = stagingRunId(params);
+  let record: RunRecord | undefined;
+  try {
+    record = readRunRecord(runId);
+  } catch (error) {
+    if (!(error instanceof MinervaError) || error.code !== "NOT_FOUND") throw error;
+  }
+  if (!record || record.park) {
+    return resumeBundle(params, selectStaged, true);
+  }
+  await driveAnswers(record, selectStaged, () => readTranscript(runId).entries, true);
+  const current = readRunRecord(runId);
+  return { run_id: runId, status: current.status, resumed_from: current.resumed_from };
+}
+
+async function driveAnswers(
   record: RunRecord,
-  question: Question,
-  answer: Answer["answer"],
-  replayPrompt?: (answer: string) => string,
+  select: (current: RunRecord) => ResolvedAnswer[],
+  replayEntries?: () => TranscriptEntry[],
+  staged = false,
 ): Promise<void> {
   const runId = record.run_id;
-  const questionId = question.id;
   const turnDriver = driverForRecord(record);
+  let answers!: ResolvedAnswer[];
+  let ids!: Set<string>;
   mutateRunRecord(runId, (current) => {
-    if (current.claimed_by !== record.claimed_by || (current.claimed_by && !replayPrompt)) {
+    if (current.claimed_by !== record.claimed_by || (current.claimed_by && !replayEntries)) {
       throw new MinervaError("NOT_READY", `Run ${runId} is claimed for resume`);
     }
     if (isTerminalStatus(current.status)) throw new MinervaError("NOT_READY", `Run ${runId} is already ${current.status}`);
-    pendingQuestion(current, questionId, question.channel);
+    answers = select(current);
+    for (const { question } of answers) pendingQuestion(current, question.id, question.channel);
+    ids = new Set(answers.map(({ question }) => question.id));
     return {
       status: "in_progress",
-      questions: current.questions.map((q) => q.id === questionId ? { ...q, status: "answered" as const } : q),
+      questions: current.questions.map((q) => ids.has(q.id) ? { ...q, status: "answered" as const } : q),
     };
   });
 
-  const answerPrompt = Array.isArray(answer) ? answer.join(", ") : answer;
+  const formatValue = (value: AnswerValue) => Array.isArray(value) ? value.join(", ") : value;
+  const first = answers[0]!;
+  const answerPrompt = staged
+    ? `Continue the plan using these staged answers: ${JSON.stringify(answers.map(({ question, value }) =>
+      ({ question_id: question.id, question: question.text, answer: value })))}`
+    : formatValue(first.value);
+  const replayPrompt = replayEntries && (() => replayContext(record, replayEntries(), first.question, answerPrompt, staged));
   let prompt = answerPrompt;
   let mode: RunRecord["resumed_from"];
-  const input = { cwd: record.workspace_path, qid: question.qid, ...toolTurnInput(record) };
+  const input = {
+    cwd: record.workspace_path,
+    qid: first.question.qid,
+    ...(staged && first.question.qid ? {
+      envelope_answers: answers.map(({ question, value }) => ({ qid: question.qid!, answer: value })),
+    } : {}),
+    ...toolTurnInput(record),
+  };
   let result: DriverResult;
   try {
     if (record.session_id || !replayPrompt) {
@@ -698,24 +786,29 @@ async function driveAnswer(
         if (replayPrompt) mode = "session";
       } catch (error) {
         if (!replayPrompt || !isMissingSession(error)) throw error;
-        prompt = replayPrompt(answerPrompt);
+        prompt = replayPrompt();
         result = await runTurnResumable(turnDriver, { ...input, sessionId: null, prompt });
         mode = "replay";
       }
     } else {
-      prompt = replayPrompt(answerPrompt);
+      prompt = replayPrompt();
       result = await runTurnResumable(turnDriver, { ...input, sessionId: null, prompt });
       mode = "replay";
     }
   } catch (err) {
-    restorePendingQuestion(runId, questionId);
+    mutateRunRecord(runId, (current) => ({
+      status: "waiting_on_human",
+      questions: current.questions.map((q) => ids.has(q.id) ? { ...q, status: "pending" as const } : q),
+    }));
     throw err;
   }
   recordDriverTurn(runId, result.route_decision, laneOf(result.route));
   updateRunRecord(runId, { session_id: result.session_id, ...(mode ? { resumed_from: mode } : {}) });
   await recordTurn(runId, result.raw_result, {
-    prompt, session_id: result.session_id, kind: "answer", question_id: questionId,
-    ...(mode === "replay" ? { answer: answerPrompt } : {}),
+    prompt, session_id: result.session_id, kind: "answer",
+    ...(staged
+      ? { answers: answers.map(({ question, value }) => ({ question_id: question.id, answer: value })) }
+      : { question_id: first.question.id, ...(mode === "replay" ? { answer: answerPrompt } : {}) }),
   });
   await autoAnswerLoop(runId);
   recordHumanEscalations(runId);
@@ -728,12 +821,15 @@ function isMissingSession(error: unknown): boolean {
     /no (?:conversation|session)(?: file)? found|(?:session|thread|conversation)\b[^\n]{0,180}\b(?:not found|does not exist)|could not find (?:a |the )?(?:session|thread)|no rollout found|SessionNotFoundError/i.test(error.message);
 }
 
-function replayContext(record: RunRecord, transcript: string, question: Question, answer: string): string {
-  const { entries } = parseTranscript(transcript);
+function replayContext(record: RunRecord, entries: TranscriptEntry[], question: Question, answer: string, staged: boolean): string {
   const answered = new Map(record.questions.filter((q) => q.status === "answered").map((q) => [q.id, q.text]));
-  const history = entries
-    .filter((entry) => entry.question_id && answered.has(entry.question_id))
-    .map((entry) => ({ question: answered.get(entry.question_id!), answer: (typeof entry.answer === "string" ? entry.answer : entry.prompt).slice(0, 500) }))
+  const history = entries.flatMap((entry) =>
+    (Array.isArray(entry.answers) ? entry.answers : [{ question_id: entry.question_id, answer: entry.answer ?? entry.prompt }])
+      .filter((item) => item && item.question_id && answered.has(item.question_id) && isValidAnswerValue(item.answer))
+      .map((item) => ({
+        question: answered.get(item.question_id!),
+        answer: typeof item.answer === "string" ? item.answer.slice(0, 500) : item.answer,
+      })))
     .slice(-30);
   const recent = entries.slice(-6).map((entry) => ({
     turn: entry.turn,
@@ -742,14 +838,14 @@ function replayContext(record: RunRecord, transcript: string, question: Question
   }));
   return [
     "Continue a parked planning run from this restored workspace. Read the existing plan state before editing.",
-    "Use the supplied answer to continue the plan. Do not implement the plan or restart completed work.",
+    staged ? "Use the staged answers to continue the plan. Do not implement the plan or restart completed work."
+      : "Use the supplied answer to continue the plan. Do not implement the plan or restart completed work.",
     `Plan state directory: ${record.state_path}`,
     `Original idea: ${(record.idea ?? "").slice(0, 6000)}`,
     `Original planning instructions: ${(entries[0]?.prompt ?? "").slice(0, 6000)}`,
     `Previously answered questions: ${JSON.stringify(history)}`,
     `Recent transcript excerpts: ${JSON.stringify(recent)}`,
-    `Current question: ${question.text}`,
-    `Supplied answer: ${answer}`,
+    ...(staged ? [answer] : [`Current question: ${question.text}`, `Supplied answer: ${answer}`]),
   ].join("\n\n");
 }
 
@@ -772,8 +868,18 @@ function restoredSession(record: RunRecord): string | null {
 
 export async function resumeRun(params: Record<string, unknown>): Promise<Record<string, unknown>> {
   const { channel, answer } = suppliedAnswer(params, "resumeRun");
+  return resumeBundle(params, (record) => [{ question: pendingQuestion(record, answer.question_id, channel), value: answer.answer }]);
+}
+
+async function resumeBundle(
+  params: Record<string, unknown>,
+  select: (record: RunRecord) => ResolvedAnswer[],
+  staged = false,
+): Promise<Record<string, unknown>> {
   const bundle = readResumeBundle(params);
-  const question = pendingQuestion(bundle.record, answer.question_id, channel);
+  const answers = select(staged ? { ...bundle.record, park: { bundle_path: bundle.path,
+    parked_at: bundle.parkedAt, branch: bundle.pointer.branch, head_sha: bundle.pointer.head_sha,
+    pushed: bundle.pointer.pushed } } : bundle.record);
   const allowed = resolveAllowedTargetRepos();
   if (allowed && !isTargetRepoAllowed(bundle.pointer.repo, allowed)) {
     throw new MinervaError("VALIDATION_FAILED", "Park bundle workspace repo is outside MINERVA_ALLOWED_TARGET_REPOS");
@@ -803,7 +909,7 @@ export async function resumeRun(params: Record<string, unknown>): Promise<Record
       record.session_id = restoredSession(record);
       importParkedRun(record, bundle.transcript, bundle.force);
       imported = true;
-      await driveAnswer(record, question, answer.answer, (value) => replayContext(record, bundle.transcript, question, value));
+      await driveAnswers(record, staged ? select : () => answers, () => parseTranscript(bundle.transcript).entries, staged);
     } finally {
       try {
         lease.release();

@@ -328,6 +328,7 @@ export interface DriverInput {
   // the one actually answered rather than the one the session pointer happens to name. Drivers
   // without envelope questions ignore it.
   qid?: string;
+  envelope_answers?: { qid: string; answer: string | string[] }[];
   // PANT-1248: the workspace-relative dir the run's tool surfaces question envelopes in (its
   // descriptor's question_source). Absent => plugin-hive's .pHive/questions. Drivers without
   // envelope questions ignore it.
@@ -1070,16 +1071,25 @@ export function decodeEnvelopePointer(sessionId: string): EnvelopePointer | null
 // now fully consumable (closure invariant satisfied), so the caller knows whether to re-dispatch
 // the skill or just surface the next question with no new live call.
 export function writeAnswerOntoEnvelope(envelopePath: string, qid: string, answer: string): boolean {
+  return writeAnswersOntoEnvelope(envelopePath, [{ qid, answer }]);
+}
+
+function writeAnswersOntoEnvelope(
+  envelopePath: string,
+  answers: NonNullable<DriverInput["envelope_answers"]>,
+): boolean {
   const raw = readFileSync(envelopePath, "utf8");
   const parsed = parseYaml(raw) as any;
   if (!parsed || !Array.isArray(parsed.questions)) {
-    throw new Error(`Envelope at ${envelopePath} is malformed -- cannot write answer for qid ${qid}`);
+    throw new Error(`Envelope at ${envelopePath} is malformed -- cannot write answers`);
   }
-  const question = parsed.questions.find((q: any) => q && q.qid === qid);
-  if (!question) {
-    throw new Error(`Envelope at ${envelopePath} has no question with qid ${qid}`);
+  for (const { qid, answer } of answers) {
+    const question = parsed.questions.find((q: any) => q && q.qid === qid);
+    if (!question) {
+      throw new Error(`Envelope at ${envelopePath} has no question with qid ${qid}`);
+    }
+    question.answer = answer;
   }
-  question.answer = answer;
 
   const closureSatisfied = parsed.questions.every((q: any) => !q.required || (q.answer !== null && q.answer !== undefined));
   if (closureSatisfied) {
@@ -1112,7 +1122,7 @@ export class ForkedHiveDriver implements Driver {
     // PANT-923: answer the question the caller actually answered. The pointer names only the
     // first question of the surfaced set; any sibling of that envelope may be the one answered.
     const target = input.qid ? { ...pointer, qid: input.qid } : pointer;
-    return this.answerAndContinue(input.cwd, target, input.prompt, input.questions_dir);
+    return this.answerAndContinue(input.cwd, target, input.envelope_answers ?? [{ qid: target.qid, answer: input.prompt }], input.questions_dir);
   }
 
   protected async dispatchFresh(cwd: string, skillPrompt: string, questionsDir?: string): Promise<DriverResult> {
@@ -1131,10 +1141,10 @@ export class ForkedHiveDriver implements Driver {
   private async answerAndContinue(
     cwd: string,
     pointer: EnvelopePointer,
-    answerText: string,
+    answers: NonNullable<DriverInput["envelope_answers"]>,
     questionsDir?: string,
   ): Promise<DriverResult> {
-    const closureSatisfied = writeAnswerOntoEnvelope(pointer.envelopePath, pointer.qid, answerText);
+    const closureSatisfied = writeAnswersOntoEnvelope(pointer.envelopePath, answers);
     if (!closureSatisfied) {
       // A required sibling question in the SAME envelope is still unanswered -- surface it with
       // no new live dispatch at all.

@@ -196,6 +196,7 @@ export interface TranscriptEntry {
   kind?: TranscriptTurnKind;
   question_id?: string;
   answer?: string;
+  answers?: { question_id: string; answer: string | string[] }[];
 }
 
 export function minervaHome(): string {
@@ -453,6 +454,7 @@ export function appendTranscriptTurn(
       ...(entry.kind ? { kind: entry.kind } : {}),
       ...(entry.question_id ? { question_id: entry.question_id } : {}),
       ...(typeof entry.answer === "string" ? { answer: entry.answer } : {}),
+      ...(entry.answers ? { answers: entry.answers } : {}),
     };
     const prefix = existing.length > 0 && !existing.endsWith("\n") ? "\n" : "";
     const fd = openSync(path, "a");

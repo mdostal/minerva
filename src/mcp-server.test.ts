@@ -61,7 +61,7 @@ after(async () => {
   if (previousSeedRepo) process.env.MINERVA_SEED_REPO = previousSeedRepo; else delete process.env.MINERVA_SEED_REPO;
 });
 
-test("listTools returns all 9 ABI methods as real MCP tools with names + descriptions + schemas", async () => {
+test("listTools returns all ABI methods as real MCP tools with names + descriptions + schemas", async () => {
   const { tools } = await client.listTools();
   const names = tools.map((t) => t.name).sort();
   assert.deepEqual(names, [
@@ -71,9 +71,15 @@ test("listTools returns all 9 ABI methods as real MCP tools with names + descrip
     "getOutput",
     "getQuestions",
     "getRunStatus",
+    "listPending",
     "listRuns",
+    "parkRun",
+    "resumeRun",
+    "stageAnswer",
+    "stageEdit",
     "startRun",
     "submitAnswers",
+    "submitStaged",
   ]);
   for (const tool of tools) {
     assert.ok(tool.description && tool.description.length > 0, `${tool.name} needs a real description`);

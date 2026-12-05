@@ -257,8 +257,7 @@ echo '{"method":"getQuestions","params":{"run_id":"<run_id>","channel":"human"}}
 
 Submit an answer to a pending question, advancing the run.
 
-**This is the only ABI method that advances a run past a question it has surfaced.** Between
-calls, nothing moves in the background. Within a `startRun` or `submitAnswers` call, though,
+Between calls, nothing moves in the background. Within a drive call,
 Minerva auto-answers routine gate questions in-process from the run's plan defaults (see
 [Configuration](configuration.md)) until it hits a question with no default, the run
 completes, or `max_auto_answers` (default `40`) answers have been given. With plan-defaults
@@ -451,6 +450,48 @@ npx tsx bin/minerva.ts metrics
     `lane` when the turn resolved a route.
 
 ---
+
+## `parkRun`
+
+Export a waiting run by UUID. Set `out` to choose a bundle directory. The workspace
+branch is pushed by default. Use `push: false` only when portability is unnecessary
+or the recorded workspace commit is already available to the destination.
+Returns `run_id`, `bundle_path`, `workspace`, `pending_questions` and `transcript_turns`.
+
+## `stageAnswer`
+
+Provide `run_id`, `question_id`, `channel` and `answer` (a string or array of
+strings). Saves or replaces one answer in `questions.yaml` without a driver turn.
+The question must be pending on that channel. Returns `{run_id, question_id}`.
+
+## `stageEdit`
+
+Provide `run_id`, `question_id`, `channel`, a relative plan-state `path` and string
+`content`. Writes the file without a driver turn and returns `{run_id, question_id}`.
+For a portable run this writes to the bundle's `plan-state/`.
+
+## `submitStaged`
+
+Provide either the local `run_id` or a copied `bundle` directory. Continues once
+with all staged answers, including answers added to `questions.yaml` by hand.
+Returns `{run_id, status, resumed_from?}`. With a bundle, `force: true` takes over
+an existing resume lease. `resumed_from` reports `session` or `replay` when known.
+
+## `resumeRun`
+
+Provide either `run_id` or `bundle`, a `channel` and exactly one
+`answers: [{question_id, answer}]` entry. Restores the workspace and continues
+with that answer. Returns `{run_id, status, resumed_from?}`. `force: true`
+takes over an existing resume lease.
+
+## `listPending`
+
+Read the board feed from the current `MINERVA_HOME`. The default includes runs
+waiting for input. Pass `all: true` to include every status. Returns
+`{runs, skipped}`. Each run includes `run_id`, `status`, `created_at`,
+`bundle_path`, `parked_at` and pending `questions` from both channels.
+The two bundle fields are null when there is no current bundle. `skipped`
+counts unreadable run records.
 
 ## Error codes
 

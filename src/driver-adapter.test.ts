@@ -118,3 +118,20 @@ test("Codex binds a resumed session to the restored workspace and reads its fina
   assert.equal(result.session_id, "thread-123");
   assert.equal(result.result, '{"question":"Which database?"}');
 });
+
+test("OpenCode extracts the pending question from its text part event", () => {
+  const question = '{"question":"SQLite or JSON?","suggested_channel":"human"}';
+  const stdout = [
+    { type: "step_start", sessionID: "ses-test", part: { type: "step-start" } },
+    { type: "text", sessionID: "ses-test", part: { type: "text", text: question } },
+    { type: "step_finish", sessionID: "ses-test", part: { type: "step-finish" } },
+  ].map((event) => JSON.stringify(event)).join("\n");
+  const turn = new OpencodeAdapter().parseTurnResult(stdout);
+  assert.equal(turn.session_id, "ses-test");
+  assert.equal(turn.result, question);
+});
+
+test("OpenCode continuation explicitly selects the restored workspace", () => {
+  const args = new OpencodeAdapter().formatTurnArgs("opencode/model", "ses-test", "Continue", [], "/tmp/restored");
+  assert.deepEqual(args.slice(-5), ["--dir", "/tmp/restored", "--session", "ses-test", "Continue"]);
+});

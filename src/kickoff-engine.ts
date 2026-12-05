@@ -729,6 +729,7 @@ function selectStaged(record: RunRecord): ResolvedAnswer[] {
 }
 
 export async function submitStaged(params: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (params.bundle !== undefined) return resumeBundle(params, selectStaged, true);
   const runId = stagingRunId(params);
   let record: RunRecord | undefined;
   try {

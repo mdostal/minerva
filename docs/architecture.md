@@ -35,9 +35,8 @@ one.
 
 ## No Autonomous Progress
 
-Minerva has no daemon and nothing polls or advances a run on its own. A run only moves when a
-caller invokes `submitAnswers` — that is the sole write path that lets the Kickoff+Plan Engine
-continue. `getRunStatus: in_progress` between calls does not mean work is happening in the
+Minerva has no daemon. A run waiting for input continues when a caller supplies an
+answer through `submitAnswers` or `resumeRun`, or sends staged answers through `submitStaged`. `getRunStatus: in_progress` between calls does not mean work is happening in the
 background; it means the run is **paused, awaiting the next drive call**. No component in this
 architecture should be built to expect, or wait for, autonomous movement between calls.
 
@@ -199,7 +198,7 @@ Method list (adapter-ABI-style: `capabilities` first, closed error enum, `abi_ve
 | `capabilities` | — | `{abi_version}` | Called once by any long-lived caller; declares the Minerva ABI version. |
 | `startRun` | `{idea: string, target_repo?: string, constraints?: object}` | `{run_id}` | `target_repo` present → worktree-off-`dev` case; absent → greenfield fresh-init case (AD-3). Allocates the workspace + `.pHive` state; begins kickoff+plan. Resolves REQ-01. |
 | `getQuestions` | `{run_id, channel: "agent" \| "human"}` | `{questions: Question[]}` | Returns pending questions whose **enforced** `channel` matches the request (REQ-03). Each question also carries the classifier's original `suggested_channel`/`confidence`/`reason` — see AD-2. |
-| `submitAnswers` | `{run_id, channel: "agent" \| "human", answers: Answer[]}` | `{result: {}}` | Rejects (`WRONG_CHANNEL`) an answer submitted on a channel that doesn't match the question's **enforced** channel (REQ-03 AC3). Resolves REQ-02. This is the only method that advances a run — see "No Autonomous Progress" above. |
+| `submitAnswers` | `{run_id, channel: "agent" \| "human", answers: Answer[]}` | `{result: {}}` | Rejects (`WRONG_CHANNEL`) an answer submitted on a channel that doesn't match the question's **enforced** channel (REQ-03 AC3). Resolves REQ-02. Continues immediately with one answer. |
 | `getRunStatus` | `{run_id}` | `{status: "in_progress" \| "waiting_on_human" \| "complete" \| "aborted"}` | Resolves REQ-06's status-visibility AC. `in_progress` between calls means paused, not "working." |
 | `getOutput` | `{run_id}` | `{epic: object}` or `NOT_READY` error | Only returns an artifact once the run is `complete` (REQ-04 AC3). |
 | `listRuns` | `{}` | `{runs: RunSummary[]}` | P1 / REQ-08. |
@@ -327,14 +326,26 @@ need completed runs retrievable. Resolves PRD GAP-03.
 pause/resume.**
 `getRunStatus` reports `waiting_on_human` for as long as the escalated question goes
 unanswered — indefinitely, with no auto-resolution. Because all durable run state lives on disk
-(see State Store above) and nothing advances a run except an explicit `submitAnswers` call (see
+(see State Store above) and a waiting run advances only on explicit submission (see
 "No Autonomous Progress"), a held run resuming after an arbitrary gap is not a special code
 path — it's the same resume-from-disk mechanism the run already uses between any two calls. The
 Risk-A spike (`docs/spike-plugin-hive-drivability-findings.md`) is what confirms this holds true
 for the underlying plugin-hive kickoff+plan engine, not just for Minerva's own wrapper state.
 *Alternative considered:* timeout-then-default-answer — rejected outright, not just deferred: it
 directly violates the hard exclusion against auto-approving or guessing. Resolves REQ-06 /
-PRD GAP-04.
+PRD GAP-04. See AD-6 for portable handoff.
+
+**AD-6 — Portable handoff and explicit continuation (amends AD-5).**
+A waiting run can export a portable bundle and push the workspace branch so the
+destination can restore the recorded commit. A resume lease protects the
+workspace while another process restores it. Minerva attempts the saved session
+and replays context from disk if it is missing. Staging answers or plan edits is
+disk-only. `submitStaged` explicitly advances the run with the staged answers.
+The original one-answer `submitAnswers` call remains available.
+
+Pantheon reads `minerva pending --json` for its board feed and owns runner
+enablement. Minerva's CLI and MCP use the same local dispatch methods. The
+workflow has no direct calls from Minerva to Consus or Delphi.
 
 ## PRD Gap Report — resolution status
 - GAP-01 (Q&A message schema) — **resolved**, see API Contract above.

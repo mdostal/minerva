@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parse, stringify } from "yaml";
 import { MinervaError } from "./errors.ts";
@@ -63,7 +63,12 @@ export function serializeQuestions(record: RunRecord, answers: Map<string, Answe
 export function writeStagedFile(path: string, content: string): void {
   const temp = join(dirname(path), `.minerva-stage-${randomUUID()}`);
   writeFileSync(temp, content, { flag: "wx", mode: 0o600 });
-  renameSync(temp, path);
+  try {
+    renameSync(temp, path);
+  } catch (error) {
+    unlinkSync(temp);
+    throw error;
+  }
 }
 
 export function writePlanEdit(root: string, path: string, content: string): void {

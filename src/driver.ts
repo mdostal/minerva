@@ -528,7 +528,7 @@ async function spawnRuntime(route: RuntimeRoute, cwd: string, args: string[], pa
 
 
 export interface RuntimeAdapter {
-  formatTurnArgs(model: string, sessionId: string | null, prompt: string, extraArgs?: string[]): string[];
+  formatTurnArgs(model: string, sessionId: string | null, prompt: string, extraArgs?: string[], cwd?: string): string[];
   parseTurnResult(stdout: string): TurnResult;
   formatBackgroundArgs(model: string, sessionId: string | null, prompt: string): string[];
   parseBackgroundDispatch(stdout: string): string;
@@ -757,7 +757,7 @@ export class OpencodeAdapter implements RuntimeAdapter {
 }
 
 export class CodexAdapter implements RuntimeAdapter {
-  formatTurnArgs(model: string, sessionId: string | null, prompt: string, extraArgs: string[] = []): string[] {
+  formatTurnArgs(model: string, sessionId: string | null, prompt: string, extraArgs: string[] = [], cwd?: string): string[] {
     const commonArgs = [
       "--json",
       "--model",
@@ -767,13 +767,23 @@ export class CodexAdapter implements RuntimeAdapter {
     ];
     const finalPrompt = schemaPrompt(prompt, extraArgs);
     if (sessionId) {
-      return ["exec", "resume", ...commonArgs, sessionId, finalPrompt];
+      // Codex otherwise restores the session's saved cwd, even when the child is
+      // spawned in a different checkout. --cd is an option of exec, before resume.
+      return ["exec", ...(cwd ? ["--cd", cwd] : []), "resume", ...commonArgs, sessionId, finalPrompt];
     }
     return ["exec", ...commonArgs, finalPrompt];
   }
 
   parseTurnResult(stdout: string): TurnResult {
-    return parseJsonEventTurnResult(stdout);
+    const result = parseJsonEventTurnResult(stdout);
+    for (const event of parseJsonLines(stdout).reverse()) {
+      const completed = event as { type?: string; item?: { type?: string; text?: string } } | null;
+      if (completed?.type === "item.completed" && completed.item?.type === "agent_message" &&
+          typeof completed.item.text === "string" && completed.item.text.trim()) {
+        return { ...result, result: completed.item.text };
+      }
+    }
+    return result;
   }
 
   formatBackgroundArgs(model: string, sessionId: string | null, prompt: string): string[] {
@@ -815,7 +825,7 @@ export class SpawnDriver implements Driver {
   private async turn(input: DriverInput): Promise<DriverResult> {
     const route = await resolveRuntimeRoute();
     const adapter = getAdapter(route.cli);
-    const args = adapter.formatTurnArgs(route.model, input.sessionId, input.prompt, classificationSchemaArgs());
+    const args = adapter.formatTurnArgs(route.model, input.sessionId, input.prompt, classificationSchemaArgs(), input.cwd);
     const result = await spawnRuntime(route, input.cwd, args, adapter.parseTurnResult.bind(adapter));
     return withRouteDecision({ session_id: result.session_id, raw_result: result.result }, route);
   }

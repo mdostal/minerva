@@ -103,3 +103,18 @@ test("getAdapter returns CLI-specific adapters", () => {
   assert.ok(getAdapter("opencode") instanceof OpencodeAdapter);
   assert.ok(getAdapter("codex") instanceof CodexAdapter);
 });
+
+test("Codex binds a resumed session to the restored workspace and reads its final message", () => {
+  const adapter = new CodexAdapter();
+  const args = adapter.formatTurnArgs("test-model", "thread-123", "Continue", [], "/restored/workspace");
+  assert.deepEqual(args.slice(0, 4), ["exec", "--cd", "/restored/workspace", "resume"]);
+  const result = adapter.parseTurnResult([
+    { type: "thread.started", thread_id: "thread-123" },
+    { type: "item.completed", item: { type: "agent_message", text: "I will write the plan." } },
+    { type: "item.completed", item: { type: "command_execution", aggregated_output: "Wrote plan" } },
+    { type: "item.completed", item: { type: "agent_message", text: '{"question":"Which database?"}' } },
+    { type: "turn.completed" },
+  ].map((event) => JSON.stringify(event)).join("\n"));
+  assert.equal(result.session_id, "thread-123");
+  assert.equal(result.result, '{"question":"Which database?"}');
+});

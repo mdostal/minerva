@@ -19,12 +19,17 @@
 //
 // Exit code: 0 when the plan completed (and, if requested, stories were filed); 2 when the plan
 // parked on a genuine human gate that had no pre-baked default (so a router can escalate to
-// Delphi/a human); 1 on error.
+// Delphi/a human); 1 on error. On exit 2 a run waiting on a human is parked (PANT-1930): a portable
+// bundle is written (see src/park.ts) and the workspace branch pushed, so any instance can resume
+// it later; the bundle location is printed (report.park.bundle_path with --json). A park that
+// fails (e.g. nothing to push to) is reported as report.park.error and on stderr; the exit code
+// stays 2.
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { runHeadlessPlan, resolveIdeaFromTicket, fileAllStoriesToMultica, promoteParkedStories } from "../src/plan-runner.ts";
 import { resolveLocalCheckout, deriveRepoSlugFromWorkspace } from "../src/target-repo-signal.ts";
+import { parkRun } from "../src/park.ts";
 import type { PlanDefaultsMode } from "../src/plan-defaults.ts";
 
 interface Args {
@@ -41,10 +46,12 @@ interface Args {
   commit: boolean;
   push: boolean;
   json: boolean;
+  parkOut?: string;
+  parkPush: boolean;
 }
 
 function parseArgs(argv: string[]): Args {
-  const a: Args = { fileToMultica: false, park: false, commit: false, push: false, json: false };
+  const a: Args = { fileToMultica: false, park: false, commit: false, push: false, json: false, parkPush: true };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];
     const next = (): string => {
@@ -66,6 +73,8 @@ function parseArgs(argv: string[]): Args {
       case "--commit": a.commit = true; break;
       case "--push": a.push = true; break;
       case "--json": a.json = true; break;
+      case "--park-out": a.parkOut = next(); break;
+      case "--no-park-push": a.parkPush = false; break;
       case "-h": case "--help":
         process.stdout.write(HELP);
         process.exit(0);
@@ -93,6 +102,10 @@ const HELP = `minerva-plan — headless "plan this ticket/idea" entry (Auriga-in
   --commit               commit the .pHive epic+stories in the run workspace
   --push                 push the run workspace branch to origin (durable; needs a remote)
   --json                 emit a machine-readable JSON result
+  --park-out <dir>       where to write the park bundle when the plan parks (exit 2);
+                         default: $MINERVA_HOME/parked/<run_id>
+  --no-park-push         write the park bundle without committing/pushing the workspace branch
+                         (the bundle is then only resumable on this host)
 `;
 
 // Best-effort commit of the produced .pHive epic+stories in the run workspace. The run workspace
@@ -194,7 +207,30 @@ async function main(): Promise<void> {
   // Parked on a genuine gate with no pre-baked default -> surface for escalation, exit 2.
   if (result.status !== "complete" || result.epics.length === 0) {
     report.pending_questions = result.pending_questions.map((q) => ({ id: q.id, text: q.text, channel: q.channel }));
-    emit(args, report, `Plan did NOT complete (status: ${result.status}). Parked on ${result.pending_questions.length} gate(s) needing escalation.`);
+    let parkLine = "";
+    if (result.status === "waiting_on_human") {
+      try {
+        const parked = parkRun({
+          run_id: result.run_id,
+          push: args.parkPush,
+          ...(args.parkOut ? { out: args.parkOut } : {}),
+        });
+        report.park = {
+          bundle_path: parked.bundle_path,
+          branch: parked.workspace.branch,
+          head_sha: parked.workspace.head_sha,
+          pushed: parked.workspace.pushed,
+        };
+        parkLine = `\nPark bundle: ${parked.bundle_path} (branch ${parked.workspace.branch} @ ${parked.workspace.head_sha.slice(0, 12)}` +
+          `${parked.workspace.pushed ? ", pushed" : ", NOT pushed"})`;
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        report.park = { error: message };
+        process.stderr.write(`minerva-plan: park failed: ${message}\n`);
+        parkLine = `\nPark FAILED: ${message}`;
+      }
+    }
+    emit(args, report, `Plan did NOT complete (status: ${result.status}). Parked on ${result.pending_questions.length} gate(s) needing escalation.${parkLine}`);
     process.exit(2);
   }
 

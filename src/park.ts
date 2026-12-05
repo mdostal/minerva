@@ -30,7 +30,8 @@ import { MinervaError } from "./errors.ts";
 import {
   minervaHome,
   mutateRunRecord,
-  readTranscript,
+  readRunRecord,
+  parseTranscript,
   runDir,
   transcriptPath,
   type RunRecord,
@@ -231,23 +232,36 @@ export function parkRun(params: Record<string, unknown>): ParkResult {
   }
   const push = params.push !== false;
 
-  let result!: ReturnType<typeof writeParkBundle>;
+  const snapshot = readRunRecord(runId);
+  assertParkable(snapshot);
+  const transcript = readParkTranscript(runId);
+  // Git can take longer than the run lock's stale interval. Take the lock only for publication.
+  const pointer = preparePushedWorkspace(snapshot, push);
+  let result!: ParkResult;
   mutateRunRecord(runId, (record) => {
-    result = writeParkBundle({ ...record, park: currentPark(record) }, params.out, push);
-    const { bundle_path, workspace } = result;
+    assertParkable(record);
+    if (record.workspace_path !== snapshot.workspace_path || readParkTranscript(runId) !== transcript) {
+      throw new MinervaError("NOT_READY", `Run ${runId} advanced while parking. Retry parkRun.`);
+    }
+    const parked_at = new Date().toISOString();
+    result = writeParkBundle({ ...record, park: currentPark(record) }, params.out, pointer, transcript, parked_at);
     return { park: {
-      bundle_path,
-      parked_at: result.parked_at,
-      branch: workspace.branch,
-      head_sha: workspace.head_sha,
-      pushed: workspace.pushed,
+      bundle_path: result.bundle_path,
+      parked_at,
+      branch: pointer.branch,
+      head_sha: pointer.head_sha,
+      pushed: pointer.pushed,
     } };
   });
-  const { parked_at: _parkedAt, ...response } = result;
-  return response;
+  return result;
 }
 
-function writeParkBundle(record: RunRecord, output: unknown, push: boolean): ParkResult & { parked_at: string } {
+function readParkTranscript(runId: string): string {
+  const path = transcriptPath(runId);
+  return existsSync(path) ? readFileSync(path, "utf8") : "";
+}
+
+function assertParkable(record: RunRecord): void {
   const runId = record.run_id;
   if (record.claimed_by) throw new MinervaError("NOT_READY", `Run ${runId} is being resumed`);
   if (record.status !== "waiting_on_human") {
@@ -256,19 +270,19 @@ function writeParkBundle(record: RunRecord, output: unknown, push: boolean): Par
       `Cannot park run ${runId}: status is "${record.status}", and only a run waiting_on_human can be parked`,
     );
   }
+}
 
-  // Git first: if the work can't be made durable, no bundle is written at all.
-  const pointer = preparePushedWorkspace(record, push);
-
+function writeParkBundle(
+  record: RunRecord, output: unknown, pointer: WorkspacePointer, transcriptText: string, parkedAt: string,
+): ParkResult {
+  const runId = record.run_id;
   const out = resolve(typeof output === "string" ? output : defaultParkDir(runId));
   const runRoot = resolve(runDir(runId));
   if (out === runRoot || out.startsWith(runRoot + "/") || runRoot.startsWith(out + "/")) {
     throw new MinervaError("VALIDATION_FAILED", `parkRun \`out\` must not overlap the run directory ${runRoot}`);
   }
 
-  const transcriptText = existsSync(transcriptPath(runId)) ? readFileSync(transcriptPath(runId), "utf8") : "";
-  const { entries } = readTranscript(runId);
-  const parkedAt = new Date().toISOString();
+  const { entries } = parseTranscript(transcriptText);
   const pending = record.questions.filter((q) => q.status === "pending");
 
   // Build in a sibling temp dir and rename into place, so `out` is only ever absent, the previous
@@ -322,7 +336,6 @@ function writeParkBundle(record: RunRecord, output: unknown, push: boolean): Par
   return {
     run_id: runId,
     bundle_path: out,
-    parked_at: parkedAt,
     workspace: pointer,
     pending_questions: pending.length,
     transcript_turns: entries.length,

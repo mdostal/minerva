@@ -8,8 +8,8 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, readFileSync, existsSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { parse as yamlParse } from "yaml";
-import { startRun, getQuestions, __setDriverForTest } from "./kickoff-engine.ts";
+import { parse as yamlParse, stringify as yamlStringify } from "yaml";
+import { startRun, getQuestions, stageAnswer, stageEdit, submitStaged, __setDriverForTest } from "./kickoff-engine.ts";
 import { readRunRecord, updateRunRecord, readTranscript } from "./run-manager.ts";
 import { parkRun, defaultParkDir, BUNDLE_FILES, PARK_BUNDLE_FORMAT } from "./park.ts";
 import { MinervaError } from "./errors.ts";
@@ -204,4 +204,75 @@ test("parkRun refuses a detached HEAD workspace", async () => {
   const ws = readRunRecord(runId).workspace_path;
   git(ws, "checkout", "-q", "--detach");
   assert.throws(() => parkRun({ run_id: runId, out: join(outRoot, "detached") }), isValidation(/detached/i));
+});
+
+test("staging validates question and channel, persists edits, and submits the batch in one turn", async () => {
+  const turns: DriverInput[] = [];
+  let fail = false;
+  const prev = __setDriverForTest({
+    async runTurn(input) {
+      turns.push(input);
+      if (fail) throw new Error("provider unavailable");
+      return {
+        session_id: "stage-session",
+        raw_result: turns.length === 1 ? JSON.stringify({
+          set_id: "design",
+          questions: ["Storage", "Regions"].map((text) => ({
+            text, qid: text, required: true, suggested_channel: "human", confidence: 0.2, reason: "design",
+          })),
+        }) : JSON.stringify({
+          question: "What is next?", suggested_channel: "human", confidence: 0.2, reason: "design",
+        }),
+      };
+    },
+  });
+  try {
+    const run_id = await waitingRun();
+    const first = { run_id, channel: "human", question_id: "q-1" };
+    const second = { run_id, channel: "human", question_id: "q-2" };
+    assert.throws(() => stageAnswer({ ...first, channel: "agent", answer: "SQLite" }), /WRONG_CHANNEL|on channel/);
+    assert.throws(() => stageAnswer({ ...first, question_id: "missing", answer: "SQLite" }), /No pending question/);
+    assert.throws(() => stageEdit({ ...first, path: "../outside", content: "draft" }), /relative to plan-state/);
+    stageAnswer({ ...first, answer: "Temporary choice" });
+    stageAnswer({ ...first, answer: "SQLite" });
+    const parked = parkRun({ run_id });
+    stageEdit({ ...second, path: "decisions/notes.md", content: "Keep the existing draft" });
+
+    // A human can supply the second answer directly in the portable questions file.
+    const path = join(parked.bundle_path, "questions.yaml");
+    const questions = yamlParse(readFileSync(path, "utf8"));
+    questions.pending[1].answer = ["EU", "US"];
+    writeFileSync(path, yamlStringify(questions));
+    assert.equal(questions.pending[0].answer, "SQLite");
+    assert.equal(turns.length, 1);
+    assert.equal(readTranscript(run_id).entries.length, 1);
+    assert.deepEqual(readRunRecord(run_id).questions.map((q) => q.status), ["pending", "pending"]);
+
+    fail = true;
+    await assert.rejects(submitStaged({ run_id }), /provider unavailable/);
+    assert.deepEqual(readRunRecord(run_id).questions.map((q) => q.status), ["pending", "pending"]);
+    assert.equal(readTranscript(run_id).entries.length, 1);
+
+    fail = false;
+    const result = await submitStaged({ run_id });
+    assert.equal(result.status, "waiting_on_human");
+    assert.equal(turns.length, 3, "retry adds one combined driver turn");
+    assert.equal(turns[2]!.sessionId, "stage-session");
+    assert.match(turns[2]!.prompt, /"question":"Storage","answer":"SQLite"/);
+    assert.match(turns[2]!.prompt, /"question":"Regions","answer":\["EU","US"\]/);
+    const current = readRunRecord(run_id);
+    assert.equal(readFileSync(join(current.state_path, "decisions/notes.md"), "utf8"), "Keep the existing draft");
+    assert.deepEqual(current.questions.map((q) => q.status), ["answered", "answered", "pending"]);
+    assert.deepEqual(readTranscript(run_id).entries[1]!.answers, [
+      { question_id: "q-1", answer: "SQLite" }, { question_id: "q-2", answer: ["EU", "US"] },
+    ]);
+
+    await assert.rejects(submitStaged({ run_id }), /No staged answers/);
+    stageAnswer({ ...first, question_id: "q-3", answer: "Continue" });
+    assert.equal(turns.length, 3);
+    await submitStaged({ run_id });
+    assert.equal(turns.length, 4);
+  } finally {
+    __setDriverForTest(prev);
+  }
 });

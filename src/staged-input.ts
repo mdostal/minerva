@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parse, stringify } from "yaml";
 import { MinervaError } from "./errors.ts";
@@ -16,7 +16,8 @@ export function currentPark(record: RunRecord): RunRecord["park"] {
   if (!record.park) return undefined;
   try {
     const parked = readFileSync(join(record.park.bundle_path, "transcript.jsonl"), "utf8");
-    const current = readFileSync(transcriptPath(record.run_id), "utf8");
+    const path = transcriptPath(record.run_id);
+    const current = existsSync(path) ? readFileSync(path, "utf8") : "";
     return parked === current ? record.park : undefined;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;

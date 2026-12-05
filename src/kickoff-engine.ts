@@ -771,7 +771,6 @@ async function driveAnswers(
     };
   });
 
-  const turnDriver = driverForRecord(record);
   const formatValue = (value: AnswerValue) => Array.isArray(value) ? value.join(", ") : value;
   const first = answers[0]!;
   const answerPrompt = staged
@@ -791,6 +790,7 @@ async function driveAnswers(
   };
   let result: DriverResult;
   try {
+    const turnDriver = driverForRecord(record);
     if (record.session_id || !replayPrompt) {
       try {
         result = await runTurnResumable(turnDriver, { ...input, sessionId: record.session_id, prompt });

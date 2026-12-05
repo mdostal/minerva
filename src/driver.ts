@@ -468,7 +468,7 @@ async function spawnRuntime(route: RuntimeRoute, cwd: string, args: string[], pa
   await primeSpawnCredential(route, extraEnv);
   return new Promise((resolve, reject) => {
     const env = resolveClaudeSpawnEnv(extraEnv);
-    const child = spawn(route.cli, args, { cwd, stdio: ["ignore", "pipe", "pipe"], env });
+    const child = spawn(route.cli, args, { cwd, stdio: ["ignore", "pipe", "pipe"], env: { ...env, PWD: cwd } });
     inFlightChild = child;
 
     let stdout = "";
@@ -1137,7 +1137,8 @@ export class ForkedHiveDriver implements Driver {
       route.model,
       null,
       skillPrompt + EXPLICIT_STOP_INSTRUCTION,
-      pluginDirArgs()
+      pluginDirArgs(),
+      cwd,
     );
     await spawnRuntime(route, cwd, args, adapter.parseTurnResult.bind(adapter), { HIVE_HEADLESS: "1" });
     return withRouteDecision(await this.surfaceNextQuestion(cwd, skillPrompt, questionsDir), route);
@@ -1256,7 +1257,8 @@ export class ForkedHiveDriver implements Driver {
       route.model,
       null,
       `Classify this question, which will be asked on Minerva's behalf: ${questionText}`,
-      classificationOnlySchemaArgs()
+      classificationOnlySchemaArgs(),
+      cwd,
     );
     const result = await spawnRuntime(route, cwd, args, adapter.parseTurnResult.bind(adapter));
     return extractClassification(result.result);

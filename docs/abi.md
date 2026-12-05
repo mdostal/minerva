@@ -30,7 +30,13 @@ echo '{"method":"capabilities"}' | npx tsx bin/minerva.ts
 | `getRunStatus` | `run_id` | `{status, metrics}`. `status` is `in_progress`, `waiting_on_human`, `complete` or `aborted` | `NOT_FOUND` |
 | `listRuns` | none | `{runs: [{run_id, status, created_at}]}` | |
 | `getQuestions` | `run_id`, `channel` (`agent` or `human`) | `{questions: Question[]}`, pending questions on that enforced channel. Read-only | `NOT_FOUND`, `VALIDATION_FAILED` |
-| `submitAnswers` | `run_id`, `channel`, `answers: [{question_id, answer}]` (exactly one) | `{result: {}}`. The only method that moves a run past a question | `WRONG_CHANNEL`, `NOT_FOUND`, `VALIDATION_FAILED`, `UPSTREAM_ERROR` |
+| `submitAnswers` | `run_id`, `channel`, `answers: [{question_id, answer}]` (exactly one) | `{result: {}}`. Immediately continues with one answer | `WRONG_CHANNEL`, `NOT_FOUND`, `VALIDATION_FAILED`, `UPSTREAM_ERROR` |
+| `parkRun` | `run_id`, `out?`, `push?` (defaults to true) | Bundle path, workspace pointer, question and transcript counts | `NOT_READY`, `NOT_FOUND`, `VALIDATION_FAILED` |
+| `stageAnswer` | `run_id`, `question_id`, `channel`, `answer` | `{run_id, question_id}` | `NOT_READY`, `NOT_FOUND`, `WRONG_CHANNEL`, `VALIDATION_FAILED` |
+| `stageEdit` | `run_id`, `question_id`, `channel`, `path`, `content` | `{run_id, question_id}` | `NOT_READY`, `NOT_FOUND`, `WRONG_CHANNEL`, `VALIDATION_FAILED` |
+| `submitStaged` | One of `run_id` or `bundle`, optional `force` | `{run_id, status, resumed_from?}` | `NOT_READY`, `VALIDATION_FAILED`, `UPSTREAM_ERROR` |
+| `resumeRun` | One of `run_id` or `bundle`, `channel`, one `answers` entry, optional `force` | `{run_id, status, resumed_from?}` | `NOT_READY`, `NOT_FOUND`, `WRONG_CHANNEL`, `VALIDATION_FAILED`, `UPSTREAM_ERROR` |
+| `listPending` | `all?` (defaults to false) | `{runs, skipped}` with questions from both channels | `VALIDATION_FAILED` |
 | `getOutput` | `run_id` | `{epic, epics, metrics}`: the plan as plugin-hive epic + story YAML | `NOT_READY`, `NOT_FOUND` |
 | `abortRun` | `run_id` | `{result: {}}`. Records cleanup; never deletes the workspace. Idempotent | `NOT_FOUND` |
 | `getMetrics` | none | `{generated_at, skipped_records, overall, by_driver, by_lane}`, cross-run planning KPIs | |

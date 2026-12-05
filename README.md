@@ -133,7 +133,7 @@ echo '{"method":"startRun","params":{"idea":"add SSO to the billing app"}}' | np
 # Pull the pending questions for a run
 echo '{"method":"getQuestions","params":{"run_id":"<run_id>","channel":"human"}}' | npx tsx bin/minerva.ts
 
-# Answer them (this is the only write path that advances a run)
+# Answer a question and continue
 echo '{"method":"submitAnswers","params":{"run_id":"<run_id>","channel":"human","answers":[{"question_id":"<id>","answer":"..."}]}}' | npx tsx bin/minerva.ts
 
 # Fetch the approved epic + stories once the run is complete
@@ -174,6 +174,31 @@ npm run test:hermetic  # npm test behind a tripwire `claude` that fails if the r
 Tests use a stub `claude` (`bin/stub-claude.ts`) by default and never make real model calls. Set
 `MINERVA_TEST_REAL_CLAUDE=1` for live integration against the real CLI (the plugin-hive-fork tests
 additionally need `MINERVA_HIVE_PLUGIN_DIR`). CI enforces the typecheck through `npm run build`.
+
+## Park and continue a run
+
+A headless `minerva-plan` call that exits 2 prints the bundle location. Use
+`minerva park --run UUID` to export a waiting run manually. The bundle includes
+the transcript, questions, plan state and pushed workspace reference.
+
+```bash
+minerva pending --json
+minerva answer --run UUID --question QUESTION_ID --channel human --answer 'Use SQLite'
+minerva edit --run UUID --question QUESTION_ID --channel human --path notes.md --file notes.md
+minerva submit --run UUID
+```
+
+Copy the bundle to another host and run `minerva submit --bundle DIRECTORY`.
+You can enter answers without a plugin by adding an `answer:` value to the
+matching entry under `pending:` in the bundle's `questions.yaml`. Keep the
+question ID and channel as recorded. To continue with one immediate answer, use
+`minerva resume --bundle DIRECTORY --question QUESTION_ID --answer 'Use SQLite'`.
+Use `--answer-file` to read an answer from a file.
+
+The destination needs access to the bundle's workspace remote and a compatible
+driver. Minerva tries the saved session and can reconstruct the prompt from the
+bundle when the session is missing. The JSON board feed lists waiting runs by
+default. Add `--all` for every run in the current `MINERVA_HOME`.
 
 ## Status
 

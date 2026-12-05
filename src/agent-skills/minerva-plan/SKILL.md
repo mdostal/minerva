@@ -35,6 +35,16 @@ methods, same shapes, either way.
    `NOT_READY` if the run hasn't reached `"complete"` yet — never returns a partial artifact, so
    don't retry-and-hope; check `getRunStatus` first.
 
+## Pause and hand off
+
+Use `listPending` (CLI: `minerva pending --json`) to find waiting runs and their
+questions. Use `parkRun` to export the bundle, then `stageAnswer` and `stageEdit`
+to record input without advancing the run. Use `submitStaged` only when the
+caller is ready to continue. For a human-channel question, stage the human's
+actual answer. On another instance, pass the copied bundle directory to
+`submitStaged`. An operator can also fill in `answer:` under `pending:` in the
+bundle's `questions.yaml` and run `minerva submit --bundle DIRECTORY`.
+
 ## When to use
 
 - Turning an idea/ticket/requirement into a real, dependency-tracked epic + stories.

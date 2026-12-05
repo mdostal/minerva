@@ -334,7 +334,19 @@ Risk-A spike (`docs/spike-plugin-hive-drivability-findings.md`) is what confirms
 for the underlying plugin-hive kickoff+plan engine, not just for Minerva's own wrapper state.
 *Alternative considered:* timeout-then-default-answer — rejected outright, not just deferred: it
 directly violates the hard exclusion against auto-approving or guessing. Resolves REQ-06 /
-PRD GAP-04.
+PRD GAP-04. See AD-6 for portable handoff.
+
+**AD-6 — Portable handoff and explicit continuation (amends AD-5).**
+A waiting run can export a portable bundle and push the workspace branch so the
+destination can restore the recorded commit. A resume lease protects the
+workspace while another process restores it. Minerva attempts the saved session
+and replays context from disk if it is missing. Staging answers or plan edits is
+disk-only. `submitStaged` explicitly advances the run with the staged answers.
+The original one-answer `submitAnswers` call remains available.
+
+Pantheon reads `minerva pending --json` for its board feed and owns runner
+enablement. Minerva's CLI and MCP use the same local dispatch methods. The
+workflow has no direct calls from Minerva to Consus or Delphi.
 
 ## PRD Gap Report — resolution status
 - GAP-01 (Q&A message schema) — **resolved**, see API Contract above.

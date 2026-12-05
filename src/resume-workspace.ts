@@ -79,7 +79,7 @@ export function readResumeBundle(params: Record<string, unknown>) {
 
 type ResumeBundle = ReturnType<typeof readResumeBundle>;
 
-export function restoreWorkspace(bundle: ResumeBundle) {
+export function restoreWorkspace(bundle: ResumeBundle, { deferPlanState = false } = {}) {
   const root = resolve(minervaHome(), "resume-workspaces");
   mkdirSync(root, { recursive: true, mode: 0o700 });
   const tmp = mkdtempSync(join(root, bundle.record.run_id + "-"));
@@ -98,7 +98,7 @@ export function restoreWorkspace(bundle: ResumeBundle) {
       ancestor = join(ancestor, part);
       if (statIfPresent(ancestor)?.isDirectory() === false) invalid("Plan-state path must use real directories");
     }
-    cpSync(join(bundle.path, "plan-state"), state, {
+    const copyPlanState = () => cpSync(join(bundle.path, "plan-state"), state, {
       recursive: true,
       filter(source, destination) {
         if (source !== join(bundle.path, "plan-state") && relative(state, destination).split(sep).some((part) => part.toLowerCase() === ".git")) {
@@ -109,7 +109,8 @@ export function restoreWorkspace(bundle: ResumeBundle) {
         return true;
       },
     });
-    return { repo, workspace, state, discard: () => rmSync(tmp, { recursive: true, force: true }) };
+    if (!deferPlanState) copyPlanState();
+    return { repo, workspace, state, copyPlanState, discard: () => rmSync(tmp, { recursive: true, force: true }) };
   } catch (error) {
     rmSync(tmp, { recursive: true, force: true });
     throw error;

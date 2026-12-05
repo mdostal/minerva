@@ -196,6 +196,7 @@ export interface TranscriptEntry {
   kind?: TranscriptTurnKind;
   question_id?: string;
   answer?: string;
+  answers?: { question_id: string; answer: string | string[] }[];
 }
 
 export function minervaHome(): string {
@@ -453,6 +454,7 @@ export function appendTranscriptTurn(
       ...(entry.kind ? { kind: entry.kind } : {}),
       ...(entry.question_id ? { question_id: entry.question_id } : {}),
       ...(typeof entry.answer === "string" ? { answer: entry.answer } : {}),
+      ...(entry.answers ? { answers: entry.answers } : {}),
     };
     const prefix = existing.length > 0 && !existing.endsWith("\n") ? "\n" : "";
     const fd = openSync(path, "a");
@@ -501,7 +503,9 @@ export function mutateRunRecord(
 
 // Import under the same lock used by local writers. An old bundle must not roll a local run
 // back after it has advanced or replace another run's record.
-export function importParkedRun(record: RunRecord, transcript: string, force: boolean): void {
+export function importParkedRun(
+  record: RunRecord, transcript: string, force: boolean, prepare?: () => void,
+): void {
   const runId = record.run_id;
   mkdirSync(runDir(runId), { recursive: true, mode: 0o700 });
   const release = acquireRunLock(runId);
@@ -515,7 +519,9 @@ export function importParkedRun(record: RunRecord, transcript: string, force: bo
           (current.status !== "waiting_on_human" && !recoverable) || (current.claimed_by && !force)) {
         throw new MinervaError("NOT_READY", `Run ${runId} has advanced locally or is already claimed`);
       }
-    } else {
+    }
+    prepare?.();
+    if (!existsSync(runRecordPath(runId))) {
       const tmp = `${transcriptFile}.tmp-${randomUUID()}`;
       const fd = openSync(tmp, "wx", 0o600);
       try {

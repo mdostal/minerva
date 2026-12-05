@@ -157,7 +157,7 @@ function preparePushedWorkspace(record: RunRecord, push: boolean): WorkspacePoin
 // The record a resumer restores, with every host-specific path replaced (see RELATIVE PATHS).
 export function portableRunRecord(record: RunRecord, pointer: WorkspacePointer): RunRecord {
   const stateRel = relative(record.workspace_path, record.state_path) || ".";
-  const { park: _park, ...rest } = record;
+  const { park: _park, claimed_by: _owner, claimed_at: _claimedAt, ...rest } = record;
   const portable: RunRecord = {
     ...rest,
     workspace_path: "workspace",
@@ -233,6 +233,7 @@ export function parkRun(params: Record<string, unknown>): ParkResult {
   const push = params.push !== false;
 
   const record = readRunRecord(runId);
+  if (record.claimed_by) throw new MinervaError("NOT_READY", `Run ${runId} is being resumed`);
   if (record.status !== "waiting_on_human") {
     throw new MinervaError(
       "VALIDATION_FAILED",

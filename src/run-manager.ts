@@ -169,6 +169,9 @@ export interface RunRecord {
   // Set by parkRun (park.ts, PANT-1930) once a portable park bundle has been written for this run.
   // Records where the bundle went and which pushed commit it points at. Absent until parked.
   park?: ParkInfo;
+  claimed_by?: string;
+  claimed_at?: string;
+  resumed_from?: "session" | "replay";
 }
 
 export interface ParkInfo {
@@ -489,6 +492,39 @@ export function mutateRunRecord(
     if (isTerminalStatus(current.status)) record.status = current.status;
     writeRunRecord(record);
     return { record, changed: true };
+  } finally {
+    release();
+  }
+}
+
+// Import under the same lock used by local writers. An old bundle must not roll a local run
+// back after it has advanced or replace another run's record.
+export function importParkedRun(record: RunRecord, transcript: string, force: boolean): void {
+  const runId = record.run_id;
+  mkdirSync(runDir(runId), { recursive: true, mode: 0o700 });
+  const release = acquireRunLock(runId);
+  try {
+    const transcriptFile = transcriptPath(runId);
+    const currentTranscript = existsSync(transcriptFile) ? readFileSync(transcriptFile, "utf8") : "";
+    if (existsSync(runRecordPath(runId))) {
+      const current = readRunRecord(runId);
+      const recoverable = force && current.status === "in_progress" && Boolean(current.claimed_by);
+      if (current.park?.parked_at !== record.park?.parked_at || currentTranscript !== transcript ||
+          (current.status !== "waiting_on_human" && !recoverable) || (current.claimed_by && !force)) {
+        throw new MinervaError("NOT_READY", `Run ${runId} has advanced locally or is already claimed`);
+      }
+    } else {
+      const tmp = `${transcriptFile}.tmp-${randomUUID()}`;
+      const fd = openSync(tmp, "wx", 0o600);
+      try {
+        writeSync(fd, transcript);
+        fsyncSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+      renameSync(tmp, transcriptFile);
+    }
+    writeRunRecord(record);
   } finally {
     release();
   }

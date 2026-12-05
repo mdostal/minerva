@@ -652,6 +652,10 @@ function findAssistantText(value: unknown): string | undefined {
   const record = value as Record<string, unknown>;
   const role = record.role;
   const type = typeof record.type === "string" ? record.type : "";
+  if (type === "text" && record.part && typeof record.part === "object") {
+    const part = record.part as Record<string, unknown>;
+    if (part.type === "text" && typeof part.text === "string") return part.text;
+  }
   const looksAssistant =
     role === "assistant" ||
     type.includes("assistant") ||

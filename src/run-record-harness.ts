@@ -4,8 +4,9 @@
 //
 //   patch <run_id> <field> <iterations>  -- updateRunRecord({ [field]: i }) for i = 1..iterations
 //   update <run_id> <json_patch>         -- a single updateRunRecord(patch)
+//   transcript <run_id> <tag> <n>        -- appendTranscriptTurn n times (PANT-1930)
 
-import { updateRunRecord, type RunRecord } from "./run-manager.ts";
+import { updateRunRecord, appendTranscriptTurn, type RunRecord } from "./run-manager.ts";
 
 const [mode, runId, ...rest] = process.argv.slice(2);
 
@@ -16,6 +17,11 @@ if (mode === "patch") {
   }
 } else if (mode === "update") {
   updateRunRecord(runId!, JSON.parse(rest[0]!) as Partial<RunRecord>);
+} else if (mode === "transcript") {
+  const [tag, iterations] = rest;
+  for (let i = 1; i <= Number(iterations); i++) {
+    appendTranscriptTurn(runId!, { prompt: `${tag}-${i}`, raw_result: `raw ${tag}-${i}`, session_id: tag! });
+  }
 } else {
   process.stderr.write(`unknown mode: ${mode}\n`);
   process.exit(2);

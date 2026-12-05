@@ -15,6 +15,8 @@ import {
   recordHumanEscalations,
   recordAutoResolution,
   updateRunMetricsDriver,
+  appendTranscriptTurn,
+  type TranscriptTurnKind,
   type Question,
   type Channel,
   type RunRecord,
@@ -222,7 +224,20 @@ function buildDrivePrompt(idea: string, defaults: PlanDefaults, tool: ToolDescri
 // skill has actually finished and written its epic.yaml would otherwise still be forced to
 // emit SOME filler question text -- the filesystem check routes around that entirely, ignoring
 // whatever the schema-forced response said once completion is detected.
-export async function recordTurn(runId: string, rawResult: string): Promise<void> {
+//
+// `turn` (PANT-1930), when given, is appended to the run's transcript.jsonl first: every driver
+// turn the engine runs passes it, so the transcript is the complete, ordered log a resume on
+// another host replays from. Optional so direct callers (tests) that only feed a raw result keep
+// working unchanged.
+export interface TurnLog {
+  prompt: string;
+  session_id: string | null;
+  kind?: TranscriptTurnKind;
+  question_id?: string;
+}
+
+export async function recordTurn(runId: string, rawResult: string, turn?: TurnLog): Promise<void> {
+  if (turn) appendTranscriptTurn(runId, { ...turn, raw_result: rawResult });
   if (checkAndMarkComplete(runId)) {
     // Run is terminal (complete or aborted) -- no pending question to append, ever. Optional
     // leftovers of an envelope set can no longer be answered either.
@@ -429,7 +444,7 @@ async function autoAnswerLoop(runId: string): Promise<void> {
     recordDriverTurn(runId, route_decision, laneOf(route));
     recordAutoResolution(runId);
     updateRunRecord(runId, { session_id });
-    await recordTurn(runId, raw_result);
+    await recordTurn(runId, raw_result, { prompt: answerPrompt, session_id, kind: "auto_answer", question_id: pending.id });
     answered++;
   }
   // Guardrail tripped: leave whatever recordTurn last set (waiting_on_human or complete). Bounded,
@@ -537,7 +552,7 @@ export async function startRun(params: Record<string, unknown>): Promise<Record<
 
   // Persisted after EVERY turn, not just here at start -- see driver.ts's Driver contract note.
   updateRunRecord(runId, { session_id: sessionId });
-  await recordTurn(runId, rawResult);
+  await recordTurn(runId, rawResult, { prompt: drivePrompt, session_id: sessionId, kind: "start" });
 
   // Auto-answer any routine gate questions from the pre-baked defaults so a fresh headless run
   // drives itself forward instead of hanging on the first gate. No-op when mode is "off".
@@ -673,7 +688,7 @@ export async function submitAnswers(params: Record<string, unknown>): Promise<Re
   // Persisted after EVERY turn -- SpawnDriver's resumed session_id happens to stay constant in
   // practice, but the contract doesn't assume that (SubagentDriver's does change per turn).
   updateRunRecord(runId, { session_id: newSessionId });
-  await recordTurn(runId, rawResult);
+  await recordTurn(runId, rawResult, { prompt: answerPrompt, session_id: newSessionId, kind: "answer", question_id: questionId });
 
   // After a human (or agent) answers an escalated question, resume auto-answering any further
   // routine gates from the pre-baked defaults, so answering one strategic question doesn't leave

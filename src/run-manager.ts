@@ -166,9 +166,35 @@ export interface RunRecord {
   tool?: ToolDescriptor;
   base_branch?: string;
   metrics?: RunMetrics;
+  // Set by parkRun (park.ts, PANT-1930) once a portable park bundle has been written for this run.
+  // Records where the bundle went and which pushed commit it points at. Absent until parked.
+  park?: ParkInfo;
 }
 
-function minervaHome(): string {
+export interface ParkInfo {
+  bundle_path: string;
+  parked_at: string;
+  branch: string;
+  head_sha: string;
+  pushed: boolean;
+}
+
+// One line of a run's append-only transcript.jsonl (PANT-1930): every driver turn, in order. It is
+// the log a later resume replays from when the original session is gone, so it keeps the exact
+// prompt sent and the exact raw result the driver returned.
+export type TranscriptTurnKind = "start" | "auto_answer" | "answer";
+
+export interface TranscriptEntry {
+  turn: number;
+  prompt: string;
+  raw_result: string;
+  session_id: string | null;
+  ts: string;
+  kind?: TranscriptTurnKind;
+  question_id?: string;
+}
+
+export function minervaHome(): string {
   return process.env.MINERVA_HOME ?? join(homedir(), ".minerva");
 }
 
@@ -176,7 +202,7 @@ function runsRoot(): string {
   return join(minervaHome(), "runs");
 }
 
-function runDir(runId: string): string {
+export function runDir(runId: string): string {
   return join(runsRoot(), runId);
 }
 
@@ -353,6 +379,87 @@ function acquireRunLock(runId: string): () => void {
       throw new MinervaError("NOT_READY", `Run ${runId} record is locked by another process; try again`);
     }
     sleepSync(LOCK_RETRY_MS);
+  }
+}
+
+// --- Transcript (PANT-1930) ------------------------------------------------------------------
+
+export function transcriptPath(runId: string): string {
+  return join(runDir(runId), "transcript.jsonl");
+}
+
+// Crash-safe parse: one JSON object per line. A line that is not a complete transcript entry (a
+// torn write from a process killed mid-append, or any other garbage) is skipped and counted, never
+// fatal, so one bad line can't hide the rest of the log.
+export function parseTranscript(text: string): { entries: TranscriptEntry[]; skipped: number } {
+  const entries: TranscriptEntry[] = [];
+  let skipped = 0;
+  for (const line of text.split("\n")) {
+    if (line.trim().length === 0) continue;
+    let parsed: any;
+    try {
+      parsed = JSON.parse(line);
+    } catch {
+      skipped++;
+      continue;
+    }
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      !Number.isInteger(parsed.turn) ||
+      typeof parsed.prompt !== "string" ||
+      typeof parsed.raw_result !== "string" ||
+      typeof parsed.ts !== "string"
+    ) {
+      skipped++;
+      continue;
+    }
+    entries.push(parsed as TranscriptEntry);
+  }
+  return { entries, skipped };
+}
+
+export function readTranscript(runId: string): { entries: TranscriptEntry[]; skipped: number } {
+  const path = transcriptPath(runId);
+  if (!existsSync(path)) return { entries: [], skipped: 0 };
+  return parseTranscript(readFileSync(path, "utf8"));
+}
+
+// Appends one driver turn under the run lock, so concurrent writers (each ABI call is its own
+// process) never interleave lines or reuse a turn number: `turn` is the highest turn on disk + 1,
+// read inside the same lock. The line is written with one append-mode write and fsynced. If an
+// earlier writer died mid-line (no trailing newline), a newline is written first so that torn line
+// stays isolated and parseTranscript skips it.
+export function appendTranscriptTurn(
+  runId: string,
+  entry: Omit<TranscriptEntry, "turn" | "ts"> & { ts?: string },
+): TranscriptEntry {
+  const release = acquireRunLock(runId);
+  try {
+    const path = transcriptPath(runId);
+    const existing = existsSync(path) ? readFileSync(path, "utf8") : "";
+    const { entries } = parseTranscript(existing);
+    const turn = entries.reduce((max, e) => Math.max(max, e.turn), 0) + 1;
+    const full: TranscriptEntry = {
+      turn,
+      prompt: entry.prompt,
+      raw_result: entry.raw_result,
+      session_id: entry.session_id,
+      ts: entry.ts ?? new Date().toISOString(),
+      ...(entry.kind ? { kind: entry.kind } : {}),
+      ...(entry.question_id ? { question_id: entry.question_id } : {}),
+    };
+    const prefix = existing.length > 0 && !existing.endsWith("\n") ? "\n" : "";
+    const fd = openSync(path, "a");
+    try {
+      writeSync(fd, prefix + JSON.stringify(full) + "\n");
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    return full;
+  } finally {
+    release();
   }
 }
 

@@ -239,6 +239,7 @@ export interface TurnLog {
   session_id: string | null;
   kind?: TranscriptTurnKind;
   question_id?: string;
+  answer?: string;
 }
 
 export async function recordTurn(runId: string, rawResult: string, turn?: TurnLog): Promise<void> {
@@ -672,10 +673,12 @@ async function driveAnswer(
 ): Promise<void> {
   const runId = record.run_id;
   const questionId = question.id;
+  const turnDriver = driverForRecord(record);
   mutateRunRecord(runId, (current) => {
     if (current.claimed_by !== record.claimed_by || (current.claimed_by && !replayPrompt)) {
       throw new MinervaError("NOT_READY", `Run ${runId} is claimed for resume`);
     }
+    if (isTerminalStatus(current.status)) throw new MinervaError("NOT_READY", `Run ${runId} is already ${current.status}`);
     pendingQuestion(current, questionId, question.channel);
     return {
       status: "in_progress",
@@ -686,7 +689,6 @@ async function driveAnswer(
   const answerPrompt = Array.isArray(answer) ? answer.join(", ") : answer;
   let prompt = answerPrompt;
   let mode: RunRecord["resumed_from"];
-  const turnDriver = driverForRecord(record);
   const input = { cwd: record.workspace_path, qid: question.qid, ...toolTurnInput(record) };
   let result: DriverResult;
   try {
@@ -711,7 +713,10 @@ async function driveAnswer(
   }
   recordDriverTurn(runId, result.route_decision, laneOf(result.route));
   updateRunRecord(runId, { session_id: result.session_id, ...(mode ? { resumed_from: mode } : {}) });
-  await recordTurn(runId, result.raw_result, { prompt, session_id: result.session_id, kind: "answer", question_id: questionId });
+  await recordTurn(runId, result.raw_result, {
+    prompt, session_id: result.session_id, kind: "answer", question_id: questionId,
+    ...(mode === "replay" ? { answer: answerPrompt } : {}),
+  });
   await autoAnswerLoop(runId);
   recordHumanEscalations(runId);
 }
@@ -728,7 +733,7 @@ function replayContext(record: RunRecord, transcript: string, question: Question
   const answered = new Map(record.questions.filter((q) => q.status === "answered").map((q) => [q.id, q.text]));
   const history = entries
     .filter((entry) => entry.question_id && answered.has(entry.question_id))
-    .map((entry) => ({ question: answered.get(entry.question_id!), answer: entry.prompt.slice(0, 500) }))
+    .map((entry) => ({ question: answered.get(entry.question_id!), answer: (typeof entry.answer === "string" ? entry.answer : entry.prompt).slice(0, 500) }))
     .slice(-30);
   const recent = entries.slice(-6).map((entry) => ({
     turn: entry.turn,

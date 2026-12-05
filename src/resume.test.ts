@@ -44,7 +44,7 @@ test("a copied park bundle resumes in another process and checkout with or witho
       import assert from "node:assert/strict";
       import { execFileSync } from "node:child_process";
       import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-      import { dirname, join } from "node:path";
+      import { join } from "node:path";
       import { resumeRun, __setDriverForTest } from "./src/kickoff-engine.ts";
       import { readRunRecord, readTranscript } from "./src/run-manager.ts";
       const [id, mode, sha, sourceWorkspace] = process.argv.slice(1);
@@ -74,7 +74,9 @@ test("a copied park bundle resumes in another process and checkout with or witho
       assert.equal(result.resumed_from, mode);
       assert.deepEqual(sessions, mode === "replay" ? ["first-session", null] : ["first-session"]);
       assert.equal(readRunRecord(id).claimed_by, undefined);
-      assert.equal(readTranscript(id).entries.length, 2);
+      const { entries } = readTranscript(id);
+      assert.equal(entries.length, 2);
+      if (mode === "replay") assert.equal(entries[1].answer, "SQLite");
       console.log(JSON.stringify({ ...result, pid: process.pid }));
     `;
 

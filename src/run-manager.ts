@@ -195,6 +195,7 @@ export interface TranscriptEntry {
   ts: string;
   kind?: TranscriptTurnKind;
   question_id?: string;
+  answer?: string;
 }
 
 export function minervaHome(): string {
@@ -451,6 +452,7 @@ export function appendTranscriptTurn(
       ts: entry.ts ?? new Date().toISOString(),
       ...(entry.kind ? { kind: entry.kind } : {}),
       ...(entry.question_id ? { question_id: entry.question_id } : {}),
+      ...(typeof entry.answer === "string" ? { answer: entry.answer } : {}),
     };
     const prefix = existing.length > 0 && !existing.endsWith("\n") ? "\n" : "";
     const fd = openSync(path, "a");

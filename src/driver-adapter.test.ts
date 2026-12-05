@@ -130,3 +130,8 @@ test("OpenCode extracts the pending question from its text part event", () => {
   assert.equal(turn.session_id, "ses-test");
   assert.equal(turn.result, question);
 });
+
+test("OpenCode continuation explicitly selects the restored workspace", () => {
+  const args = new OpencodeAdapter().formatTurnArgs("opencode/model", "ses-test", "Continue", [], "/tmp/restored");
+  assert.deepEqual(args.slice(-5), ["--dir", "/tmp/restored", "--session", "ses-test", "Continue"]);
+});

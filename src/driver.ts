@@ -722,7 +722,7 @@ function parseJsonEventTurnResult(stdout: string, fallbackSessionId = randomUUID
 }
 
 export class OpencodeAdapter implements RuntimeAdapter {
-  formatTurnArgs(model: string, sessionId: string | null, prompt: string, extraArgs: string[] = []): string[] {
+  formatTurnArgs(model: string, sessionId: string | null, prompt: string, extraArgs: string[] = [], cwd?: string): string[] {
     const sessionArgs = sessionId ? ["--session", sessionId] : [];
     return [
       "run",
@@ -731,6 +731,7 @@ export class OpencodeAdapter implements RuntimeAdapter {
       "--format",
       "json",
       "--auto",
+      ...(cwd ? ["--dir", cwd] : []),
       ...sessionArgs,
       schemaPrompt(prompt, extraArgs),
     ];

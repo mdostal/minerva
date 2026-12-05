@@ -720,7 +720,7 @@ async function driveAnswer(
 // so we do not send an answer twice after an unrelated failure.
 function isMissingSession(error: unknown): boolean {
   return error instanceof Error &&
-    /no (?:conversation|session)(?: file)? found|(?:session|thread|conversation)\b[^\n]{0,180}\b(?:not found|does not exist)|could not find (?:a |the )?(?:session|thread)|SessionNotFoundError/i.test(error.message);
+    /no (?:conversation|session)(?: file)? found|(?:session|thread|conversation)\b[^\n]{0,180}\b(?:not found|does not exist)|could not find (?:a |the )?(?:session|thread)|no rollout found|SessionNotFoundError/i.test(error.message);
 }
 
 function replayContext(record: RunRecord, transcript: string, question: Question, answer: string): string {
@@ -780,6 +780,7 @@ export async function resumeRun(params: Record<string, unknown>): Promise<Record
     try {
       const record: RunRecord = {
         ...bundle.record,
+        ...(bundle.record.tool ? { tool: resolveTool(bundle.record.tool) } : {}),
         workspace_path: restored.workspace,
         workspace_kind: "worktree",
         state_path: restored.state,

@@ -448,6 +448,21 @@ export async function primeSpawnCredential(route: RuntimeRoute, extraEnv?: NodeJ
   await primeClaudeCredential(Boolean(env[CLAUDE_OAUTH_TOKEN_ENV]) || Boolean(readClaudeOauthTokenFromZshrc()));
 }
 
+// Codex reports command failures on its JSON event stream. Claude can similarly
+// return an error result on stdout, leaving stderr without the provider diagnostic.
+function runtimeErrorOutput(stdout: string): string {
+  for (const event of parseJsonLines(stdout).reverse()) {
+    if (typeof event !== "object" || event === null) continue;
+    const result = event as Record<string, unknown>;
+    if (result.type === "error" && typeof result.message === "string") return result.message;
+    if (result.is_error === true) {
+      if (Array.isArray(result.errors)) return result.errors.filter((value) => typeof value === "string").join("; ");
+      if (typeof result.result === "string") return result.result;
+    }
+  }
+  return "";
+}
+
 async function spawnRuntime(route: RuntimeRoute, cwd: string, args: string[], parseOutput: (stdout: string) => TurnResult, extraEnv?: NodeJS.ProcessEnv): Promise<TurnResult> {
   await primeSpawnCredential(route, extraEnv);
   return new Promise((resolve, reject) => {
@@ -497,11 +512,13 @@ async function spawnRuntime(route: RuntimeRoute, cwd: string, args: string[], pa
         return;
       }
       if (code !== 0) {
-        reject(new Error(`${route.cli} exited with code ${code}: ${stderr}`));
+        reject(new Error(`${route.cli} exited with code ${code}: ${stderr}${runtimeErrorOutput(stdout)}`));
         return;
       }
       try {
-        resolve(parseOutput(stdout));
+        const result = parseOutput(stdout);
+        if (result.is_error) return reject(new Error(runtimeErrorOutput(stdout) || "Runtime returned an error result"));
+        resolve(result);
       } catch (e) {
         reject(new Error(`Failed to parse output from ${route.cli}: ${e instanceof Error ? e.message : String(e)}`));
       }

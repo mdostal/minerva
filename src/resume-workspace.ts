@@ -1,11 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { hostname } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parse } from "yaml";
 import { MinervaError } from "./errors.ts";
 import { defaultParkDir, PARK_BUNDLE_FORMAT, PARK_BUNDLE_VERSION, type WorkspacePointer } from "./park.ts";
+import { validateBranch } from "./tool-descriptor.ts";
 import { isUuidShaped, minervaHome, readRunRecord, type RunRecord } from "./run-manager.ts";
 
 function git(cwd: string, args: string[], input?: string): string {
@@ -16,6 +17,14 @@ function git(cwd: string, args: string[], input?: string): string {
     timeout: 120_000,
     env: { ...process.env, GIT_ALLOW_PROTOCOL: "file:https:http:ssh:git", GIT_TERMINAL_PROMPT: "0" },
   }).trim();
+}
+
+function statIfPresent(path: string) {
+  try {
+    return lstatSync(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
 }
 
 function invalid(message: string): never {
@@ -60,6 +69,8 @@ export function readResumeBundle(params: Record<string, unknown>) {
       !record.state_path || isAbsolute(record.state_path) || record.state_path.split(/[\\/]/).includes("..")) {
     invalid("Invalid workspace or state path in park bundle");
   }
+  validateBranch(pointer.branch, "workspace.branch");
+  validateBranch(pointer.base_branch, "workspace.base_branch");
   return {
     path, pointer, record, parkedAt: manifest.parked_at as string, force: force === true,
     transcript: readFileSync(join(path, "transcript.jsonl"), "utf8"),
@@ -78,8 +89,6 @@ export function restoreWorkspace(bundle: ResumeBundle) {
   const state = resolve(workspace, bundle.record.state_path);
   try {
     git(tmp, ["clone", "--bare", "--no-local", "--no-tags", "--", pointer.repo, repo]);
-    git(repo, ["check-ref-format", "refs/heads/" + pointer.branch]);
-    git(repo, ["check-ref-format", "refs/heads/" + pointer.base_branch]);
     // Create a private branch at the parked SHA even if the remote branch has since advanced.
     git(repo, ["worktree", "add", "-B", pointer.branch, workspace, pointer.head_sha]);
     const stateRel = relative(workspace, state);
@@ -87,7 +96,7 @@ export function restoreWorkspace(bundle: ResumeBundle) {
     for (const part of stateRel.split(sep).filter(Boolean)) {
       if (part.toLowerCase() === ".git") invalid("Plan-state path enters Git metadata");
       ancestor = join(ancestor, part);
-      if (existsSync(ancestor) && !lstatSync(ancestor).isDirectory()) invalid("Plan-state path must use real directories");
+      if (statIfPresent(ancestor)?.isDirectory() === false) invalid("Plan-state path must use real directories");
     }
     cpSync(join(bundle.path, "plan-state"), state, {
       recursive: true,
@@ -96,7 +105,7 @@ export function restoreWorkspace(bundle: ResumeBundle) {
           invalid("Plan-state snapshot contains Git metadata");
         }
         if (lstatSync(source).isSymbolicLink()) invalid("Plan-state snapshot contains a symbolic link");
-        if (existsSync(destination) && lstatSync(destination).isSymbolicLink()) invalid("Plan-state destination contains a symbolic link");
+        if (statIfPresent(destination)?.isSymbolicLink()) invalid("Plan-state destination contains a symbolic link");
         return true;
       },
     });

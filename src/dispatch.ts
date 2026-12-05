@@ -2,7 +2,8 @@ import { MinervaError, type ErrorCode } from "./errors.ts";
 import { HeimdallRouteError } from "./driver.ts";
 import { capabilities } from "./capabilities.ts";
 import { getRunStatus, listRuns, isUuidShaped } from "./run-manager.ts";
-import { startRun, getQuestions, submitAnswers } from "./kickoff-engine.ts";
+import { startRun, getQuestions, submitAnswers, stageAnswer, stageEdit, submitStaged, resumeRun } from "./kickoff-engine.ts";
+import { listPending, parkRun } from "./park.ts";
 import { getOutput } from "./output-emitter.ts";
 import { abortRun } from "./cleanup-ledger.ts";
 import { getMetrics } from "./metrics-summary.ts";
@@ -29,6 +30,12 @@ const handlers: Record<string, Handler> = {
   listRuns,
   getQuestions,
   submitAnswers,
+  parkRun: (params) => ({ ...parkRun(params) }),
+  stageAnswer,
+  stageEdit,
+  submitStaged,
+  resumeRun,
+  listPending,
   getOutput,
   abortRun,
   getMetrics,
@@ -44,7 +51,7 @@ export function registeredMethods(): string[] {
 // reaches run-manager.ts's runDir()/runRecordPath() path-join. Every one of these is guarded
 // here, at the ABI boundary, BEFORE the handler (and therefore run-manager.ts) is ever reached --
 // never inside run-manager.ts itself (see run-manager.ts's isUuidShaped doc comment for why).
-const RUN_ID_METHODS = new Set(["getRunStatus", "getQuestions", "submitAnswers", "getOutput", "abortRun"]);
+const RUN_ID_METHODS = new Set(["getRunStatus", "getQuestions", "submitAnswers", "getOutput", "abortRun", "parkRun", "stageAnswer", "stageEdit"]);
 
 function isValidEnvelope(req: unknown): req is Envelope {
   return (
@@ -65,8 +72,7 @@ export async function dispatch(req: unknown): Promise<Response> {
     };
   }
 
-  const handler = handlers[req.method];
-  if (!handler) {
+  if (!Object.hasOwn(handlers, req.method)) {
     return {
       error: {
         code: "UNKNOWN_METHOD",
@@ -76,7 +82,9 @@ export async function dispatch(req: unknown): Promise<Response> {
     };
   }
 
-  if (RUN_ID_METHODS.has(req.method) && !isUuidShaped((req.params ?? {}).run_id)) {
+  const params = req.params ?? {};
+  const targetsBundle = req.method === "resumeRun" || req.method === "submitStaged";
+  if ((RUN_ID_METHODS.has(req.method) || (targetsBundle && params.bundle === undefined)) && !isUuidShaped(params.run_id)) {
     return {
       error: {
         code: "VALIDATION_FAILED",
@@ -87,7 +95,7 @@ export async function dispatch(req: unknown): Promise<Response> {
   }
 
   try {
-    const result = await handler(req.params ?? {});
+    const result = await handlers[req.method]!(params);
     return { result };
   } catch (e) {
     if (e instanceof MinervaError) {

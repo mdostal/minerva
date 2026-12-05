@@ -1,3 +1,4 @@
+import { readAllRunRecords } from "./run-manager.ts";
 // Park (PANT-1930, part 1 of PANT-696): turn a run that is waiting on a human into a portable
 // bundle that any instance, on any host, can later resume from -- without a live session.
 //
@@ -340,4 +341,25 @@ function writeParkBundle(
     pending_questions: pending.length,
     transcript_turns: entries.length,
   };
+}
+
+export function listPending(params: Record<string, unknown>): Record<string, unknown> {
+  if (params.all !== undefined && typeof params.all !== "boolean") {
+    throw new MinervaError("VALIDATION_FAILED", "listPending all must be a boolean");
+  }
+  const { records, skipped } = readAllRunRecords();
+  const runs = records
+    .filter((record) => params.all === true || record.status === "waiting_on_human")
+    .map((record) => {
+      const park = record.status === "waiting_on_human" ? currentPark(record) : undefined;
+      return {
+        run_id: record.run_id,
+        status: record.status,
+        created_at: record.created_at,
+        bundle_path: park?.bundle_path ?? null,
+        parked_at: park?.parked_at ?? null,
+        questions: record.questions.filter((question) => question.status === "pending"),
+      };
+    });
+  return { runs, skipped };
 }

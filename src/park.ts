@@ -30,13 +30,12 @@ import { MinervaError } from "./errors.ts";
 import {
   minervaHome,
   mutateRunRecord,
-  readRunRecord,
   readTranscript,
   runDir,
   transcriptPath,
-  type ParkInfo,
   type RunRecord,
 } from "./run-manager.ts";
+import { readStagedAnswers, serializeQuestions } from "./staged-input.ts";
 import { normalizeTargetRepoValue } from "./target-repo-signal.ts";
 
 export const PARK_BUNDLE_FORMAT = "minerva-park-bundle";
@@ -232,7 +231,24 @@ export function parkRun(params: Record<string, unknown>): ParkResult {
   }
   const push = params.push !== false;
 
-  const record = readRunRecord(runId);
+  let result!: ReturnType<typeof writeParkBundle>;
+  mutateRunRecord(runId, (record) => {
+    result = writeParkBundle(record, params.out, push);
+    const { bundle_path, workspace } = result;
+    return { park: {
+      bundle_path,
+      parked_at: result.parked_at,
+      branch: workspace.branch,
+      head_sha: workspace.head_sha,
+      pushed: workspace.pushed,
+    } };
+  });
+  const { parked_at: _parkedAt, ...response } = result;
+  return response;
+}
+
+function writeParkBundle(record: RunRecord, output: unknown, push: boolean): ParkResult & { parked_at: string } {
+  const runId = record.run_id;
   if (record.claimed_by) throw new MinervaError("NOT_READY", `Run ${runId} is being resumed`);
   if (record.status !== "waiting_on_human") {
     throw new MinervaError(
@@ -244,7 +260,7 @@ export function parkRun(params: Record<string, unknown>): ParkResult {
   // Git first: if the work can't be made durable, no bundle is written at all.
   const pointer = preparePushedWorkspace(record, push);
 
-  const out = resolve(typeof params.out === "string" ? params.out : defaultParkDir(runId));
+  const out = resolve(typeof output === "string" ? output : defaultParkDir(runId));
   const runRoot = resolve(runDir(runId));
   if (out === runRoot || out.startsWith(runRoot + "/") || runRoot.startsWith(out + "/")) {
     throw new MinervaError("VALIDATION_FAILED", `parkRun \`out\` must not overlap the run directory ${runRoot}`);
@@ -286,11 +302,12 @@ export function parkRun(params: Record<string, unknown>): ParkResult {
     writeFileSync(join(tmp, "run.yaml"), JSON.stringify(portableRunRecord(record, pointer), null, 2));
     writeFileSync(
       join(tmp, "questions.yaml"),
-      yamlStringify({ run_id: runId, pending, all: record.questions }),
+      serializeQuestions(record, readStagedAnswers(record)),
     );
     writeFileSync(join(tmp, "transcript.jsonl"), transcriptText);
     const planState = join(tmp, "plan-state");
-    if (existsSync(record.state_path)) cpSync(record.state_path, planState, { recursive: true });
+    const source = record.park ? join(record.park.bundle_path, "plan-state") : record.state_path;
+    if (existsSync(source)) cpSync(source, planState, { recursive: true });
     else mkdirSync(planState);
     writeFileSync(join(tmp, "workspace.yaml"), yamlStringify(pointer));
     writeFileSync(join(tmp, "RESUME.md"), resumeMarkdown(record, pointer, entries.length));
@@ -302,18 +319,10 @@ export function parkRun(params: Record<string, unknown>): ParkResult {
     throw e;
   }
 
-  const park: ParkInfo = {
-    bundle_path: out,
-    parked_at: parkedAt,
-    branch: pointer.branch,
-    head_sha: pointer.head_sha,
-    pushed: pointer.pushed,
-  };
-  mutateRunRecord(runId, () => ({ park }));
-
   return {
     run_id: runId,
     bundle_path: out,
+    parked_at: parkedAt,
     workspace: pointer,
     pending_questions: pending.length,
     transcript_turns: entries.length,

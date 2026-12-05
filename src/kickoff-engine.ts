@@ -7,7 +7,7 @@ import { lstatSync } from "node:fs";
 import { basename, join } from "node:path";
 import { claimResume, readResumeBundle, restoreWorkspace } from "./resume-workspace.ts";
 import {
-  isValidAnswerValue, questionsPath, readStagedAnswers, serializeQuestions, writePlanEdit, writeStagedFile,
+  currentPark, isValidAnswerValue, questionsPath, readStagedAnswers, serializeQuestions, writePlanEdit, writeStagedFile,
   type AnswerValue,
 } from "./staged-input.ts";
 import { MinervaError } from "./errors.ts";
@@ -451,7 +451,7 @@ async function autoAnswerLoop(runId: string): Promise<void> {
       }));
     } catch (err) {
       // Same stranding risk as submitAnswers (PANT-903): leave the gate answerable.
-      restorePendingQuestion(runId, pending.id);
+      restorePendingQuestions(runId, new Set([pending.id]));
       throw err;
     }
     recordDriverTurn(runId, route_decision, laneOf(route));
@@ -608,6 +608,13 @@ export function isAnswerArray(value: unknown): value is Answer[] {
   );
 }
 
+function restorePendingQuestions(runId: string, ids: ReadonlySet<string>): void {
+  mutateRunRecord(runId, (current) => ({
+    status: "waiting_on_human",
+    questions: current.questions.map((q) => ids.has(q.id) ? { ...q, status: "pending" as const } : q),
+  }));
+}
+
 function suppliedAnswer(params: Record<string, unknown>, method: string): { channel: Channel; answer: Answer } {
   const { channel, answers } = params;
   if (channel !== "agent" && channel !== "human") {
@@ -683,7 +690,7 @@ function editStaging(params: Record<string, unknown>, edit: (record: RunRecord, 
   mutateRunRecord(runId, (record) => {
     ensureWaiting(record);
     if (record.claimed_by) throw new MinervaError("NOT_READY", `Run ${runId} is claimed for resume`);
-    edit(record, pendingQuestion(record, id, channel));
+    edit({ ...record, park: currentPark(record) }, pendingQuestion(record, id, channel));
     return null;
   });
   return { run_id: runId, question_id: id };
@@ -729,10 +736,13 @@ export async function submitStaged(params: Record<string, unknown>): Promise<Rec
   } catch (error) {
     if (!(error instanceof MinervaError) || error.code !== "NOT_FOUND") throw error;
   }
-  if (!record || record.park) {
+  if (!record || currentPark(record)) {
     return resumeBundle(params, selectStaged, true);
   }
-  await driveAnswers(record, selectStaged, () => readTranscript(runId).entries, true);
+  await driveAnswers(record, (current) => {
+    if (currentPark(current)) throw new MinervaError("NOT_READY", "Run was parked during submission. Retry submitStaged.");
+    return selectStaged({ ...current, park: undefined });
+  }, () => readTranscript(runId).entries, true);
   const current = readRunRecord(runId);
   return { run_id: runId, status: current.status, resumed_from: current.resumed_from };
 }
@@ -744,7 +754,6 @@ async function driveAnswers(
   staged = false,
 ): Promise<void> {
   const runId = record.run_id;
-  const turnDriver = driverForRecord(record);
   let answers!: ResolvedAnswer[];
   let ids!: Set<string>;
   mutateRunRecord(runId, (current) => {
@@ -753,6 +762,7 @@ async function driveAnswers(
     }
     if (isTerminalStatus(current.status)) throw new MinervaError("NOT_READY", `Run ${runId} is already ${current.status}`);
     answers = select(current);
+    record = current;
     for (const { question } of answers) pendingQuestion(current, question.id, question.channel);
     ids = new Set(answers.map(({ question }) => question.id));
     return {
@@ -761,6 +771,7 @@ async function driveAnswers(
     };
   });
 
+  const turnDriver = driverForRecord(record);
   const formatValue = (value: AnswerValue) => Array.isArray(value) ? value.join(", ") : value;
   const first = answers[0]!;
   const answerPrompt = staged
@@ -796,10 +807,7 @@ async function driveAnswers(
       mode = "replay";
     }
   } catch (err) {
-    mutateRunRecord(runId, (current) => ({
-      status: "waiting_on_human",
-      questions: current.questions.map((q) => ids.has(q.id) ? { ...q, status: "pending" as const } : q),
-    }));
+    restorePendingQuestions(runId, ids);
     throw err;
   }
   recordDriverTurn(runId, result.route_decision, laneOf(result.route));
@@ -877,14 +885,19 @@ async function resumeBundle(
   staged = false,
 ): Promise<Record<string, unknown>> {
   const bundle = readResumeBundle(params);
-  const answers = select(staged ? { ...bundle.record, park: { bundle_path: bundle.path,
-    parked_at: bundle.parkedAt, branch: bundle.pointer.branch, head_sha: bundle.pointer.head_sha,
-    pushed: bundle.pointer.pushed } } : bundle.record);
+  const park = {
+    bundle_path: bundle.path,
+    parked_at: bundle.parkedAt,
+    branch: bundle.pointer.branch,
+    head_sha: bundle.pointer.head_sha,
+    pushed: bundle.pointer.pushed,
+  };
+  const answers = select(staged ? { ...bundle.record, park } : bundle.record);
   const allowed = resolveAllowedTargetRepos();
   if (allowed && !isTargetRepoAllowed(bundle.pointer.repo, allowed)) {
     throw new MinervaError("VALIDATION_FAILED", "Park bundle workspace repo is outside MINERVA_ALLOWED_TARGET_REPOS");
   }
-  const restored = restoreWorkspace(bundle);
+  const restored = restoreWorkspace(bundle, { deferPlanState: staged });
   let imported = false;
   try {
     const lease = claimResume(restored.repo, bundle);
@@ -897,17 +910,13 @@ async function resumeBundle(
         state_path: restored.state,
         target_repo: restored.repo,
         base_branch: bundle.pointer.base_branch,
-        park: {
-          bundle_path: bundle.path,
-          parked_at: bundle.parkedAt,
-          branch: bundle.pointer.branch,
-          head_sha: bundle.pointer.head_sha,
-          pushed: bundle.pointer.pushed,
-        },
+        park,
         ...lease.claim,
       };
-      record.session_id = restoredSession(record);
-      importParkedRun(record, bundle.transcript, bundle.force);
+      importParkedRun(record, bundle.transcript, bundle.force, () => {
+        if (staged) restored.copyPlanState();
+        record.session_id = restoredSession(record);
+      });
       imported = true;
       await driveAnswers(record, staged ? select : () => answers, () => parseTranscript(bundle.transcript).entries, staged);
     } finally {

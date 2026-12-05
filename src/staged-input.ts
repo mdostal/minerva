@@ -3,12 +3,25 @@ import { lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "n
 import { dirname, join } from "node:path";
 import { parse, stringify } from "yaml";
 import { MinervaError } from "./errors.ts";
-import { runDir, type RunRecord } from "./run-manager.ts";
+import { runDir, transcriptPath, type RunRecord } from "./run-manager.ts";
 
 export type AnswerValue = string | string[];
 
 export function isValidAnswerValue(value: unknown): value is AnswerValue {
   return typeof value === "string" || (Array.isArray(value) && value.every((v) => typeof v === "string"));
+}
+
+// After a turn advances the run, new input belongs to the current workspace, not its old snapshot.
+export function currentPark(record: RunRecord): RunRecord["park"] {
+  if (!record.park) return undefined;
+  try {
+    const parked = readFileSync(join(record.park.bundle_path, "transcript.jsonl"), "utf8");
+    const current = readFileSync(transcriptPath(record.run_id), "utf8");
+    return parked === current ? record.park : undefined;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    return undefined;
+  }
 }
 
 export function questionsPath(record: RunRecord): string {

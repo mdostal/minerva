@@ -503,7 +503,9 @@ export function mutateRunRecord(
 
 // Import under the same lock used by local writers. An old bundle must not roll a local run
 // back after it has advanced or replace another run's record.
-export function importParkedRun(record: RunRecord, transcript: string, force: boolean): void {
+export function importParkedRun(
+  record: RunRecord, transcript: string, force: boolean, prepare?: () => void,
+): void {
   const runId = record.run_id;
   mkdirSync(runDir(runId), { recursive: true, mode: 0o700 });
   const release = acquireRunLock(runId);
@@ -517,7 +519,9 @@ export function importParkedRun(record: RunRecord, transcript: string, force: bo
           (current.status !== "waiting_on_human" && !recoverable) || (current.claimed_by && !force)) {
         throw new MinervaError("NOT_READY", `Run ${runId} has advanced locally or is already claimed`);
       }
-    } else {
+    }
+    prepare?.();
+    if (!existsSync(runRecordPath(runId))) {
       const tmp = `${transcriptFile}.tmp-${randomUUID()}`;
       const fd = openSync(tmp, "wx", 0o600);
       try {

@@ -35,7 +35,7 @@ import {
   transcriptPath,
   type RunRecord,
 } from "./run-manager.ts";
-import { readStagedAnswers, serializeQuestions } from "./staged-input.ts";
+import { currentPark, readStagedAnswers, serializeQuestions } from "./staged-input.ts";
 import { normalizeTargetRepoValue } from "./target-repo-signal.ts";
 
 export const PARK_BUNDLE_FORMAT = "minerva-park-bundle";
@@ -233,7 +233,7 @@ export function parkRun(params: Record<string, unknown>): ParkResult {
 
   let result!: ReturnType<typeof writeParkBundle>;
   mutateRunRecord(runId, (record) => {
-    result = writeParkBundle(record, params.out, push);
+    result = writeParkBundle({ ...record, park: currentPark(record) }, params.out, push);
     const { bundle_path, workspace } = result;
     return { park: {
       bundle_path,

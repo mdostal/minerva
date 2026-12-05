@@ -7,8 +7,8 @@ description: Drive Minerva's headless idea-to-spec engine end to end -- start a 
 
 Minerva turns a raw idea into an **approved, planned spec** — an epic with dependency-tracked
 stories — autonomously and headlessly. It never guesses or fabricates an answer to advance itself
-(**No Autonomous Progress**): a run only moves forward when you call `submitAnswers` with a real
-answer. Polling its status never advances it on its own.
+(**No Autonomous Progress**): a run waiting for input continues only when you explicitly submit a real
+answer. Polling its status never advances it.
 
 Call it via the `minerva` MCP tools (`startRun`, `getRunStatus`, `listRuns`, `getQuestions`,
 `submitAnswers`, `getOutput`, `abortRun`, `capabilities`) — registered by `minerva agent init`.

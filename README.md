@@ -193,7 +193,7 @@ You can enter answers without a plugin by adding an `answer:` value to the
 matching entry under `pending:` in the bundle's `questions.yaml`. Keep the
 question ID and channel as recorded. To continue with one immediate answer, use
 `minerva resume --bundle DIRECTORY --question QUESTION_ID --answer 'Use SQLite'`.
-Use `--answer-file` to read an answer from a file.
+Repeat `--answer` for a multi-select question, or use `--answer-file` to read a text answer.
 
 The destination needs access to the bundle's workspace remote and a compatible
 driver. Minerva tries the saved session and can reconstruct the prompt from the

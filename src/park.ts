@@ -1,4 +1,3 @@
-import { readAllRunRecords } from "./run-manager.ts";
 // Park (PANT-1930, part 1 of PANT-696): turn a run that is waiting on a human into a portable
 // bundle that any instance, on any host, can later resume from -- without a live session.
 //
@@ -32,6 +31,7 @@ import {
   minervaHome,
   mutateRunRecord,
   readRunRecord,
+  readAllRunRecords,
   parseTranscript,
   runDir,
   transcriptPath,

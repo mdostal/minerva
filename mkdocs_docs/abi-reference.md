@@ -257,8 +257,7 @@ echo '{"method":"getQuestions","params":{"run_id":"<run_id>","channel":"human"}}
 
 Submit an answer to a pending question, advancing the run.
 
-**This is the only ABI method that advances a run past a question it has surfaced.** Between
-calls, nothing moves in the background. Within a `startRun` or `submitAnswers` call, though,
+Between calls, nothing moves in the background. Within a drive call,
 Minerva auto-answers routine gate questions in-process from the run's plan defaults (see
 [Configuration](configuration.md)) until it hits a question with no default, the run
 completes, or `max_auto_answers` (default `40`) answers have been given. With plan-defaults

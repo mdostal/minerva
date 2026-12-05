@@ -100,7 +100,7 @@ const stringOption = { type: "string" } as const;
 const booleanOption = { type: "boolean" } as const;
 const targetOptions = { run: stringOption, bundle: stringOption, force: booleanOption };
 const questionOptions = { question: stringOption, channel: stringOption };
-const answerOptions = { answer: stringOption, "answer-file": stringOption };
+const answerOptions = { answer: { type: "string", multiple: true } as const, "answer-file": stringOption };
 const PARK_OPTIONS = {
   park: { run: stringOption, out: stringOption, "no-push": booleanOption },
   answer: { run: stringOption, ...questionOptions, ...answerOptions },
@@ -122,7 +122,10 @@ async function mainPark(command: ParkCommand, args: string[]): Promise<void> {
     throw new Error("Use either --answer or --answer-file");
   }
   const answerFile = values["answer-file"];
-  const answer = typeof answerFile === "string" ? readFileSync(answerFile, "utf8").trim() : values.answer;
+  const supplied = values.answer;
+  const answer = typeof answerFile === "string"
+    ? readFileSync(answerFile, "utf8").trim()
+    : Array.isArray(supplied) && supplied.length === 1 ? supplied[0] : supplied;
   const channel = values.channel ?? "human";
   const params = {
     run_id: values.run,

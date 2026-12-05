@@ -3,9 +3,14 @@
 // escalation-classification.ts) in one combined --json-schema call. See docs/architecture.md
 // "No Autonomous Progress" and AD-2.
 
+import { lstatSync } from "node:fs";
+import { basename, join } from "node:path";
+import { claimResume, readResumeBundle, restoreWorkspace } from "./resume-workspace.ts";
 import { MinervaError } from "./errors.ts";
 import {
   allocateRun,
+  importParkedRun,
+  parseTranscript,
   readRunRecord,
   updateRunRecord,
   mutateRunRecord,
@@ -24,7 +29,7 @@ import {
 import { abortRun } from "./cleanup-ledger.ts";
 import { extractClassifiedQuestion } from "./escalation-classification.ts";
 import { checkAndMarkComplete } from "./output-emitter.ts";
-import { SpawnDriver, SubagentDriver, ForkedHiveDriver, TurnTimeoutError, laneOf, type Driver, type DriverInput, type DriverResult } from "./driver.ts";
+import { SpawnDriver, SubagentDriver, ForkedHiveDriver, TurnTimeoutError, decodeEnvelopePointer, encodeEnvelopePointer, laneOf, type Driver, type DriverInput, type DriverResult } from "./driver.ts";
 import { resolveAgnosticPlanDriver, resolvePlanningRoute, agnosticPlanDriverFromRecord, type AgnosticPlanDriver } from "./agnostic-plan-driver.ts";
 import { loadPlanDefaults, resolveDefaultAnswer, drivePromptSuffix, type PlanDefaults } from "./plan-defaults.ts";
 import { resolveTargetRepo } from "./repo-resolution.ts";
@@ -608,32 +613,22 @@ function restorePendingQuestion(runId: string, questionId: string): void {
   updateRunRecord(runId, { questions, status: "waiting_on_human" });
 }
 
-export async function submitAnswers(params: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const runId = params.run_id;
-  const channel = params.channel as Channel | undefined;
-  const answers = params.answers;
-
-  if (typeof runId !== "string") {
-    throw new MinervaError("VALIDATION_FAILED", "submitAnswers requires a string run_id");
-  }
+function suppliedAnswer(params: Record<string, unknown>, method: string): { channel: Channel; answer: Answer } {
+  const { channel, answers } = params;
   if (channel !== "agent" && channel !== "human") {
-    throw new MinervaError("VALIDATION_FAILED", 'submitAnswers requires channel "agent" or "human"');
+    throw new MinervaError("VALIDATION_FAILED", `${method} requires channel "agent" or "human"`);
   }
   if (!isAnswerArray(answers) || answers.length === 0) {
-    throw new MinervaError("VALIDATION_FAILED", "submitAnswers requires a non-empty answers array of {question_id, answer}");
+    throw new MinervaError("VALIDATION_FAILED", `${method} requires a non-empty answers array of {question_id, answer}`);
   }
-  // PANT-903: the engine drives exactly one question per turn, so only one answer can ever be
-  // applied per call. Reject extras loudly instead of silently dropping them (batch staging of
-  // partial answers is PANT-697).
   if (answers.length > 1) {
-    throw new MinervaError(
-      "VALIDATION_FAILED",
-      `submitAnswers got ${answers.length} answers; submit one answer per call (batch staging is PANT-697)`,
-    );
+    throw new MinervaError("VALIDATION_FAILED", `${method} got ${answers.length} answers; submit one answer per call (batch staging is PANT-697)`);
   }
+  return { channel, answer: answers[0]! };
+}
 
-  const record = readRunRecord(runId);
-  const { question_id: questionId, answer } = answers[0] as Answer;
+function pendingQuestion(record: RunRecord, questionId: string, channel: Channel): Question {
+  const runId = record.run_id;
   const question = record.questions.find((q) => q.id === questionId && q.status === "pending");
 
   if (!question) {
@@ -645,6 +640,17 @@ export async function submitAnswers(params: Record<string, unknown>): Promise<Re
       `Question ${questionId} is on channel "${question.channel}", not "${channel}"`,
     );
   }
+  return question;
+}
+
+export async function submitAnswers(params: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const runId = params.run_id;
+  if (typeof runId !== "string") {
+    throw new MinervaError("VALIDATION_FAILED", "submitAnswers requires a string run_id");
+  }
+  const { channel, answer } = suppliedAnswer(params, "submitAnswers");
+  const record = readRunRecord(runId);
+  const question = pendingQuestion(record, answer.question_id, channel);
   if (!record.session_id) {
     throw new MinervaError(
       "VALIDATION_FAILED",
@@ -654,47 +660,158 @@ export async function submitAnswers(params: Record<string, unknown>): Promise<Re
     );
   }
 
-  // Mark answered BEFORE resuming -- this is the run's only advancement path (see
-  // "No Autonomous Progress" in docs/architecture.md). Nothing else may flip a question's
-  // status or re-drive the session.
-  const updatedQuestions = record.questions.map((q) => (q.id === questionId ? { ...q, status: "answered" as const } : q));
-  updateRunRecord(runId, { questions: updatedQuestions, status: "in_progress" });
+  await driveAnswer(record, question, answer.answer);
+  return { result: {} };
+}
 
-  // Driver.runTurn's prompt is always a plain string -- a multi-select answer (string[]) is
-  // joined into readable prose for the driven turn, matching how a human would phrase multiple
-  // selections in a chat message.
+async function driveAnswer(
+  record: RunRecord,
+  question: Question,
+  answer: Answer["answer"],
+  replayPrompt?: (answer: string) => string,
+): Promise<void> {
+  const runId = record.run_id;
+  const questionId = question.id;
+  mutateRunRecord(runId, (current) => {
+    if (current.claimed_by !== record.claimed_by || (current.claimed_by && !replayPrompt)) {
+      throw new MinervaError("NOT_READY", `Run ${runId} is claimed for resume`);
+    }
+    pendingQuestion(current, questionId, question.channel);
+    return {
+      status: "in_progress",
+      questions: current.questions.map((q) => q.id === questionId ? { ...q, status: "answered" as const } : q),
+    };
+  });
+
   const answerPrompt = Array.isArray(answer) ? answer.join(", ") : answer;
-  let newSessionId: string;
-  let rawResult: string;
-  let routeDecision: DriverResult["route_decision"];
-  let route: DriverResult["route"];
+  let prompt = answerPrompt;
+  let mode: RunRecord["resumed_from"];
+  const turnDriver = driverForRecord(record);
+  const input = { cwd: record.workspace_path, qid: question.qid, ...toolTurnInput(record) };
+  let result: DriverResult;
   try {
-    ({ session_id: newSessionId, raw_result: rawResult, route_decision: routeDecision, route } = await runTurnResumable(driverForRecord(record), {
-      cwd: record.workspace_path,
-      sessionId: record.session_id,
-      prompt: answerPrompt,
-      qid: question.qid,
-      ...toolTurnInput(record),
-    }));
+    if (record.session_id || !replayPrompt) {
+      try {
+        result = await runTurnResumable(turnDriver, { ...input, sessionId: record.session_id, prompt });
+        if (replayPrompt) mode = "session";
+      } catch (error) {
+        if (!replayPrompt || !isMissingSession(error)) throw error;
+        prompt = replayPrompt(answerPrompt);
+        result = await runTurnResumable(turnDriver, { ...input, sessionId: null, prompt });
+        mode = "replay";
+      }
+    } else {
+      prompt = replayPrompt(answerPrompt);
+      result = await runTurnResumable(turnDriver, { ...input, sessionId: null, prompt });
+      mode = "replay";
+    }
   } catch (err) {
-    // PANT-903: the resumed turn never happened, so the answer was never delivered. Put the
-    // question back to pending and the run back to waiting_on_human, so the same question can be
-    // answered again. Without this the run is stranded in_progress with no pending question and
-    // nothing can ever advance it. The caller still gets the error.
     restorePendingQuestion(runId, questionId);
     throw err;
   }
-  recordDriverTurn(runId, routeDecision, laneOf(route));
-  // Persisted after EVERY turn -- SpawnDriver's resumed session_id happens to stay constant in
-  // practice, but the contract doesn't assume that (SubagentDriver's does change per turn).
-  updateRunRecord(runId, { session_id: newSessionId });
-  await recordTurn(runId, rawResult, { prompt: answerPrompt, session_id: newSessionId, kind: "answer", question_id: questionId });
-
-  // After a human (or agent) answers an escalated question, resume auto-answering any further
-  // routine gates from the pre-baked defaults, so answering one strategic question doesn't leave
-  // the run stalled on the next mechanical one. No-op when mode is "off".
+  recordDriverTurn(runId, result.route_decision, laneOf(result.route));
+  updateRunRecord(runId, { session_id: result.session_id, ...(mode ? { resumed_from: mode } : {}) });
+  await recordTurn(runId, result.raw_result, { prompt, session_id: result.session_id, kind: "answer", question_id: questionId });
   await autoAnswerLoop(runId);
   recordHumanEscalations(runId);
+}
 
-  return { result: {} };
+// Replay only an unavailable session. Authentication, routing and timeouts must propagate
+// so we do not send an answer twice after an unrelated failure.
+function isMissingSession(error: unknown): boolean {
+  return error instanceof Error &&
+    /no (?:conversation|session)(?: file)? found|(?:session|thread|conversation)\b[^\n]{0,180}\b(?:not found|does not exist)|could not find (?:a |the )?(?:session|thread)|SessionNotFoundError/i.test(error.message);
+}
+
+function replayContext(record: RunRecord, transcript: string, question: Question, answer: string): string {
+  const { entries } = parseTranscript(transcript);
+  const answered = new Map(record.questions.filter((q) => q.status === "answered").map((q) => [q.id, q.text]));
+  const history = entries
+    .filter((entry) => entry.question_id && answered.has(entry.question_id))
+    .map((entry) => ({ question: answered.get(entry.question_id!), answer: entry.prompt.slice(0, 500) }))
+    .slice(-30);
+  const recent = entries.slice(-6).map((entry) => ({
+    turn: entry.turn,
+    prompt: entry.prompt.slice(0, 1000),
+    result: entry.raw_result.slice(0, 1800),
+  }));
+  return [
+    "Continue a parked planning run from this restored workspace. Read the existing plan state before editing.",
+    "Use the supplied answer to continue the plan. Do not implement the plan or restart completed work.",
+    `Plan state directory: ${record.state_path}`,
+    `Original idea: ${(record.idea ?? "").slice(0, 6000)}`,
+    `Original planning instructions: ${(entries[0]?.prompt ?? "").slice(0, 6000)}`,
+    `Previously answered questions: ${JSON.stringify(history)}`,
+    `Recent transcript excerpts: ${JSON.stringify(recent)}`,
+    `Current question: ${question.text}`,
+    `Supplied answer: ${answer}`,
+  ].join("\n\n");
+}
+
+// Forked sessions are pointers to an envelope on disk, not provider conversation IDs.
+function restoredSession(record: RunRecord): string | null {
+  if (!record.session_id) return null;
+  const pointer = decodeEnvelopePointer(record.session_id);
+  if (!pointer) return record.session_id;
+  const dir = questionsDirOf(toolForRecord(record));
+  if (!dir) return null;
+  const envelopePath = join(record.workspace_path, dir, basename(pointer.envelopePath));
+  try {
+    if (!lstatSync(envelopePath).isFile()) return null;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+  return encodeEnvelopePointer({ ...pointer, envelopePath });
+}
+
+export async function resumeRun(params: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const { channel, answer } = suppliedAnswer(params, "resumeRun");
+  const bundle = readResumeBundle(params);
+  const question = pendingQuestion(bundle.record, answer.question_id, channel);
+  const allowed = resolveAllowedTargetRepos();
+  if (allowed && !isTargetRepoAllowed(bundle.pointer.repo, allowed)) {
+    throw new MinervaError("VALIDATION_FAILED", "Park bundle workspace repo is outside MINERVA_ALLOWED_TARGET_REPOS");
+  }
+  const restored = restoreWorkspace(bundle);
+  let imported = false;
+  try {
+    const lease = claimResume(restored.repo, bundle);
+    try {
+      const record: RunRecord = {
+        ...bundle.record,
+        workspace_path: restored.workspace,
+        workspace_kind: "worktree",
+        state_path: restored.state,
+        target_repo: restored.repo,
+        base_branch: bundle.pointer.base_branch,
+        park: {
+          bundle_path: bundle.path,
+          parked_at: bundle.parkedAt,
+          branch: bundle.pointer.branch,
+          head_sha: bundle.pointer.head_sha,
+          pushed: bundle.pointer.pushed,
+        },
+        ...lease.claim,
+      };
+      record.session_id = restoredSession(record);
+      importParkedRun(record, bundle.transcript, bundle.force);
+      imported = true;
+      await driveAnswer(record, question, answer.answer, (value) => replayContext(record, bundle.transcript, question, value));
+    } finally {
+      try {
+        lease.release();
+      } finally {
+        if (imported) {
+          mutateRunRecord(bundle.record.run_id, (current) => current.claimed_by === lease.claim.claimed_by
+            ? { claimed_by: undefined, claimed_at: undefined }
+            : null);
+        }
+      }
+    }
+  } finally {
+    if (!imported) restored.discard();
+  }
+  const record = readRunRecord(bundle.record.run_id);
+  return { run_id: record.run_id, status: record.status, resumed_from: record.resumed_from };
 }

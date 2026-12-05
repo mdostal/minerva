@@ -12,6 +12,7 @@ import { runStdioServer } from "../src/mcp-server.ts";
 import { agentInit, agentStatus } from "../src/agent-setup.ts";
 import { getMetrics } from "../src/metrics-summary.ts";
 import { readFileSync } from "node:fs";
+import { parseArgs } from "node:util";
 
 function readStdin(): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -47,6 +48,10 @@ async function main() {
       process.stdout.write(JSON.stringify({ result: getMetrics({}) }, null, 2) + "\n");
       process.exit(0);
     }
+    if (Object.hasOwn(PARK_METHODS, argv[0]!)) {
+      await mainPark(argv[0] as ParkCommand, argv.slice(1));
+      return;
+    }
     await mainArgs(argv);
     return;
   }
@@ -78,6 +83,81 @@ function nextValue(argv: string[], index: number, flag: string): string {
   const value = argv[index + 1];
   if (value === undefined) throw new Error(`Missing value for ${flag}`);
   return value;
+}
+
+const PARK_METHODS = {
+  park: "parkRun",
+  answer: "stageAnswer",
+  edit: "stageEdit",
+  submit: "submitStaged",
+  resume: "resumeRun",
+  pending: "listPending",
+} as const;
+
+type ParkCommand = keyof typeof PARK_METHODS;
+
+const stringOption = { type: "string" } as const;
+const booleanOption = { type: "boolean" } as const;
+const targetOptions = { run: stringOption, bundle: stringOption, force: booleanOption };
+const questionOptions = { question: stringOption, channel: stringOption };
+const answerOptions = { answer: stringOption, "answer-file": stringOption };
+const PARK_OPTIONS = {
+  park: { run: stringOption, out: stringOption, "no-push": booleanOption },
+  answer: { run: stringOption, ...questionOptions, ...answerOptions },
+  edit: { run: stringOption, ...questionOptions, path: stringOption, file: stringOption },
+  submit: targetOptions,
+  resume: { ...targetOptions, ...questionOptions, ...answerOptions },
+  pending: { all: booleanOption, json: booleanOption },
+};
+
+async function mainPark(command: ParkCommand, args: string[]): Promise<void> {
+  const options: NonNullable<Parameters<typeof parseArgs>[0]>["options"] = { ...PARK_OPTIONS[command], help: { type: "boolean", short: "h" } } as const;
+  const { values } = parseArgs({ args, options });
+  if (values.help) {
+    process.stdout.write(ARG_HELP);
+    return;
+  }
+
+  if (values.answer !== undefined && values["answer-file"] !== undefined) {
+    throw new Error("Use either --answer or --answer-file");
+  }
+  const answerFile = values["answer-file"];
+  const answer = typeof answerFile === "string" ? readFileSync(answerFile, "utf8").trim() : values.answer;
+  const channel = values.channel ?? "human";
+  const params = {
+    run_id: values.run,
+    bundle: values.bundle,
+    force: values.force,
+    question_id: values.question,
+    channel,
+    answer,
+    answers: command === "resume" ? [{ question_id: values.question, answer }] : undefined,
+    path: values.path,
+    content: typeof values.file === "string" ? readFileSync(values.file, "utf8") : undefined,
+    out: values.out,
+    push: values["no-push"] === true ? false : undefined,
+    all: values.all,
+  };
+  const response = await dispatch({ method: PARK_METHODS[command], params });
+  if (command === "pending" && !values.json && "result" in response) {
+    const { runs, skipped } = response.result as {
+      runs: { run_id: string; status: string; bundle_path: string | null;
+        questions: { id: string; channel: Channel; text: string }[] }[];
+      skipped: number;
+    };
+    if (!runs.length) process.stdout.write("No matching runs.\n");
+    for (const run of runs) {
+      const bundle = run.bundle_path ? `  ${run.bundle_path}` : "";
+      process.stdout.write(`${run.run_id}  ${run.status}${bundle}\n`);
+      for (const question of run.questions) {
+        process.stdout.write(`  ${question.id} [${question.channel}] ${question.text}\n`);
+      }
+    }
+    if (skipped) process.stderr.write(`Skipped ${skipped} unreadable run record(s).\n`);
+    return;
+  }
+  process.stdout.write(JSON.stringify(response, null, 2) + "\n");
+  process.exitCode = "error" in response ? 1 : 0;
 }
 
 async function mainArgs(argv: string[]): Promise<void> {
@@ -234,6 +314,12 @@ const ARG_HELP = `minerva — JSON-over-stdio
 
   minerva --resume <run_id> --question <question_id> --answer "<answer>" [--channel human|agent]
           [--file-to-multica --parent <issue_id> [--park]] [--project <project_id>] [--target-repo owner/repo]
+  minerva park --run UUID [--out DIR] [--no-push]
+  minerva answer --run UUID --question ID --answer TEXT [--channel human|agent]
+  minerva edit --run UUID --question ID --path RELATIVE_PATH --file FILE [--channel human|agent]
+  minerva submit (--run UUID | --bundle DIR) [--force]
+  minerva resume (--run UUID | --bundle DIR) --question ID --answer TEXT [--channel human|agent] [--force]
+  minerva pending [--all] [--json]
   minerva metrics             cross-run planning KPIs (getMetrics) by driver and route lane
   minerva mcp                 run as an MCP server (stdio transport) exposing the full ABI as tools
   minerva agent init          detect installed agent CLIs, register the MCP server, install usage skills

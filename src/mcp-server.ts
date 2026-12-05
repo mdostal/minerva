@@ -9,7 +9,7 @@
 //
 // Descriptions below are written for the calling AGENT, not a human reader -- they carry the
 // AD-5 "No Autonomous Progress" contract (never fabricate an answer; a run only advances on a
-// real submitAnswers call) and the agent/human channel split, since an agent driving Minerva
+// real answer submitted explicitly) and the agent/human channel split, since an agent driving Minerva
 // needs that context to use these tools correctly, not just their JSON shapes.
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -19,15 +19,25 @@ import {
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 import { dispatch } from "./dispatch.ts";
-import { isUuidShaped } from "./run-manager.ts";
 
 const SERVER_NAME = "minerva";
 const SERVER_VERSION = "0.1.0";
 
-// validate-run-id-uuid-shape story: mirrors dispatch.ts's RUN_ID_METHODS. mcp-server.ts is the
-// other of the two ABI boundaries in front of run-manager.ts's runDir()/runRecordPath()
-// path-join, so it rejects a non-UUID run_id here, before ever forwarding to dispatch().
-const RUN_ID_TOOLS = new Set(["getRunStatus", "getQuestions", "submitAnswers", "getOutput", "abortRun"]);
+const runProperties = { run_id: { type: "string", format: "uuid" } };
+const bundleProperties = {
+  ...runProperties,
+  bundle: { type: "string", description: "Path to a parked bundle on this host." },
+  force: { type: "boolean", description: "Take over an existing resume lease." },
+};
+const bundleTarget = [{ required: ["run_id"] }, { required: ["bundle"] }];
+const questionProperties = {
+  ...runProperties,
+  question_id: { type: "string" },
+  channel: { type: "string", enum: ["human", "agent"] },
+};
+const answerValue = {
+  oneOf: [{ type: "string" }, { type: "array", items: { type: "string" } }],
+};
 
 const TOOLS: Tool[] = [
   {
@@ -48,6 +58,13 @@ const TOOLS: Tool[] = [
         idea: { type: "string", description: "The idea/requirement to plan, as free text. Required." },
         target_repo: { type: "string", description: "Optional owner/repo (or local path) to plan against. Omit for a fresh scratch workspace." },
         defaults: { type: "object", description: "Optional pre-baked-defaults override (see docs/plan-defaults.example.yaml). Omit to use the operator-configured default." },
+        tool: {
+          type: ["string", "object"],
+          description:
+            "Optional planning-tool descriptor: a built-in id (\"plugin-hive\") or " +
+            "{id, invoke, state_path, completion_detector, question_source, base_branch?} (see docs/abi.md). " +
+            "Omit to use plugin-hive.",
+        },
       },
       required: ["idea"],
     },
@@ -56,7 +73,7 @@ const TOOLS: Tool[] = [
     name: "getRunStatus",
     description:
       "Get a run's current status: 'in_progress' | 'waiting_on_human' | 'complete' | 'aborted'. " +
-      "Polling this never advances the run on its own -- only submitAnswers does.",
+      "Polling this never advances the run.",
     inputSchema: {
       type: "object",
       properties: { run_id: { type: "string" } },
@@ -89,9 +106,10 @@ const TOOLS: Tool[] = [
   {
     name: "submitAnswers",
     description:
-      "Answer a run's pending question on a channel, advancing the run. This is the ONLY thing " +
-      "that ever advances a parked run -- never call this with a fabricated or guessed answer on " +
-      "the 'human' channel; only submit an answer a real human actually gave.",
+      "Answer a run's pending question on a channel, advancing the run. Use only a real answer on " +
+      "the 'human' channel; only submit an answer a real human actually gave. Answers one " +
+      "question per call. If the resumed turn fails, the question stays pending and the run " +
+      "stays waiting_on_human, so the call can be retried.",
     inputSchema: {
       type: "object",
       properties: {
@@ -99,7 +117,9 @@ const TOOLS: Tool[] = [
         channel: { type: "string", enum: ["agent", "human"] },
         answers: {
           type: "array",
-          description: "Exactly the pending question(s) being answered, as {question_id, answer}.",
+          description:
+            "Exactly one pending question being answered, as [{question_id, answer}]. More than " +
+            "one entry is rejected with VALIDATION_FAILED; submit one answer per call.",
           items: {
             type: "object",
             properties: {
@@ -115,6 +135,66 @@ const TOOLS: Tool[] = [
       },
       required: ["run_id", "channel", "answers"],
     },
+  },
+  {
+    name: "parkRun",
+    description: "Export a waiting run as a portable bundle and push its workspace branch by default.",
+    inputSchema: {
+      type: "object",
+      properties: { ...runProperties, out: { type: "string" }, push: { type: "boolean" } },
+      required: ["run_id"],
+    },
+  },
+  {
+    name: "stageAnswer",
+    description: "Save an answer without advancing the run. Use an actual human answer for the human channel.",
+    inputSchema: {
+      type: "object",
+      properties: { ...questionProperties, answer: answerValue },
+      required: ["run_id", "question_id", "channel", "answer"],
+    },
+  },
+  {
+    name: "stageEdit",
+    description: "Write a file relative to plan-state for a pending question without advancing the run.",
+    inputSchema: {
+      type: "object",
+      properties: { ...questionProperties, path: { type: "string" }, content: { type: "string" } },
+      required: ["run_id", "question_id", "channel", "path", "content"],
+    },
+  },
+  {
+    name: "submitStaged",
+    description: "Explicitly continue a run with all staged answers, including answers entered in questions.yaml.",
+    inputSchema: { type: "object", properties: bundleProperties, oneOf: bundleTarget },
+  },
+  {
+    name: "resumeRun",
+    description: "Restore a parked workspace and continue with one supplied answer. Use an actual human answer for the human channel.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...bundleProperties,
+        channel: questionProperties.channel,
+        answers: {
+          type: "array",
+          minItems: 1,
+          maxItems: 1,
+          items: {
+            type: "object",
+            properties: { question_id: { type: "string" }, answer: answerValue },
+            required: ["question_id", "answer"],
+          },
+        },
+      },
+      required: ["channel", "answers"],
+      oneOf: bundleTarget,
+    },
+  },
+  {
+    name: "listPending",
+    description: "Read the local board feed of waiting runs, bundle paths and pending questions on both channels.",
+    inputSchema: { type: "object", properties: { all: { type: "boolean", description: "Include runs in every status." } } },
   },
   {
     name: "getOutput",
@@ -136,6 +216,15 @@ const TOOLS: Tool[] = [
       required: ["run_id"],
     },
   },
+  {
+    name: "getMetrics",
+    description:
+      "Summarize planning KPIs across every local run: run count by status, completion rate " +
+      "(complete / finished runs), and median/p90 turns, escalations, auto-resolutions and " +
+      "time-to-spec -- overall, by driver, and by route lane. Read-only; reads local run records " +
+      "only, never the network.",
+    inputSchema: { type: "object", properties: {} },
+  },
 ];
 
 export function createServer(): Server {
@@ -149,17 +238,6 @@ export function createServer(): Server {
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const { name, arguments: args } = request.params;
     const params = (args ?? {}) as Record<string, unknown>;
-    if (RUN_ID_TOOLS.has(name) && !isUuidShaped(params.run_id)) {
-      return {
-        content: [
-          {
-            type: "text" as const,
-            text: JSON.stringify({ code: "VALIDATION_FAILED", message: "run_id must be a valid UUID", retry_after_ms: null }),
-          },
-        ],
-        isError: true,
-      };
-    }
     const response = await dispatch({ method: name, params });
     if ("error" in response) {
       return {

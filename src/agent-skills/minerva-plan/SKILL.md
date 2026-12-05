@@ -7,8 +7,8 @@ description: Drive Minerva's headless idea-to-spec engine end to end -- start a 
 
 Minerva turns a raw idea into an **approved, planned spec** — an epic with dependency-tracked
 stories — autonomously and headlessly. It never guesses or fabricates an answer to advance itself
-(**No Autonomous Progress**): a run only moves forward when you call `submitAnswers` with a real
-answer. Polling its status never advances it on its own.
+(**No Autonomous Progress**): a run waiting for input continues only when you explicitly submit a real
+answer. Polling its status never advances it.
 
 Call it via the `minerva` MCP tools (`startRun`, `getRunStatus`, `listRuns`, `getQuestions`,
 `submitAnswers`, `getOutput`, `abortRun`, `capabilities`) — registered by `minerva agent init`.
@@ -34,6 +34,16 @@ methods, same shapes, either way.
 5. **Fetch the result:** `getOutput({run_id})` → the approved `epic` (+ `stories`). Fails with
    `NOT_READY` if the run hasn't reached `"complete"` yet — never returns a partial artifact, so
    don't retry-and-hope; check `getRunStatus` first.
+
+## Pause and hand off
+
+Use `listPending` (CLI: `minerva pending --json`) to find waiting runs and their
+questions. Use `parkRun` to export the bundle, then `stageAnswer` and `stageEdit`
+to record input without advancing the run. Use `submitStaged` only when the
+caller is ready to continue. For a human-channel question, stage the human's
+actual answer. On another instance, pass the copied bundle directory to
+`submitStaged`. An operator can also fill in `answer:` under `pending:` in the
+bundle's `questions.yaml` and run `minerva submit --bundle DIRECTORY`.
 
 ## When to use
 

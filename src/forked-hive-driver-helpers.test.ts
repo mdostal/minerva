@@ -157,3 +157,35 @@ test("writeAnswerOntoEnvelope throws a clear error for an unknown qid -- never s
   assert.throws(() => writeAnswerOntoEnvelope(path, "not_a_real_qid", "no"), /not_a_real_qid/);
   rmSync(dir, { recursive: true, force: true });
 });
+
+test("ForkedHiveDriver writes all staged answers before dispatching the skill once", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "minerva-envelope-batch-"));
+  try {
+    const path = join(dir, "kickoff-1b.yaml");
+    writeFileSync(path, MULTI_QUESTION_ENVELOPE);
+    let calls = 0;
+    class DriverProbe extends ForkedHiveDriver {
+      protected override async dispatchFresh(cwd: string, prompt: string) {
+        calls++;
+        assert.equal(cwd, dir);
+        assert.equal(prompt, "/plugin-hive:kickoff");
+        const envelope = parseYaml(readFileSync(path, "utf8"));
+        assert.equal(envelope.status, "answered");
+        assert.deepEqual(envelope.questions.map((q: { answer: unknown }) => q.answer), ["npm", "Publish from CI"]);
+        return { session_id: NO_PENDING_SENTINEL, raw_result: "done" };
+      }
+    }
+    await new DriverProbe().runTurn({
+      cwd: dir,
+      sessionId: encodeEnvelopePointer({ envelopePath: path, qid: "ship_kind", skillPrompt: "/plugin-hive:kickoff" }),
+      prompt: "combined answers",
+      envelope_answers: [
+        { qid: "ship_kind", answer: "npm" },
+        { qid: "ship_notes", answer: "Publish from CI" },
+      ],
+    });
+    assert.equal(calls, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

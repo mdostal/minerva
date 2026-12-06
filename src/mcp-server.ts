@@ -155,6 +155,42 @@ const TOOLS: Tool[] = [
     },
   },
   {
+    name: "stageAnswers",
+    description:
+      "Record answers to a parked run's open questions without advancing it. Use this to save " +
+      "partial answers and later edits, from any surface, any number of times: nothing is driven " +
+      "until an explicit submit. Each call replaces a question's draft and keeps every earlier " +
+      "value in its answer_log. question_id is Minerva's id (q-N) or the envelope qid. Use only a " +
+      "real human answer on the 'human' channel. Returns staged question ids and missing_required: " +
+      "required questions of the open set that still have no draft. The whole call is rejected, " +
+      "with nothing written, if any entry fails (NOT_FOUND, WRONG_CHANNEL, VALIDATION_FAILED).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...runProperties,
+        channel: questionProperties.channel,
+        answers: {
+          type: "array",
+          minItems: 1,
+          description: "One or more {question_id, answer} entries, each for a different pending question.",
+          items: {
+            type: "object",
+            properties: {
+              question_id: { type: "string", description: "Minerva question id (q-N) or envelope qid." },
+              answer: {
+                description: "A string for free-text/single-select (one of options); a non-empty array of option strings for multi-select.",
+                ...answerValue,
+              },
+            },
+            required: ["question_id", "answer"],
+          },
+        },
+        actor: { type: "string", description: "Who gave the answers (e.g. a user or surface name). Defaults to the channel." },
+      },
+      required: ["run_id", "channel", "answers"],
+    },
+  },
+  {
     name: "stageEdit",
     description: "Write a file relative to plan-state for a pending question without advancing the run.",
     inputSchema: {

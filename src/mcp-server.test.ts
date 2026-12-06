@@ -76,6 +76,7 @@ test("listTools returns all ABI methods as real MCP tools with names + descripti
     "parkRun",
     "resumeRun",
     "stageAnswer",
+    "stageAnswers",
     "stageEdit",
     "startRun",
     "submitAnswers",

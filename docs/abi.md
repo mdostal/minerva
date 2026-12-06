@@ -33,6 +33,7 @@ echo '{"method":"capabilities"}' | npx tsx bin/minerva.ts
 | `submitAnswers` | `run_id`, `channel`, `answers: [{question_id, answer}]` (exactly one) | `{result: {}}`. Immediately continues with one answer | `WRONG_CHANNEL`, `NOT_FOUND`, `VALIDATION_FAILED`, `UPSTREAM_ERROR` |
 | `parkRun` | `run_id`, `out?`, `push?` (defaults to true) | Bundle path, workspace pointer, question and transcript counts | `NOT_READY`, `NOT_FOUND`, `VALIDATION_FAILED` |
 | `stageAnswer` | `run_id`, `question_id`, `channel`, `answer` | `{run_id, question_id}` | `NOT_READY`, `NOT_FOUND`, `WRONG_CHANNEL`, `VALIDATION_FAILED` |
+| `stageAnswers` | `run_id`, `channel`, `answers: [{question_id, answer}]` (one or more; `q-N` or envelope `qid`), `actor?` | `{run_id, staged, missing_required}`. Sets each question's `draft` and appends to its `answer_log`; never drives a turn. All-or-nothing | `NOT_FOUND`, `WRONG_CHANNEL`, `VALIDATION_FAILED`, `NOT_READY` |
 | `stageEdit` | `run_id`, `question_id`, `channel`, `path`, `content` | `{run_id, question_id}` | `NOT_READY`, `NOT_FOUND`, `WRONG_CHANNEL`, `VALIDATION_FAILED` |
 | `submitStaged` | One of `run_id` or `bundle`, optional `force` | `{run_id, status, resumed_from?}` | `NOT_READY`, `VALIDATION_FAILED`, `UPSTREAM_ERROR` |
 | `resumeRun` | One of `run_id` or `bundle`, `channel`, one `answers` entry, optional `force` | `{run_id, status, resumed_from?}` | `NOT_READY`, `NOT_FOUND`, `WRONG_CHANNEL`, `VALIDATION_FAILED`, `UPSTREAM_ERROR` |

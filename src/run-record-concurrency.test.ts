@@ -170,3 +170,30 @@ test("a live lock held by another writer is waited on, not broken", async () => 
   assert.equal(r.code, 0, r.stderr);
   assert.equal(readRunRecord(runId).session_id, "after-wait");
 });
+
+test("concurrent stageAnswers calls from several processes lose no write (PANT-924)", async () => {
+  const pending = (n: number) => ({
+    id: `q-${n}`, text: `Q${n}?`, suggested_channel: "human" as const, confidence: 0.9, reason: "strategic",
+    channel: "human" as const, status: "pending" as const, set_id: "env-1", required: true, kind: "free-text", options: null,
+  });
+  const runId = seedRun({ status: "waiting_on_human", questions: [1, 2, 3].map(pending) });
+  const ITERATIONS = 15;
+  // Two writers race on q-1, one each on q-2 and q-3.
+  const writers: [string, string][] = [["q-1", "a"], ["q-1", "b"], ["q-2", "c"], ["q-3", "d"]];
+  const results = await Promise.all(writers.map(([q, tag]) => runHarness(["stage", runId, q, tag, String(ITERATIONS)])));
+  for (const r of results) assert.equal(r.code, 0, r.stderr);
+
+  const record = readRunRecord(runId);
+  assert.equal(record.status, "waiting_on_human");
+  const log = (id: string) => record.questions.find((q) => q.id === id)!.answer_log!.map((e) => e.answer);
+  const expected = (tag: string) => Array.from({ length: ITERATIONS }, (_, i) => `${tag}-${i + 1}`);
+  // Every write landed, and each writer's own writes stay in order.
+  assert.equal(log("q-1").length, 2 * ITERATIONS);
+  assert.deepEqual(log("q-1").filter((a) => String(a).startsWith("a-")), expected("a"));
+  assert.deepEqual(log("q-1").filter((a) => String(a).startsWith("b-")), expected("b"));
+  assert.deepEqual(log("q-2"), expected("c"));
+  assert.deepEqual(log("q-3"), expected("d"));
+  // Each draft is the last logged write.
+  for (const q of record.questions) assert.equal(q.draft!.answer, q.answer_log!.at(-1)!.answer);
+  assert.deepEqual(readdirSync(runDir(runId)).sort(), ["run.yaml", "workspace"]);
+});

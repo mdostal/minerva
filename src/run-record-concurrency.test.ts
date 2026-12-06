@@ -174,7 +174,7 @@ test("a live lock held by another writer is waited on, not broken", async () => 
 test("concurrent stageAnswers calls from several processes lose no write (PANT-924)", async () => {
   const pending = (n: number) => ({
     id: `q-${n}`, text: `Q${n}?`, suggested_channel: "human" as const, confidence: 0.9, reason: "strategic",
-    channel: "human" as const, status: "pending" as const, set_id: "env-1", required: true, kind: "free-text", options: null,
+    channel: "human" as const, status: "pending" as const, set_id: "env-1", required: true, kind: "free-text" as const, options: null,
   });
   const runId = seedRun({ status: "waiting_on_human", questions: [1, 2, 3].map(pending) });
   const ITERATIONS = 15;

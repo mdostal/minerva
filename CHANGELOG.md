@@ -17,6 +17,11 @@ All notable changes to Minerva are documented in this file.
 
 ### Added
 
+- **`minerva report`** (PANT-1261, #103): one read-only, offline command showing an instance's
+  state: identity, runs by state, each parked run with its open questions and resume command,
+  stale `in_progress` runs flagged as `stuck` (with the reason), workspace disk use against the cleanup
+  ledger, and what still needs attention. `--output json` emits the same facts for callers;
+  `--html` prints a single self-contained file.
 - **Claude credential for spawned children** (PANT-1169, #99): when neither
   `CLAUDE_CODE_OAUTH_TOKEN` nor `~/.zshrc` provides one, Minerva resolves the Claude credential
   through Pantheon's `POST /api/secrets/inject` (`MINERVA_CLAUDE_TOKEN_TAGS`, default the runtime's

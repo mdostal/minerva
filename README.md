@@ -200,6 +200,32 @@ driver. Minerva tries the saved session and can reconstruct the prompt from the
 bundle when the session is missing. The JSON board feed lists waiting runs by
 default. Add `--all` for every run in the current `MINERVA_HOME`.
 
+## See an instance's state: `minerva report`
+
+Minerva keeps everything on disk under `MINERVA_HOME`, with no daemon. `minerva report` reads that
+home and prints the whole instance in one view, without a network connection or Pantheon:
+
+- **Instance**: home, host, CLI version, default driver, and the drivers, runtimes and lanes runs actually used.
+- **Runs by state**, with each parked run listed separately: run id, age, driver, its open questions, and the exact command that would resume it.
+- **Stuck runs**: an `in_progress` run whose run directory has not changed for longer than
+  `--stale-hours` (default 6) is reported as `stuck`, not as running. The report gives the reason:
+  Minerva only advances inside a `startRun`/`submitAnswers` call, so a run idle that long almost
+  always means the process driving it died mid-turn.
+- **Disk**: workspaces on disk and their size, set against cleanup-ledger entries. Minerva never
+  deletes a workspace (AD-4); the report is where that choice shows up.
+- **Needs attention**: unanswered questions, stuck runs, open runs with neither a session nor a
+  transcript to replay, unreadable run records, and cleanup signals nothing has acted on.
+
+```bash
+minerva report                       # human view
+minerva report --output json         # the same facts as one JSON object
+minerva report --html > report.html  # single self-contained HTML file
+```
+
+The report is strictly read-only: it never writes, moves or deletes anything, and doesn't create
+`MINERVA_HOME` if it is missing. The JSON shape is documented in the
+[ABI reference](mkdocs_docs/abi-reference.md#the-minerva-report-command).
+
 ## Status
 
 **Working (wip).** The subprocess ABI, the MCP server, the kickoff+plan engine, per-run isolated

@@ -493,6 +493,40 @@ waiting for input. Pass `all: true` to include every status. Returns
 The two bundle fields are null when there is no current bundle. `skipped`
 counts unreadable run records.
 
+## The `minerva report` command
+
+`minerva report` is a CLI command rather than an ABI method. It is read-only and offline, reads only
+`MINERVA_HOME`, and never writes, moves or deletes anything (it does not even create a missing home).
+`--output json` (or `--json`) prints one object that a caller such as a Pantheon adapter can parse.
+The default text view and `--output html` (`--html`, a single self-contained file on stdout) render
+that same object.
+
+```bash
+npx tsx bin/minerva.ts report --output json --stale-hours 6
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `report_format` | number | Shape version of this object (currently `1`) |
+| `generated_at` | string | ISO 8601 |
+| `stale_threshold_hours` | number | `--stale-hours` (default `6`) |
+| `instance` | object | `home`, `home_exists`, `host`, `cli_version`, `default_driver` (`MINERVA_DRIVER`, else `spawn`), `drivers_used`, `runtimes_used`, `lanes_used` |
+| `runs` | object | `total`, `by_status` (as stored), `by_effective_status` (with stale `in_progress` runs moved to `stuck`), `newest_created_at`, `unreadable: [{run_id, error}]` |
+| `parked` | ReportRun[] | Every `waiting_on_human` run |
+| `stuck` | ReportRun[] | Every `in_progress` run idle longer than the threshold |
+| `disk` | object | `workspaces_on_disk`, `workspaces_missing`, `workspace_bytes` (`null` with `--skip-bytes`), `ledger_entries`, `ledger_malformed_lines`, `ledger_unconsumed` (ledger entries whose workspace is still on disk), `terminal_without_ledger` (run ids) |
+| `attention` | object | `unanswered_questions`, `parked_runs`, `stuck_runs`, `sessionless_runs` (open runs with neither a session nor a transcript to replay), `unreadable_runs`, `unconsumed_cleanup_signals` |
+| `all_runs` | ReportRun[] | Every readable run |
+
+A **ReportRun** has `run_id`, `status`, `effective_status` (`stuck` or the stored status), `created_at`, `age_hours`,
+`last_touched_at` / `idle_hours` (the newest mtime of `run.yaml`, `transcript.jsonl` and the run
+directory), `driver`, `runtime`, `lane`, `tool_id`, `target_repo`, `session_present`,
+`transcript_turns`, `workspace_path`, `workspace_on_disk`, `workspace_bytes`, `in_cleanup_ledger`,
+`park_bundle`, `open_questions: [{id, text, channel, required, escalated_at}]`, and
+`resume: {kind, continues_from, command}`. `kind` is `answer` (answer the open question),
+`resume-stuck` (nothing will move it; `command` is the `abortRun` call) or `none`. `continues_from`
+is `session`, `replay` (from the transcript) or `none`. A stuck run also carries `stuck_reason`.
+
 ## Error codes
 
 Closed enum — all possible codes:

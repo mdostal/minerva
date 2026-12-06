@@ -11,6 +11,7 @@ import { fileAllStoriesToMultica } from "../src/plan-runner.ts";
 import { runStdioServer } from "../src/mcp-server.ts";
 import { agentInit, agentStatus } from "../src/agent-setup.ts";
 import { getMetrics } from "../src/metrics-summary.ts";
+import { buildReport, renderHtml, renderText, DEFAULT_STALE_HOURS } from "../src/report.ts";
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
@@ -47,6 +48,11 @@ async function main() {
     if (argv[0] === "metrics") {
       process.stdout.write(JSON.stringify({ result: getMetrics({}) }, null, 2) + "\n");
       process.exit(0);
+    }
+    // `minerva report` -- the whole instance's state in one read-only, offline command (PANT-1261).
+    if (argv[0] === "report") {
+      mainReport(argv.slice(1));
+      return;
     }
     if (Object.hasOwn(PARK_METHODS, argv[0]!)) {
       await mainPark(argv[0] as ParkCommand, argv.slice(1));
@@ -255,6 +261,52 @@ async function mainAgent(argv: string[]): Promise<void> {
   process.exit(0);
 }
 
+// Read-only: never writes under MINERVA_HOME. --html prints the single-file report to stdout so
+// the caller decides where (and whether) it lands on disk.
+function mainReport(args: string[]): void {
+  const { values } = parseArgs({
+    args,
+    options: {
+      output: { type: "string" },
+      json: { type: "boolean" },
+      html: { type: "boolean" },
+      "stale-hours": { type: "string" },
+      "skip-bytes": { type: "boolean" },
+      help: { type: "boolean", short: "h" },
+    },
+  });
+  if (values.help) {
+    process.stdout.write(REPORT_HELP);
+    process.exit(0);
+  }
+  const format = values.json ? "json" : values.html ? "html" : (values.output ?? "text");
+  if (format !== "json" && format !== "text" && format !== "html") {
+    throw new Error(`--output must be text, json or html (got "${format}")`);
+  }
+  let staleHours = DEFAULT_STALE_HOURS;
+  if (values["stale-hours"] !== undefined) {
+    staleHours = Number(values["stale-hours"]);
+    if (!Number.isFinite(staleHours) || staleHours <= 0) {
+      throw new Error(`--stale-hours must be a positive number (got "${values["stale-hours"]}")`);
+    }
+  }
+  const report = buildReport({ staleHours, skipBytes: values["skip-bytes"] === true });
+  const body =
+    format === "json" ? JSON.stringify(report, null, 2) + "\n" : format === "html" ? renderHtml(report) : renderText(report);
+  process.stdout.write(body);
+  process.exit(0);
+}
+
+const REPORT_HELP = `minerva report — this instance's state in one command (read-only, offline)
+
+  minerva report [--output text|json|html] [--json] [--html] [--stale-hours N] [--skip-bytes]
+
+  --output json   the same facts as the default text view, as one JSON object
+  --output html   a single self-contained HTML file on stdout (redirect it: > report.html)
+  --stale-hours   an in_progress run idle longer than this is reported as stuck (default ${DEFAULT_STALE_HOURS})
+  --skip-bytes    do not walk workspaces to total their size
+`;
+
 const AGENT_HELP = `minerva agent — one-command onboarding for agent/harness CLIs
 
   minerva agent init [--harness claude|codex]     detect harnesses, register the MCP server, install usage skills
@@ -323,6 +375,7 @@ const ARG_HELP = `minerva — JSON-over-stdio
   minerva submit (--run UUID | --bundle DIR) [--force]
   minerva resume (--run UUID | --bundle DIR) --question ID --answer TEXT [--channel human|agent] [--force]
   minerva pending [--all] [--json]
+  minerva report [--output text|json|html] [--stale-hours N]   instance state: runs, parked, stuck, disk (read-only)
   minerva metrics             cross-run planning KPIs (getMetrics) by driver and route lane
   minerva mcp                 run as an MCP server (stdio transport) exposing the full ABI as tools
   minerva agent init          detect installed agent CLIs, register the MCP server, install usage skills

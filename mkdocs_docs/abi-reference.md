@@ -209,6 +209,8 @@ Get pending questions for a run, filtered by channel.
 | `qid` | string? | Envelope question id — used for `answers` matching in plan defaults |
 | `set_id` | string? | Open question set this question belongs to. Forked-driver envelope questions share the envelope id; a prose driver's question is a set of 1 (`set_id` = its own `id`). Absent on records written before this field |
 | `required` | boolean? | Envelope questions only: whether the envelope needs an answer to this question before it closes |
+| `draft` | object? | `{answer, actor, staged_at}`: the latest answer staged by [`stageAnswers`](#stageanswers), not yet submitted |
+| `answer_log` | object[]? | `[{answer, actor, at}]`: every `stageAnswers` write for this question, oldest first (append-only) |
 | `escalated_at` | string? | ISO 8601 — when this question was first parked on the `human` queue (see [`getMetrics`](#getmetrics)) |
 
 !!! note "Open question sets"
@@ -463,6 +465,49 @@ Returns `run_id`, `bundle_path`, `workspace`, `pending_questions` and `transcrip
 Provide `run_id`, `question_id`, `channel` and `answer` (a string or array of
 strings). Saves or replaces one answer in `questions.yaml` without a driver turn.
 The question must be pending on that channel. Returns `{run_id, question_id}`.
+
+## `stageAnswers`
+
+Record answers and edits against a parked run's **open question set** without advancing it.
+Call it any number of times, from any surface: nothing is driven until an explicit submit.
+
+**Params:**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `run_id` | string (UUID) | A `waiting_on_human` run |
+| `channel` | `"agent"` \| `"human"` | Must match each question's enforced `channel` |
+| `answers` | `[{question_id, answer}]` | One or more entries, each for a different pending question of the open set. `question_id` is Minerva's id (`q-N`) or the envelope `qid` |
+| `actor` | string? | Who gave the answers. Defaults to the channel |
+
+`answer` must fit the question: a non-empty string for free-text (and prose questions), one of
+`options` for `single-select`, a non-empty array of distinct `options` for `multi-select`.
+
+**Returns:** `{run_id, staged, missing_required}`. `staged` lists the Minerva ids written;
+`missing_required` lists the open set's required questions that still have no `draft`
+(a prose question counts as required).
+
+Each write sets the question's `draft` to `{answer, actor, staged_at}` (a later call replaces it)
+and appends `{answer, actor, at}` to its `answer_log`, which is never rewritten. It never changes
+a question's or the run's `status`, and never drives a turn.
+
+**Errors** (the whole call is rejected and the record is left unchanged):
+
+| Code | When |
+|------|------|
+| `NOT_FOUND` | No run, or a `question_id` is not a pending question of the open set |
+| `WRONG_CHANNEL` | A question is on the other channel |
+| `VALIDATION_FAILED` | The run is not `waiting_on_human`, the params are malformed, an answer does not fit its question, or one question appears twice |
+| `NOT_READY` | The run is claimed for resume |
+
+**Example:**
+```bash
+echo '{"method":"stageAnswers","params":{"run_id":"<run_id>","channel":"human","actor":"consus","answers":[{"question_id":"q-1","answer":"SQLite"},{"question_id":"db-host","answer":["fly","render"]}]}}' \
+  | npx tsx bin/minerva.ts
+```
+```json
+{"result":{"run_id":"<run_id>","staged":["q-1","q-2"],"missing_required":["q-4"]}}
+```
 
 ## `stageEdit`
 

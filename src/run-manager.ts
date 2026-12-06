@@ -100,6 +100,12 @@ export interface Question {
   // escalation in RunMetrics.escalations at that moment. Reading the question (getQuestions)
   // never counts it again. See recordHumanEscalations.
   escalated_at?: string;
+  // PANT-924: the latest answer staged for this question by stageAnswers, held without driving a
+  // turn. A later stage call replaces it. Optional so records written before it still parse.
+  draft?: { answer: string | string[]; actor: string; staged_at: string };
+  // Every stageAnswers write for this question, oldest first. Append-only: an edit adds an entry
+  // and never rewrites an earlier one, so the full history of partial answers is kept.
+  answer_log?: { answer: string | string[]; actor: string; at: string }[];
 }
 
 export interface RunRecord {

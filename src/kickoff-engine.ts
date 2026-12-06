@@ -717,6 +717,124 @@ export function stageEdit(params: Record<string, unknown>): Record<string, unkno
   });
 }
 
+// PANT-924: the run's current open question set -- the pending questions sharing the set_id of
+// the newest pending question. Records written before set_id existed have no set_id on any
+// question, so every pending question counts as the open set there.
+function openQuestionSet(record: RunRecord): Question[] {
+  const pending = record.questions.filter((q) => q.status === "pending");
+  const current = pending.at(-1)?.set_id;
+  return pending.filter((q) => q.set_id === current);
+}
+
+// A staged answer must fit its question: a string for free-text and single-select (one of the
+// options when the question lists any), a non-empty string array for multi-select (each one of
+// the options when listed). Prose questions carry no kind and take free text.
+function validateAnswerShape(question: Question, value: unknown): AnswerValue {
+  const options = question.options && question.options.length > 0 ? question.options : null;
+  const fail = (why: string): never => {
+    throw new MinervaError("VALIDATION_FAILED", `Answer for question ${question.id} ${why}`);
+  };
+  if (question.kind === "multi-select") {
+    if (!Array.isArray(value) || value.length === 0 || !value.every((v) => typeof v === "string")) {
+      fail("must be a non-empty array of strings (multi-select)");
+    }
+    const picked = value as string[];
+    if (new Set(picked).size !== picked.length) fail("repeats an option");
+    if (options) {
+      const unknown = picked.filter((v) => !options.includes(v));
+      if (unknown.length) fail(`has values not in its options: ${unknown.join(", ")}`);
+    }
+    return picked;
+  }
+  if (typeof value !== "string" || value.trim().length === 0) {
+    fail(`must be a non-empty string (${question.kind ?? "free-text"})`);
+  }
+  if (question.kind === "single-select" && options && !options.includes(value as string)) {
+    fail(`must be one of its options: ${options.join(", ")}`);
+  }
+  return value as string;
+}
+
+// PANT-924 (PANT-697 stage 2): record answers and edits against a parked run's open question set
+// without advancing it. Every write lands on the question's `draft` (latest value) and its
+// append-only `answer_log` (every value). It never drives a turn and never changes a question's
+// or the run's status; the explicit submit that resumes the run once is a separate call.
+//
+// The whole call is validated under the run lock (PANT-904) before anything is written, so a
+// rejected call leaves the record byte-identical and concurrent callers never lose a write.
+export function stageAnswers(params: Record<string, unknown>): Record<string, unknown> {
+  const { run_id: runId, channel, answers, actor } = params;
+  if (typeof runId !== "string") {
+    throw new MinervaError("VALIDATION_FAILED", "stageAnswers requires a string run_id");
+  }
+  if (channel !== "agent" && channel !== "human") {
+    throw new MinervaError("VALIDATION_FAILED", 'stageAnswers requires channel "agent" or "human"');
+  }
+  if (!Array.isArray(answers) || answers.length === 0 ||
+    !answers.every((a) => a && typeof a === "object" && typeof (a as any).question_id === "string")) {
+    throw new MinervaError("VALIDATION_FAILED", "stageAnswers requires a non-empty answers array of {question_id, answer}");
+  }
+  if (actor !== undefined && (typeof actor !== "string" || actor.trim().length === 0)) {
+    throw new MinervaError("VALIDATION_FAILED", "stageAnswers actor must be a non-empty string when given");
+  }
+  const by = (actor as string | undefined) ?? channel;
+
+  let staged: string[] = [];
+  let missingRequired: string[] = [];
+  mutateRunRecord(runId, (record) => {
+    if (record.status !== "waiting_on_human") {
+      throw new MinervaError(
+        "VALIDATION_FAILED",
+        `Run ${runId} is ${record.status}; answers can only be staged on a waiting_on_human run`,
+      );
+    }
+    if (record.claimed_by) throw new MinervaError("NOT_READY", `Run ${runId} is claimed for resume`);
+    const open = openQuestionSet(record);
+    const values = new Map<string, AnswerValue>();
+    for (const entry of answers as { question_id: string; answer: unknown }[]) {
+      // Accept Minerva's own id (q-N) or the envelope's qid.
+      const matches = open.filter((q) => q.id === entry.question_id || q.qid === entry.question_id);
+      if (matches.length === 0) {
+        throw new MinervaError(
+          "NOT_FOUND",
+          `No pending question ${entry.question_id} in the open question set of run ${runId}`,
+        );
+      }
+      if (matches.length > 1) {
+        throw new MinervaError("VALIDATION_FAILED", `Question id ${entry.question_id} is ambiguous on run ${runId}`);
+      }
+      const question = matches[0]!;
+      if (question.channel !== channel) {
+        throw new MinervaError(
+          "WRONG_CHANNEL",
+          `Question ${question.id} is on channel "${question.channel}", not "${channel}"`,
+        );
+      }
+      if (values.has(question.id)) {
+        throw new MinervaError("VALIDATION_FAILED", `Question ${question.id} is answered twice in one stageAnswers call`);
+      }
+      values.set(question.id, validateAnswerShape(question, entry.answer));
+    }
+
+    const at = new Date().toISOString();
+    const questions = record.questions.map((q) => {
+      const answer = values.get(q.id);
+      if (answer === undefined) return q;
+      return {
+        ...q,
+        draft: { answer, actor: by, staged_at: at },
+        answer_log: [...(q.answer_log ?? []), { answer, actor: by, at }],
+      };
+    });
+    staged = [...values.keys()];
+    missingRequired = openQuestionSet({ ...record, questions })
+      .filter((q) => q.required !== false && !q.draft)
+      .map((q) => q.id);
+    return { questions };
+  });
+  return { run_id: runId, staged, missing_required: missingRequired };
+}
+
 function selectStaged(record: RunRecord): ResolvedAnswer[] {
   ensureWaiting(record);
   const staged = readStagedAnswers(record);

@@ -151,6 +151,9 @@ export interface RunRecord {
   // once when the run transitions to complete. Absent until then, and for fresh_init runs where
   // there is nothing to push. Opaque here; output-emitter owns the shape (PlanPushResult).
   plan_push?: unknown;
+  // What the finished run wrote and the branch it sits on (output-emitter.describePlanArtifacts).
+  // With git side effects off this is what the runtime commits and pushes (PANT-2084).
+  plan_artifacts?: unknown;
   // Runner-agnostic planning (agnostic-plan-driver.ts). When Heimdall routes planning to a
   // non-Claude runtime, these carry the resolved runtime + model so EVERY turn (initial
   // decompose, auto-answered gates, human-answered resumes) reconstructs the same

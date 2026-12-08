@@ -191,7 +191,16 @@ async function main(): Promise<void> {
 
   // Parked on a genuine gate with no pre-baked default -> surface for escalation, exit 2.
   if (result.status !== "complete" || result.epics.length === 0) {
-    report.pending_questions = result.pending_questions.map((q) => ({ id: q.id, text: q.text, channel: q.channel }));
+    // set_id/required/draft (PANT-926) let a surface stage the whole open set with
+    // `minerva answer --answers-file` and see which answers are already held.
+    report.pending_questions = result.pending_questions.map((q) => ({
+      id: q.id,
+      text: q.text,
+      channel: q.channel,
+      set_id: q.set_id ?? null,
+      required: q.required !== false,
+      draft: q.draft ?? null,
+    }));
     let parkLine = "";
     if (result.status === "waiting_on_human") {
       try {

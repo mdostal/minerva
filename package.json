@@ -37,10 +37,15 @@
   "devDependencies": {
     "@types/node": "^22.10.0",
     "tsx": "^4.23.1",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "vitest": "^3.2.7",
+    "zod": "^3.25.76"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",
     "yaml": "^2.9.0"
+  },
+  "optionalDependencies": {
+    "pantheon-v2": "github:mdostal/pantheon-v2#26e7f2ad2cdd689ee30f1c925223dfaa1d71f267"
   }
 }

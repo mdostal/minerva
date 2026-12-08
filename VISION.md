@@ -41,8 +41,6 @@ service — it's a subprocess driven one JSON call at a time.
   a caller invokes `submitAnswers`.
 - **Swappable Driver (working):**
   - `SpawnDriver` (default) — `claude -p` / `--resume`, with real SIGINT/SIGTERM hardening.
-  - `SubagentDriver` (opt-in, `MINERVA_DRIVER=subagent`) — `claude --bg` + poll + stop + resume,
-    which survives its launching process being killed, closing the orphaned-subprocess failure mode.
   - `ForkedHiveDriver` (`MINERVA_DRIVER=forked`) — real: drives plugin-hive's structured
     headless-question protocol directly. Until `firefly-events/plugin-hive#341` merges it needs
     `MINERVA_HIVE_PLUGIN_DIR` pointing at a local `plugin-hive-fork` checkout.

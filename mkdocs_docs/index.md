@@ -28,7 +28,7 @@ curl -fsSL https://mdostal.github.io/minerva/install.sh | bash
 
 This installs the CLI, wires the MCP server into whatever AI coding agent CLIs are already on the
 machine (Claude Code, Codex CLI today), and drops in the `minerva-plan` usage skill — so an agent
-gets the full `startRun → poll → answer → repeat` interaction pattern immediately, not just a raw
+gets the full `startRun → read questions → answer (or park and get woken) → repeat` interaction pattern immediately, not just a raw
 tool list.
 
 Already have Minerva installed? Just run `minerva agent init` — same thing, idempotent, safe to

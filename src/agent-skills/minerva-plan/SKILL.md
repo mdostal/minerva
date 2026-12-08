@@ -8,7 +8,7 @@ description: Drive Minerva's headless idea-to-spec engine end to end -- start a 
 Minerva turns a raw idea into an **approved, planned spec** — an epic with dependency-tracked
 stories — autonomously and headlessly. It never guesses or fabricates an answer to advance itself
 (**No Autonomous Progress**): a run waiting for input continues only when you explicitly submit a real
-answer. Polling its status never advances it.
+answer. Reading its status never advances it.
 
 Call it via the `minerva` MCP tools (`startRun`, `getRunStatus`, `listRuns`, `getQuestions`,
 `submitAnswers`, `getOutput`, `abortRun`, `capabilities`) — registered by `minerva agent init`.
@@ -19,14 +19,19 @@ methods, same shapes, either way.
 ## The loop
 
 1. **Start:** `startRun({idea: "<the requirement, as free text>"})` → `{run_id}`.
-2. **Poll both channels:** `getQuestions({run_id, channel: "agent"})` and
-   `getQuestions({run_id, channel: "human"})`.
+2. **Read both channels once:** `getQuestions({run_id, channel: "agent"})` and
+   `getQuestions({run_id, channel: "human"})`. `startRun` and `submitAnswers` return once the
+   run has parked or finished, so one read after each is enough; reading again in a loop tells
+   you nothing new.
    - **`agent`-channel questions** are routine, low-stakes gates (tech-stack confirmations, sign-off
      prompts, etc.) — you're expected to answer these yourself, using your own judgment and
      whatever context you already have about the task.
    - **`human`-channel questions** are genuine strategic decisions. **Do not answer these
      yourself, and never guess on the human's behalf.** Surface the question's text to your own
-     user/operator, wait for their real answer, then submit exactly that.
+     user/operator, then submit exactly their real answer. Do not wait for it in a loop: hand
+     the question to your host's park and end your turn. Under Pantheon the question goes to
+     the board feed, the answer raises a signal on the parked ticket, and you are woken to
+     submit it.
 3. **Answer:** `submitAnswers({run_id, channel, answers: [{question_id, answer}]})` — `answer` is
    a string for single-select/free-text questions, an array of strings for multi-select.
 4. **Repeat** steps 2–3 until `getRunStatus({run_id})` reports `status: "complete"` (or

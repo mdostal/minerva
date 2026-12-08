@@ -10,7 +10,7 @@ HOW TO PLAN AN ASSIGNED TICKET -- run this exact entry (non-interactive):
 MANDATORY FOREGROUND EXECUTION:
 
 - Run `bin/minerva-plan ...` in the FOREGROUND in the current agent turn. Do not use a background tool/session for this command, do not set `run_in_background:true`, do not append `&`, and do not post "I'll wait" until you have the command's final exit code and JSON output.
-- The agent run is not allowed to finish while `bin/minerva-plan` is still running. If a tool forces background execution anyway, poll/collect that exact background task until it reaches a terminal exit state, then inspect the completed stdout/stderr before posting a result.
+- The agent run is not allowed to finish while `bin/minerva-plan` is still running. If a tool forces background execution anyway, block on that exact background task until it exits, then inspect the completed stdout/stderr before posting a result.
 - A ticket is not planned just because the command started. It is planned only after the command exits 0 and the JSON verifies `status: "complete"`, `story_count > 0`, filed stories, and no file errors.
 - If the foreground command is interrupted, killed, times out, or leaves 0-byte `/tmp/minerva-plan-*` output/log files, treat that as failure. Post the failure and do not mark the ticket done.
 

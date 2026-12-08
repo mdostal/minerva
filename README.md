@@ -33,7 +33,7 @@ curl -fsSL https://mdostal.github.io/minerva/install.sh | bash
 
 Installs the CLI, wires the MCP server into whatever AI coding agent CLIs are already on the
 machine (Claude Code, Codex CLI today), and drops in the `minerva-plan` usage skill — so an agent
-gets the full startRun → poll → answer → repeat interaction pattern immediately, not just a raw
+gets the full startRun → read questions → answer (or park and get woken) → repeat interaction pattern immediately, not just a raw
 tool list. Already have Minerva installed? Just run `minerva agent init` — same thing, idempotent,
 safe to re-run any time (e.g. after installing a new harness). `minerva agent status` shows what's
 currently wired without changing anything. `--harness claude` / `--harness codex` narrows either
@@ -85,14 +85,13 @@ flowchart TB
         engine["Kickoff+Plan engine\n(drives plugin-hive kickoff + plan)"]
         driver{"Driver\n(swappable via MINERVA_DRIVER)"}
         spawn["SpawnDriver — claude -p / --resume (default)"]
-        subagent["SubagentDriver — claude --bg (orphan-resistant)"]
         forked["ForkedHiveDriver — real headless-question protocol\n(needs MINERVA_HIVE_PLUGIN_DIR until plugin-hive#341 ships)"]
         rm["Run Manager — per-run isolated git workspace\n(~/.minerva/runs, filesystem only)"]
 
         cli --> dispatch
         mcp --> dispatch
         dispatch --> engine --> driver
-        driver --> spawn & subagent & forked
+        driver --> spawn & forked
         engine --> rm
     end
 
@@ -149,7 +148,7 @@ Other methods: `getRunStatus`, `listRuns`, `abortRun`. Useful env vars:
 
 | Var | Purpose | Default |
 | --- | --- | --- |
-| `MINERVA_DRIVER` | Driver selection: `spawn` or `subagent` | `spawn` |
+| `MINERVA_DRIVER` | Driver selection: `spawn` or `forked` | `spawn` |
 | `MINERVA_DRIVE_MODEL` | Model used to drive a turn | `claude-haiku-4-5-20251001` |
 | `MINERVA_TURN_TIMEOUT_MS` | Per-turn ceiling | `600000` (10 min) |
 | `MINERVA_HOME` | Run-state root | `~/.minerva` |
@@ -229,7 +228,7 @@ The report is strictly read-only: it never writes, moves or deletes anything, an
 ## Status
 
 **Working (wip).** The subprocess ABI, the MCP server, the kickoff+plan engine, per-run isolated
-workspaces, and all three drivers (`SpawnDriver`, `SubagentDriver`, `ForkedHiveDriver`) are real
+workspaces, and both drivers (`SpawnDriver`, `ForkedHiveDriver`) are real
 and covered by a TDD suite. `ForkedHiveDriver`'s one open gap is external, not internal: its
 production path needs `firefly-events/plugin-hive#341` (or its `hive-workshop` port) to actually
 merge upstream — until then, set `MINERVA_HIVE_PLUGIN_DIR` at a local `plugin-hive-fork` checkout

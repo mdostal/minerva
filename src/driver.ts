@@ -953,7 +953,11 @@ export function writeAnswersOntoEnvelope(
   if (closureSatisfied) {
     parsed.status = "answered";
   }
-  writeFileSync(envelopePath, stringifyYaml(parsed));
+  // PANT-2119: plugin-hive reads envelopes with PyYAML safe_load, which follows YAML 1.1 and
+  // resolves unquoted on/off/yes/no (and friends) to booleans. The default 1.2 writer leaves
+  // those words unquoted, so an "on" answer reached the skill as True. Writing with the 1.1
+  // schema quotes every string a 1.1 reader would otherwise resolve to a non-string.
+  writeFileSync(envelopePath, stringifyYaml(parsed, { version: "1.1" }));
   return closureSatisfied;
 }
 

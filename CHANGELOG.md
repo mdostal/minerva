@@ -178,6 +178,12 @@ All notable changes to Minerva are documented in this file.
 
 ### Fixed
 
+- **on/off/yes/no envelope answers reach plugin-hive as strings** (PANT-2119): the forked
+  driver now writes answered envelopes with the YAML 1.1 schema, so words such as `on`, `off`,
+  `yes` and `no` are quoted. plugin-hive's gateway reads envelopes with PyYAML `safe_load` (YAML
+  1.1), which turned the unquoted words into `True`/`False`; kickoff's `collaborative_reviews`
+  answered `on` was recorded as `false`.
+
 - **Filed stories name their dependencies by ticket identifier** (minerva#97, PANT-1160): every
   story with a dependency now gets a `Depends on: FFE-111 (vt2-01-...)` line, the form Auriga's
   dependency gate (auriga#260) reads, instead of a slug or prose it cannot resolve. Stories are

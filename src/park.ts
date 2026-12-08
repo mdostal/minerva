@@ -97,7 +97,7 @@ function unpushable(runId: string, why: string): MinervaError {
 
 // Commit any uncommitted work (park snapshot), push the branch, and verify the remote branch is at
 // HEAD. With push: false nothing is changed; the pointer just records what is there.
-function preparePushedWorkspace(record: RunRecord, push: boolean): WorkspacePointer {
+export function preparePushedWorkspace(record: RunRecord, push: boolean): WorkspacePointer {
   const runId = record.run_id;
   const ws = record.workspace_path;
   if (!existsSync(ws)) throw unpushable(runId, `workspace ${ws} does not exist`);

@@ -171,8 +171,9 @@ Other methods: `getRunStatus`, `listRuns`, `abortRun`. Useful env vars:
 ```bash
 npm test          # tsx --test, TDD suite across src/ + bin/
 npm run typecheck # tsc --noEmit
-npm run ci        # test + typecheck — the authoritative gate, run locally before every merge
+npm run ci        # test + typecheck + contract suite — the authoritative gate, run locally before every merge
 npm run test:hermetic  # npm test behind a tripwire `claude` that fails if the real CLI is called
+npm run test:contract  # pantheon-v2's shared interaction-lifecycle suite (skips if the private dep is absent)
 ```
 
 Tests use a stub `claude` (`bin/stub-claude.ts`) by default and never make real model calls. Set

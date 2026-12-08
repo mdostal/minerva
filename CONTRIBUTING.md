@@ -22,7 +22,7 @@ test that drives it through `bin/minerva.ts`, and how a host selects it.
 git clone https://github.com/mdostal/minerva.git
 cd minerva
 npm install
-npm run ci   # test + typecheck -- the authoritative local gate
+npm run ci   # test + typecheck + contract suite -- the authoritative local gate
 ```
 
 No build step — `bin/minerva.ts` runs directly via `tsx`. `npm run build` is an alias for
@@ -34,6 +34,13 @@ The suite is hermetic by default: `src/test-cli.ts` puts a stub `claude`
 logged in. `npm run test:hermetic` proves it with a tripwire `claude` that fails if invoked.
 Opt into live integration with `MINERVA_TEST_REAL_CLAUDE=1`; the plugin-hive-fork tests also
 need `MINERVA_HIVE_PLUGIN_DIR` pointing at a local checkout and skip without it.
+
+`npm run test:contract` runs pantheon-v2's shared L1 interaction-lifecycle conformance suite
+against `MinervaLifecycle` (`src/interaction-lifecycle.ts`) under vitest
+(`tests/contract/*.vitest.ts`). The suite is consumed unmodified from `pantheon-v2`, an optional
+git dependency pinned to a pantheon-v2 `dev` sha. pantheon-v2 is private, so a clone without
+access installs without it and the script skips loudly. Set
+`MINERVA_REQUIRE_LIFECYCLE_CONTRACT=1` to make a missing suite fail.
 
 ## Discipline this project follows
 

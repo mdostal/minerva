@@ -37,7 +37,7 @@ import {
   transcriptPath,
   type RunRecord,
 } from "./run-manager.ts";
-import { currentPark, readStagedAnswers, serializeQuestions } from "./staged-input.ts";
+import { currentPark, handEdits, serializeQuestions } from "./staged-input.ts";
 import { normalizeTargetRepoValue } from "./target-repo-signal.ts";
 import { GIT_SIDE_EFFECTS_VAR, gitSideEffectsEnabled, gitSideEffectsOffReason } from "./git-side-effects.ts";
 
@@ -328,7 +328,7 @@ function writeParkBundle(
     writeFileSync(join(tmp, "run.yaml"), JSON.stringify(portableRunRecord(record, pointer), null, 2));
     writeFileSync(
       join(tmp, "questions.yaml"),
-      serializeQuestions(record, readStagedAnswers(record)),
+      serializeQuestions(record, handEdits(record)),
     );
     writeFileSync(join(tmp, "transcript.jsonl"), transcriptText);
     const planState = join(tmp, "plan-state");

@@ -276,7 +276,7 @@ echo '{"method":"getQuestions","params":{"run_id":"<run_id>","channel":"human"}}
 
 ## `submitAnswers`
 
-Submit an answer to a pending question, advancing the run.
+Submit answers to pending questions, advancing the run.
 
 Between calls, nothing moves in the background. Within a drive call,
 Minerva auto-answers routine gate questions in-process from the run's plan defaults (see
@@ -284,12 +284,18 @@ Minerva auto-answers routine gate questions in-process from the run's plan defau
 completes, or `max_auto_answers` (default `40`) answers have been given. With plan-defaults
 mode `off`, nothing is auto-answered.
 
-Each call answers exactly **one** question: `answers` must contain exactly one entry. A request
-with more than one entry is refused whole with `VALIDATION_FAILED`: no answer in it is applied and
-the run is left unchanged. (Staged multi-answer sets are PANT-925.)
+With **one** entry, the call answers that question and resumes the run.
 
-**Idempotent.** The question stays pending until the resumed turn has been recorded, and a
-claim on the run keeps a concurrent caller out while the turn runs. Re-submitting a question
+With **several** entries, every one must belong to the run's open question set (the set
+`stageAnswers` writes to). They are staged as drafts, as `stageAnswers` would. If that completes
+the set, the run resumes **once** with the whole set, as `submitStaged` would, and the call
+returns `{}`. If required questions are still unanswered, nothing is driven and the call returns
+the `stageAnswers` result (`{run_id, staged, missing_required}`). If any entry is outside the open
+set, or one question appears twice, the request is rejected with `VALIDATION_FAILED` and the run is
+left unchanged. A set is accepted whole or refused whole; it is never truncated.
+
+**Idempotent (one answer).** The question stays pending until the resumed turn has been recorded,
+and a claim on the run keeps a concurrent caller out while the turn runs. Re-submitting a question
 that was already answered returns `outcome: "already_resumed"` and drives no turn; a call
 landing while another caller's turn is still running returns `already_resumed` too (same
 question) or `claimed` (a different one). A claim left by a crashed process (dead pid on the
@@ -300,7 +306,8 @@ read, so the question is answerable again.
 the run never recorded one, the turn is rebuilt from `state_ref` (the run's worktree): a fresh
 session gets the run's original drive prompt plus the answer. The reply says
 `resumed_via: "state"`. If the worktree is gone too, the call fails with `VALIDATION_FAILED`
-and the question stays pending.
+and the question stays pending. A multi-answer set resumes through `submitStaged`, which replays
+the transcript into a fresh session when the old one is gone.
 
 If the resumed turn fails (timeout after retries, auth, routing), the error is returned and the
 question goes back to `pending` with the run back in `waiting_on_human`. The same question can be
@@ -312,8 +319,7 @@ answered again with another `submitAnswers` call.
 |-------|------|-------------|
 | `run_id` | string (UUID) | The run to advance |
 | `channel` | `"agent"` \| `"human"` | Must match the enforced `channel` of every answered question |
-| `answers` | Answer[] | Exactly one answer |
-| `park_epoch` | number? | The epoch you read from `getRunStatus`. A stale epoch returns `stale_handle` and records the answer under `stale_answers` without driving a turn. |
+| `answers` | Answer[] | One answer, or several answers that all belong to the open question set |
 
 **`Answer` shape:**
 
@@ -322,7 +328,7 @@ answered again with another `submitAnswers` call.
 | `question_id` | string | The question `id` from `getQuestions` |
 | `answer` | string \| string[] | The answer text; a string array for `multi-select` questions |
 
-**Returns:** a ResumeResult. The legacy empty `result` object is kept for older callers.
+**Returns (one answer):** a ResumeResult. The legacy empty `result` object is kept for older callers.
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -332,13 +338,16 @@ answered again with another `submitAnswers` call.
 | `park_epoch` | number | The epoch this call resolved against |
 | `resumed_via` | `"session"` \| `"state"`? | Present when `outcome` is `resumed` |
 
+**Returns (several answers):** `{"result": {}}` once the run has resumed, or
+`{"result": {run_id, staged, missing_required}}` when the set is still incomplete.
+
 **Errors:**
 
 | Code | Meaning |
 |------|---------|
 | `WRONG_CHANNEL` | `channel` in the request doesn't match the question's enforced `channel` |
 | `NOT_FOUND` | `run_id` doesn't exist, or `question_id` is not a pending question on it |
-| `VALIDATION_FAILED` | Malformed payload (e.g. `answers` empty or with more than one entry, or an entry missing `question_id`), or the session is gone and the worktree cannot be rebuilt |
+| `VALIDATION_FAILED` | Malformed payload (e.g. `answers` empty, or an entry missing `question_id`), several answers with one outside the open question set or one question answered twice, an answer that does not fit its question, or the session is gone and the worktree cannot be rebuilt |
 
 **Example:**
 ```bash
@@ -555,8 +564,14 @@ Returns `run_id`, `bundle_path`, `workspace`, `pending_questions` and `transcrip
 ## `stageAnswer`
 
 Provide `run_id`, `question_id`, `channel` and `answer` (a string or array of
-strings). Saves or replaces one answer in `questions.yaml` without a driver turn.
-The question must be pending on that channel. Returns `{run_id, question_id}`.
+strings). Stages one answer without a driver turn, through the same write as
+`stageAnswers`: it sets the question's `draft` (actor: the channel), appends to its
+`answer_log`, and applies the same validation. The question must be pending on that
+channel and in the open question set. `questions.yaml` is rewritten so the question's
+`answer` shows the draft. Returns `{run_id, question_id}`.
+Errors: `NOT_FOUND` (no pending question in the open set), `WRONG_CHANNEL`,
+`VALIDATION_FAILED` (malformed params or an answer that does not fit), `NOT_READY` (the run is
+not waiting, or is claimed for resume).
 
 ## `stageAnswers`
 
@@ -581,7 +596,10 @@ Call it any number of times, from any surface: nothing is driven until an explic
 
 Each write sets the question's `draft` to `{answer, actor, staged_at}` (a later call replaces it)
 and appends `{answer, actor, at}` to its `answer_log`, which is never rewritten. It never changes
-a question's or the run's `status`, and never drives a turn.
+a question's or the run's `status`, and never drives a turn. The run record's `draft` is the one
+store of staged answers: `stageAnswer`, `stageAnswers` and plan defaults (actor `defaults`) all
+write it, and an existing `questions.yaml` is rewritten to show each draft as the question's
+`answer`.
 
 **Errors** (the whole call is rejected and the record is left unchanged):
 
@@ -609,8 +627,20 @@ For a portable run this writes to the bundle's `plan-state/`.
 
 ## `submitStaged`
 
-Provide either the local `run_id` or a copied `bundle` directory. Continues once
-with all staged answers, including answers added to `questions.yaml` by hand.
+Provide either the local `run_id` or a copied `bundle` directory. Submits the run's
+**open question set** and continues once with one driver call, whichever staging call
+recorded the answers.
+
+Each open question is answered from its `draft`. An `answer` in `questions.yaml` that differs
+from the draft is a hand edit: it wins, and is appended to `answer_log` with actor `file`.
+Every required question (a prose question counts as required) must have an answer. Otherwise
+the call is rejected with `VALIDATION_FAILED` naming the missing ids, and neither the run record
+nor `questions.yaml` changes. Optional questions with no answer stay unanswered.
+
+On success each answered question records its `answer`. If the driver call fails, every
+question goes back to `pending` with its draft intact and the run goes back to
+`waiting_on_human`, so a second `submitStaged` can retry.
+
 Returns `{run_id, status, resumed_from?}`. With a bundle, `force: true` takes over
 an existing resume lease. `resumed_from` reports `session` or `replay` when known.
 
@@ -671,8 +701,8 @@ Closed enum — all possible codes:
 | Code | When |
 |------|------|
 | `NOT_FOUND` | `run_id` doesn't exist in `MINERVA_HOME` |
-| `VALIDATION_FAILED` | Malformed request — missing required fields, invalid `run_id` (must be UUID-shaped), etc. |
+| `VALIDATION_FAILED` | Malformed request — missing required fields, invalid `run_id` (must be UUID-shaped), etc. Also `submitStaged` (or a multi-answer `submitAnswers`) with a required question of the open set unanswered, naming the missing ids |
 | `WRONG_CHANNEL` | `submitAnswers` `channel` doesn't match the question's enforced `channel` |
-| `NOT_READY` | `getOutput` called before the run is `complete` |
+| `NOT_READY` | `getOutput` called before the run is `complete`; staging against a run that is not waiting or is claimed for resume |
 | `UPSTREAM_ERROR` | An upstream dependency (e.g. Heimdall routing) failed |
 | `UNKNOWN_METHOD` | Method name not recognized, or an unexpected internal error |

@@ -107,6 +107,9 @@ export interface Question {
   // Every stageAnswers write for this question, oldest first. Append-only: an edit adds an entry
   // and never rewrites an earlier one, so the full history of partial answers is kept.
   answer_log?: { answer: string | string[]; actor: string; at: string }[];
+  // PANT-925: the answer this question was submitted with, set when it is marked answered and
+  // cleared again if the driver turn fails and the question returns to pending.
+  answer?: string | string[];
 }
 
 // --- Park and resume (PANT-1249, p2-02; the L1 interaction-lifecycle contract in pantheon-v2) ---

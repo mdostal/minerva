@@ -44,5 +44,11 @@ export function parseAnswersFile(text: string, source = "answers file"): Answers
 }
 
 export function readAnswersFile(path: string): AnswersFile {
-  return parseAnswersFile(readFileSync(path, "utf8"), `--answers-file ${path}`);
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch (e) {
+    throw new MinervaError("VALIDATION_FAILED", `Cannot read --answers-file ${path}: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  return parseAnswersFile(text, `--answers-file ${path}`);
 }

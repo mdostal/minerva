@@ -15,6 +15,7 @@ import { settleRunEvents } from "../src/run-events.ts";
 import { getMetrics } from "../src/metrics-summary.ts";
 import { buildReport, renderHtml, renderText, DEFAULT_STALE_HOURS } from "../src/report.ts";
 import { readFileSync } from "node:fs";
+import { resolve as resolvePath } from "node:path";
 import { parseArgs } from "node:util";
 
 function readStdin(): Promise<string> {
@@ -54,6 +55,11 @@ async function main() {
     // `minerva report` -- the whole instance's state in one read-only, offline command (PANT-1261).
     if (argv[0] === "report") {
       mainReport(argv.slice(1));
+      return;
+    }
+    // `minerva hive-bridge start|resume|status` -- plugin-hive envelopes on the feed (PANT-1255).
+    if (argv[0] === "hive-bridge") {
+      await mainHiveBridge(argv.slice(1));
       return;
     }
     if (Object.hasOwn(PARK_METHODS, argv[0]!)) {
@@ -119,6 +125,47 @@ const PARK_OPTIONS = {
   pending: { all: booleanOption, json: booleanOption },
   questions: { run: stringOption, channel: stringOption, json: booleanOption },
 };
+
+const HIVE_BRIDGE_HELP = `Usage: minerva hive-bridge <start|resume|status> --ticket <id> [--cwd <dir>] [options]
+
+  start    Run a plugin-hive skill headless and park its question envelope on the ticket
+           (POST /api/feed/questions). Needs --prompt.
+  resume   Apply the ticket's submitted answers to the envelope and re-invoke the skill's
+           original prompt exactly once. Run it when the ticket comes back after an answer.
+  status   Print the ticket's bridge binding.
+
+  --ticket <id>          The run's ticket (id or identifier)
+  --cwd <dir>            The skill's workspace (default: current directory)
+  --prompt <text>        start: the skill-invocation prompt, e.g. "/hive:kickoff ..."
+  --questions-dir <rel>  Envelope dir relative to --cwd (default .pHive/questions)
+`;
+
+async function mainHiveBridge(args: string[]): Promise<void> {
+  const [sub, ...rest] = args;
+  const { values } = parseArgs({
+    args: rest,
+    options: { ticket: stringOption, cwd: stringOption, prompt: stringOption, "questions-dir": stringOption, help: { type: "boolean", short: "h" } },
+  });
+  if (values.help || !sub || !["start", "resume", "status"].includes(sub)) {
+    process.stdout.write(HIVE_BRIDGE_HELP);
+    process.exitCode = values.help ? 0 : 1;
+    return;
+  }
+  const params = {
+    cwd: resolvePath(values.cwd ?? process.cwd()),
+    ticket_id: values.ticket,
+    skill_prompt: values.prompt,
+    questions_dir: values["questions-dir"],
+  };
+  if (sub === "status") {
+    const { bridgeStatus } = await import("../src/hive-feed-bridge.ts");
+    process.stdout.write(JSON.stringify({ result: bridgeStatus({ cwd: params.cwd, ticket_id: String(values.ticket ?? "") }) }, null, 2) + "\n");
+    return;
+  }
+  const response = await dispatch({ method: sub === "start" ? "startHiveBridge" : "resumeHiveBridge", params });
+  process.stdout.write(JSON.stringify(response, null, 2) + "\n");
+  process.exitCode = "error" in response ? 1 : 0;
+}
 
 interface ListedQuestion {
   id: string;

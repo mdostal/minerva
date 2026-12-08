@@ -932,7 +932,7 @@ export function writeAnswerOntoEnvelope(envelopePath: string, qid: string, answe
   return writeAnswersOntoEnvelope(envelopePath, [{ qid, answer }]);
 }
 
-function writeAnswersOntoEnvelope(
+export function writeAnswersOntoEnvelope(
   envelopePath: string,
   answers: NonNullable<DriverInput["envelope_answers"]>,
 ): boolean {
@@ -984,6 +984,16 @@ export class ForkedHiveDriver implements Driver {
   }
 
   protected async dispatchFresh(cwd: string, skillPrompt: string, questionsDir?: string): Promise<DriverResult> {
+    const route = await this.invokeSkill(cwd, skillPrompt);
+    return withRouteDecision(await this.surfaceNextQuestion(cwd, skillPrompt, questionsDir), route);
+  }
+
+  // One stateless skill turn: the ORIGINAL skill prompt plus EXPLICIT_STOP_INSTRUCTION, headless,
+  // no provider session. The skill re-reads its own on-disk state and either writes the next
+  // pending envelope or finishes. Public so the envelope-to-feed bridge (hive-feed-bridge.ts,
+  // PANT-1255) re-invokes a skill through exactly the mechanism this driver already uses, with no
+  // per-question classification turn (the feed's answer surfaces are human, not routed).
+  async invokeSkill(cwd: string, skillPrompt: string): Promise<RuntimeRoute> {
     const route = await resolveRuntimeRoute();
     const adapter = getAdapter(route.cli);
     const args = adapter.formatTurnArgs(
@@ -994,7 +1004,7 @@ export class ForkedHiveDriver implements Driver {
       cwd,
     );
     await spawnRuntime(route, cwd, args, adapter.parseTurnResult.bind(adapter), { HIVE_HEADLESS: "1" });
-    return withRouteDecision(await this.surfaceNextQuestion(cwd, skillPrompt, questionsDir), route);
+    return route;
   }
 
   private async answerAndContinue(

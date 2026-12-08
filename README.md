@@ -234,6 +234,25 @@ The report is strictly read-only: it never writes, moves or deletes anything, an
 `MINERVA_HOME` if it is missing. The JSON shape is documented in the
 [ABI reference](mkdocs_docs/abi-reference.md#the-minerva-report-command).
 
+## Answer a plugin-hive skill from Pantheon: `minerva hive-bridge`
+
+A plugin-hive skill run headless stops when it needs an answer and leaves a question envelope under
+`.pHive/questions/`. `minerva hive-bridge` posts that envelope's questions to the run's ticket
+through core-api (`POST /api/feed/questions`), so they can be answered from any answer surface. When
+the answers are submitted, `resume` writes them onto the envelope and re-runs the skill's original
+prompt once. The skill picks up from its own files, with no provider session to keep alive.
+
+```bash
+minerva hive-bridge start  --ticket PANT-1255 --cwd /work/repo --prompt "/hive:kickoff plan the widget"
+minerva hive-bridge resume --ticket PANT-1255 --cwd /work/repo   # after the ticket's questions are submitted
+minerva hive-bridge status --ticket PANT-1255 --cwd /work/repo
+```
+
+Running `resume` twice for the same answers runs the skill only once. The bridge calls only the
+feed's question routes, so an answer never creates a planning seed. It needs `PANTHEON_API_URL`, and
+`MINERVA_HIVE_PLUGIN_DIR` until plugin-hive#341 ships. Details are in the
+[ABI reference](mkdocs_docs/abi-reference.md#starthivebridge).
+
 ## Status
 
 **Working (wip).** The subprocess ABI, the MCP server, the kickoff+plan engine, per-run isolated

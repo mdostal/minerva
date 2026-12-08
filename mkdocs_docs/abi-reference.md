@@ -672,6 +672,74 @@ question objects, as `getQuestions` returns them, including `set_id`, `required`
 The two bundle fields are null when there is no current bundle. `skipped`
 counts unreadable run records.
 
+## `startHiveBridge`
+
+Runs a plugin-hive skill headless and, when it stops on a question envelope, parks that envelope
+on a Pantheon ticket through core-api's feed (PANT-1255). One skill turn, no provider session.
+
+**Params:**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `cwd` | string | Absolute path of the skill's workspace |
+| `ticket_id` | string | The run's ticket (id or identifier) |
+| `skill_prompt` | string | The skill-invocation prompt. Stored, and re-issued verbatim on every resume |
+| `questions_dir` | string? | Envelope dir relative to `cwd`. Default `.pHive/questions` |
+
+The envelope's unanswered questions go to `POST /api/feed/questions` with
+`run_ref: {runner: "minerva-hive", run_id: <envelope id>}` and qids namespaced
+`<envelope id>/<qid>`. The bridge keeps its record in `<cwd>/.minerva/hive-feed-bridge/<ticket>.json`.
+It calls no other route: never `/api/events/decisions`, Consus or the seed repo, so it creates no
+planning seed. Set `MINERVA_HIVE_PLUGIN_DIR` (until plugin-hive#341 ships): without it the skill writes
+no envelope, and the result carries a `warning`.
+
+**Returns:** `{outcome, ticket_id, park_epoch, ...}`. `outcome` is `parked` (with `envelope_id` and
+`qids`), `already_parked` (this ticket already waits on that envelope; the skill is not run again),
+`complete` (the skill finished with no question) or `claimed` (another process holds the ticket).
+
+**Example:**
+```bash
+echo '{"method":"startHiveBridge","params":{"cwd":"/work/repo","ticket_id":"PANT-1255","skill_prompt":"/hive:kickoff plan the widget"}}' \
+  | npx tsx bin/minerva.ts
+```
+```json
+{"result":{"outcome":"parked","ticket_id":"PANT-1255","park_epoch":1,"envelope_id":"kickoff-e1","qids":["kickoff-e1/q1"]}}
+```
+
+## `resumeHiveBridge`
+
+Run this when the ticket comes back after an answer (submitting the question ticket moves it to
+`todo`, which re-runs its agent). It reads the ticket's question state once per call. When the
+answers are submitted it writes each `answer`, and `status: answered`, onto the envelope, records
+the claim, and re-invokes the stored `skill_prompt` exactly once. The skill continues from its own
+on-disk state. If it parks again the next envelope is raised on the same ticket (`park_epoch` + 1).
+
+**Params:** `cwd`, `ticket_id`, `questions_dir?`, as for `startHiveBridge`.
+
+**Returns:** `{outcome, ticket_id, park_epoch, ...}`:
+
+| `outcome` | Meaning |
+|-----------|---------|
+| `parked` / `complete` | Resumed once; the skill parked on its next envelope, or finished |
+| `waiting` | Not submitted yet; `open_qids` lists questions with no answer. Nothing ran |
+| `already_resumed` | This park was already resumed. Nothing ran |
+| `stale_handle` | The envelope is gone or no longer pending, or the ticket now carries another envelope's questions (`reason`) |
+| `refused` | A submitted answer is missing or a required question would stay open (`problems`) |
+| `claimed` | Another resume of this ticket is running |
+
+A multi-select answer is read as a JSON array of option labels, or as a single label.
+
+**Example:**
+```bash
+echo '{"method":"resumeHiveBridge","params":{"cwd":"/work/repo","ticket_id":"PANT-1255"}}' \
+  | npx tsx bin/minerva.ts
+```
+```json
+{"result":{"outcome":"complete","ticket_id":"PANT-1255","park_epoch":1}}
+```
+
+The CLI form is `minerva hive-bridge start|resume|status --ticket <id> [--cwd <dir>] [--prompt <text>]`.
+
 ## The stage and submit commands
 
 The CLI wraps the stage/submit methods for surfaces that would rather run a command than speak

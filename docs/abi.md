@@ -42,6 +42,8 @@ echo '{"method":"capabilities"}' | npx tsx bin/minerva.ts
 | `getOutput` | `run_id` | `{epic, epics, metrics, plan_artifacts, plan_push}`: the plan as plugin-hive epic + story YAML. `plan_artifacts` is `{workspace_path, branch, paths, committed, pushed, git_side_effects}`: the plan files written (`paths`, relative to `workspace_path`) and the branch they sit on, so a caller can commit and push them when `MINERVA_GIT_SIDE_EFFECTS` is off | `NOT_READY`, `NOT_FOUND` |
 | `abortRun` | `run_id` | `{result: {}}`. Records cleanup; never deletes the workspace. Idempotent | `NOT_FOUND` |
 | `getMetrics` | none | `{generated_at, skipped_records, overall, by_driver, by_lane}`, cross-run planning KPIs | |
+| `startHiveBridge` | `cwd`, `ticket_id`, `skill_prompt`, `questions_dir?` | `{outcome, ticket_id, park_epoch, ...}`: runs a plugin-hive skill and parks its envelope on the ticket via `POST /api/feed/questions` | `VALIDATION_FAILED`, `UPSTREAM_ERROR` |
+| `resumeHiveBridge` | `cwd`, `ticket_id`, `questions_dir?` | `{outcome, ...}`: writes the submitted answers onto the envelope and re-invokes the skill exactly once | `NOT_FOUND`, `VALIDATION_FAILED`, `UPSTREAM_ERROR` |
 
 The CLI also has `minerva report`: a read-only, offline view of the whole instance (runs by state,
 parked runs with their open questions and resume commands, stuck runs, disk and cleanup ledger). It

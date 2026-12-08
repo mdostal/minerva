@@ -57,6 +57,25 @@ test("repoCheckoutBase: honors MINERVA_REPO_CHECKOUT_BASE override", () => {
   assert.equal(repoCheckoutBase(), "/tmp/some-base");
 });
 
+test("repoCheckoutBase: unset defaults to <MINERVA_HOME>/repos, never a dev-laptop path (PANT-2083)", () => {
+  const savedHome = process.env.MINERVA_HOME;
+  delete process.env.MINERVA_REPO_CHECKOUT_BASE;
+  try {
+    process.env.MINERVA_HOME = "/tmp/minerva-home";
+    assert.equal(repoCheckoutBase(), "/tmp/minerva-home/repos");
+    delete process.env.MINERVA_HOME;
+    const base = repoCheckoutBase();
+    assert.ok(base.endsWith("/.minerva/repos"), base);
+    assert.ok(!base.includes("Documents"), base);
+    // A blank override is treated as unset rather than resolving to the cwd.
+    process.env.MINERVA_REPO_CHECKOUT_BASE = "  ";
+    assert.ok(repoCheckoutBase().endsWith("/.minerva/repos"));
+  } finally {
+    if (savedHome === undefined) delete process.env.MINERVA_HOME;
+    else process.env.MINERVA_HOME = savedHome;
+  }
+});
+
 // Stand up a local bare "GitHub" with a dev branch, then prove resolveLocalCheckout clones a slug
 // on demand into the configured base and guarantees a local dev branch to cut a worktree from.
 test("resolveLocalCheckout: clones a slug on demand under the base and guarantees a dev branch", () => {

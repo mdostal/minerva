@@ -23,10 +23,6 @@ import {
 import type { Driver, DriverInput, DriverResult } from "./driver.ts";
 
 let minervaHome: string;
-let seedRepo: string; // throwaway repo self-provisioned as MINERVA_SEED_REPO -- startRun's
-// no-target_repo path (exercised by every runHeadlessPlan call here, which never passes
-// targetRepo) falls through to run-manager's resolveSeedRepo(), which otherwise defaults to
-// ~/repos/consus-seeds and fails hard on a machine without that directory.
 let savedDriver: Driver;
 
 // Emits N agent-channel single-select gates, then writes a real epic.yaml + two stories.
@@ -62,12 +58,9 @@ before(() => {
   minervaHome = mkdtempSync(join(tmpdir(), "minerva-home-planrunner-"));
   process.env.MINERVA_HOME = minervaHome;
 
-  seedRepo = mkdtempSync(join(tmpdir(), "minerva-seed-repo-planrunner-"));
-  execFileSync("git", ["init", "-q", "-b", "dev", seedRepo]);
-  execFileSync("git", ["-C", seedRepo, "config", "user.name", "Test User"]);
-  execFileSync("git", ["-C", seedRepo, "config", "user.email", "test@example.com"]);
-  execFileSync("git", ["-C", seedRepo, "commit", "-q", "--allow-empty", "-m", "seed init"]);
-  process.env.MINERVA_SEED_REPO = seedRepo;
+  // No runHeadlessPlan call here passes targetRepo: with MINERVA_SEED_REPO unset each run starts
+  // from a fresh empty git repo in its own workspace.
+  delete process.env.MINERVA_SEED_REPO;
 
   // Pantheon core-api base URL required by fileStoriesToMultica/resolveIdeaFromTicket.
   process.env.PANTHEON_CORE_API_URL = "http://pantheon.test:3000";
@@ -78,7 +71,6 @@ before(() => {
 after(() => {
   __setDriverForTest(savedDriver);
   rmSync(minervaHome, { recursive: true, force: true });
-  rmSync(seedRepo, { recursive: true, force: true });
   delete process.env.PANTHEON_CORE_API_URL;
 });
 

@@ -14,13 +14,23 @@ All notable changes to Minerva are documented in this file.
 
 ### Changed
 
+- **No operator-laptop path defaults** (PANT-2083): greenfield runs no longer default to
+  `~/repos/consus-seeds`. With `MINERVA_SEED_REPO` unset, a run with no resolved target repo
+  starts from a fresh empty git repo (`git init`, one empty commit, branch `run/<run_id>`) in its
+  own workspace; `MINERVA_SEED_REPO` still works as an opt-in seed, and a set-but-missing path
+  still fails `startRun` with `VALIDATION_FAILED`. `defaultSeedRepoPath()` is removed. The
+  non-Claude planner CLI is resolved from `HIVE_PLAN_AGNOSTIC_CLI`, then from the installed
+  plugin under `~/.claude/plugins/`; the `~/code/plugin-hive-fork*` dev-checkout candidates are
+  gone. When it can't be resolved, a `agnostic_plan_cli_unresolved` warning names the variable
+  and the run plans with the built-in Claude driver. `MINERVA_REPO_CHECKOUT_BASE` (where an on-demand clone of a
+  slug/URL target lands) now defaults to `$MINERVA_HOME/repos` instead of
+  `~/Documents/work/dostal/code`.
 - **MCP tool descriptions no longer tell callers to poll** (PANT-2082): `startRun` says it
   returns once the run has parked or finished, and that a pending `human` question goes to the
   host's park (under Pantheon: the answer raises a signal on the parked ticket and the caller
   is woken). `getRunStatus` and `getQuestions` are described as one-shot reads. `docs/abi.md`,
   the README, the MkDocs pages and the `minerva-plan` skill say the same, and the docs-contract
   test keeps `poll` wording out of them.
-
 - **Minerva's narrow job: planning only; git network side effects are one switch** (PANT-2084):
   `MINERVA_GIT_SIDE_EFFECTS=on|off` decides whether Minerva clones, fetches, commits and pushes.
   Unset, it is `off` when a Pantheon core-api URL is configured and `on` otherwise, so standalone

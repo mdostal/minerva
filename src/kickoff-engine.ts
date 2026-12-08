@@ -43,6 +43,7 @@ import {
   type StateRef,
 } from "./run-manager.ts";
 import { preparePushedWorkspace } from "./park.ts";
+import { causeFitProblems } from "./interaction-lifecycle.ts";
 import { gitSideEffectsEnabled, gitSideEffectsOffReason } from "./git-side-effects.ts";
 import { abortRun } from "./cleanup-ledger.ts";
 import { extractClassifiedQuestion } from "./escalation-classification.ts";
@@ -1073,22 +1074,7 @@ function isResumeEvidence(value: unknown): value is ResumeEvidence {
 function causeProblems(record: RunRecord, cause: "time" | "signal", evidence: ResumeEvidence): string[] {
   const park = record.open_park;
   if (!park || record.status !== "waiting_on_human") return [`run ${record.run_id} is not parked (status ${record.status})`];
-  const reason = park.reason;
-  if (reason.kind === "awaiting-answer") {
-    return [`run is parked awaiting an answer to ${reason.question_id}; answer it with submitAnswers`];
-  }
-  if (reason.kind === "awaiting-time") {
-    if (cause !== "time") return [`run is parked awaiting time, not a ${cause}`];
-    if (Date.parse(evidence.observed_at) < Date.parse(reason.not_before)) {
-      return [`observed_at ${evidence.observed_at} is before the park's not_before ${reason.not_before}`];
-    }
-    return [];
-  }
-  if (cause !== "signal") return [`run is parked awaiting signal ${reason.signal_key}, not ${cause}`];
-  if (evidence.signal_key !== undefined && evidence.signal_key !== reason.signal_key) {
-    return [`signal ${evidence.signal_key} is not the park's signal ${reason.signal_key}`];
-  }
-  return [];
+  return causeFitProblems(park.reason, cause, evidence);
 }
 
 // Resume a run parked on time or a signal, with no answer (PANT-1249). Named resumeOnCause so it

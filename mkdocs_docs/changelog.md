@@ -4,6 +4,23 @@ All notable changes to Minerva are documented in this file.
 
 ## [Unreleased]
 
+### Removed
+
+- **`SubagentDriver` and `MINERVA_DRIVER=subagent`** (PANT-2082): the driver waited for a
+  `claude --bg` session on a timed loop over `claude agents --json`, and the claude CLI has no
+  command that blocks until a background session finishes. It is retired with its tests and
+  stub support; `MINERVA_DRIVER=subagent` now fails with `VALIDATION_FAILED` and names `spawn`
+  (the default) and `forked` as the choices.
+
+### Changed
+
+- **MCP tool descriptions no longer tell callers to poll** (PANT-2082): `startRun` says it
+  returns once the run has parked or finished, and that a pending `human` question goes to the
+  host's park (under Pantheon: the answer raises a signal on the parked ticket and the caller
+  is woken). `getRunStatus` and `getQuestions` are described as one-shot reads. `docs/abi.md`,
+  the README, the MkDocs pages and the `minerva-plan` skill say the same, and the docs-contract
+  test keeps `poll` wording out of them.
+
 ### Added
 
 - **MkDocs documentation site** (PANT-188): a full MkDocs Material reference site under

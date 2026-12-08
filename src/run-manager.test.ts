@@ -108,14 +108,30 @@ test("startRun with no target_repo creates a worktree from MINERVA_SEED_REPO", (
   assert.equal(status.result.status, "waiting_on_human");
 });
 
-test("startRun with no target_repo returns setup instructions when MINERVA_SEED_REPO is missing", () => {
+test("startRun with no target_repo fails when MINERVA_SEED_REPO is set but missing", () => {
   const missingSeedRepo = join(tmpdir(), `minerva-missing-seed-repo-${Date.now()}`);
   const res = call("startRun", { idea: "greenfield idea" }, { ...env(), MINERVA_SEED_REPO: missingSeedRepo });
   assert.equal(res.status, 1);
   assert.equal(res.error.code, "VALIDATION_FAILED");
   assert.match(res.error.message, /Seed repo does not exist/);
   assert.match(res.error.message, /MINERVA_SEED_REPO/);
-  assert.match(res.error.message, /git clone/);
+  assert.doesNotMatch(res.error.message, /consus-seeds/);
+});
+
+test("startRun with no target_repo and MINERVA_SEED_REPO unset starts from a fresh empty git repo (PANT-2083)", () => {
+  const { MINERVA_SEED_REPO: _unset, ...noSeedEnv } = env();
+  const res = call("startRun", { idea: "greenfield idea" }, noSeedEnv);
+  assert.equal(res.status, 0, JSON.stringify(res));
+  const runId = res.result.run_id;
+
+  const runRecord = JSON.parse(readFileSync(join(minervaHome, "runs", runId, "run.yaml"), "utf8"));
+  assert.equal(runRecord.workspace_kind, "fresh_init");
+  assert.equal(runRecord.workspace_path, join(minervaHome, "runs", runId, "workspace"));
+  assert.ok(existsSync(join(runRecord.workspace_path, ".git")));
+  const branch = execFileSync("git", ["-C", runRecord.workspace_path, "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" }).trim();
+  assert.equal(branch, `run/${runId}`);
+
+  assert.equal(call("getRunStatus", { run_id: runId }, noSeedEnv).result.status, "waiting_on_human");
 });
 
 test("target_repo with no dev branch returns a clear VALIDATION_FAILED error, not a raw git failure", () => {

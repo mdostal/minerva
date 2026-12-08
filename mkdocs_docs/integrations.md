@@ -18,7 +18,7 @@ planning. It is not a general workflow engine. Section 2 lists those assumptions
 | What runs a turn | `claude -p`, or whatever runtime Pantheon's route select names | An executable that accepts the turn arguments and prints a turn result (section 2) |
 | Where answers come from | Whoever calls `submitAnswers`: a person, an agent, Pantheon's decision surface | A caller of `submitAnswers`. Minerva has no answering UI |
 | Where the run lives | `~/.minerva/runs/<run_id>/` | Any local directory (`MINERVA_HOME`) |
-| What a workspace is cut from | `~/repos/consus-seeds` (a greenfield idea), or `target_repo` | Any local git repo (`MINERVA_SEED_REPO`) |
+| What a workspace is cut from | A fresh empty git repo (a greenfield idea), or `target_repo` | Any local git repo (`target_repo`, or `MINERVA_SEED_REPO` as an opt-in seed) |
 | Pantheon, Consus, Auriga, Vulcan, Multica | Used when present | None of them. Section 3 runs with all of them absent |
 
 ## 2. The integration layer
@@ -103,8 +103,8 @@ Plainly, so nobody finds out by reading the source:
 - **One output shape.** The only completion detector is `epics-dir`: a new `epic.yaml` with at
   least one story under the descriptor's `epics_dir`, in plugin-hive's nested
   (`<id>/epic.yaml` + `stories/`) or flat layout. `getOutput` returns that epic and its stories.
-- **A custom runner works with the default driver only.** `MINERVA_DRIVER=subagent` needs
-  `claude --bg`, and `forked` needs plugin-hive.
+- **A custom runner works with the default driver only.** `MINERVA_DRIVER=forked` needs
+  plugin-hive.
 - **Choosing a runner that is not `claude`, `codex` or `opencode`** goes through the route-select
   override, `MINERVA_PANTHEON_ROUTE_SELECT_URL`. The variable's name is historical. A `data:` URL
   names the runner directly, with no network call (section 3). `MINERVA_FALLBACK_CLI` accepts
@@ -159,7 +159,8 @@ result. Read `turn-runner.sh` alongside this; it is about 50 lines.
 
 ### Setup
 
-A workspace is cut from a git repo, so make an empty one. Then point Minerva at the runner:
+Make an empty seed repo (optional: without `MINERVA_SEED_REPO` the run starts from a fresh
+empty git repo of its own). Then point Minerva at the runner:
 
 ```bash
 git init -q -b dev /tmp/dns-seed && git -C /tmp/dns-seed commit -q --allow-empty -m init
@@ -271,4 +272,4 @@ These are decisions, not gaps:
   and emits `cleanup_needed`. Deleting is another system's job (AD-4).
 - **No dependency on Consus, Auriga, Vulcan or Multica.** They are callers and neighbours inside
   Pantheon. Section 3 runs with none of them. Filing stories to Multica is opt-in
-  (`minerva-plan --file-to-multica`), and `~/repos/consus-seeds` is only the default seed path.
+  (`minerva-plan --file-to-multica`), and a seed repo is opt-in (`MINERVA_SEED_REPO`).

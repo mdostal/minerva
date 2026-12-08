@@ -14,7 +14,7 @@
 //                            a worktree and commit+push the planned bundle into that real repo.
 //
 // Config-driven (project idiom): MINERVA_REPO_CHECKOUT_BASE overrides where slugs are checked out;
-// it defaults to ~/Documents/work/dostal/code, where the plugin repos already live.
+// it defaults to <MINERVA_HOME>/repos (MINERVA_HOME defaults to ~/.minerva), never a dev-laptop path.
 // MINERVA_GIT_CLONE_PROTOCOL (https|ssh, default https) picks how a bare slug is cloned; https is the
 // default because runner containers usually have no github.com host key (PANT-902).
 
@@ -23,11 +23,16 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { resolveBaseBranch } from "./tool-descriptor.ts";
+import { GIT_SIDE_EFFECTS_VAR, gitSideEffectsEnabled, gitSideEffectsOffReason } from "./git-side-effects.ts";
 
 // Local base directory where target/plugin repos are checked out. A resolved owner/repo slug maps
 // to <base>/<repo>. Config-driven so a different deployment can relocate it without a code change.
+// Default: <MINERVA_HOME>/repos, the same MINERVA_HOME convention as run-manager.ts's minervaHome()
+// (duplicated rather than imported, as telemetry.ts does, to keep this module free of run-manager).
 export function repoCheckoutBase(): string {
-  return process.env.MINERVA_REPO_CHECKOUT_BASE ?? join(homedir(), "Documents", "work", "dostal", "code");
+  const override = process.env.MINERVA_REPO_CHECKOUT_BASE?.trim();
+  if (override) return override;
+  return join(process.env.MINERVA_HOME ?? join(homedir(), ".minerva"), "repos");
 }
 
 export type GitCloneProtocol = "https" | "ssh";
@@ -115,10 +120,25 @@ export interface ResolvedCheckout {
 //   - URL        -> <base>/<repoName>, cloned from the URL exactly as given if absent.
 //   - local path -> used verbatim (legacy --target-repo behavior), still dev-branch-guaranteed.
 // Throws only on a genuine clone failure (a target that literally cannot be checked out).
+//
+// With git side effects off (git-side-effects.ts; the default under Pantheon) this never touches
+// the network or the checkout's branches: a local path is returned as given, and a slug or URL is
+// refused, because cloning is the runtime's job (`multica repo checkout <url>`, then pass the path).
 export function resolveLocalCheckout(value: string, runGit: GitRunner = defaultGitRunner): ResolvedCheckout {
   const v = value.trim();
   const { slug, repoName } = normalizeTargetRepoValue(v);
   const isUrl = /:\/\/|git@/i.test(v) || /github\.com[/:]/i.test(v);
+
+  if (!gitSideEffectsEnabled()) {
+    if (isUrl || isSlug(v)) {
+      throw new Error(
+        `target_repo "${v}" is a slug or URL, and Minerva does not clone: git side effects are off (${gitSideEffectsOffReason()}). ` +
+          `Check the repo out first (under Pantheon: \`multica repo checkout <url>\`) and pass its local path as --target-repo. ` +
+          `Standalone, ${GIT_SIDE_EFFECTS_VAR}=on lets Minerva clone it.`,
+      );
+    }
+    return { localPath: expandHome(v), slug, cloned: false };
+  }
 
   // A bare local path (absolute/home/relative or a multi-segment path that is not a slug): use it
   // as-is. This preserves the existing `--target-repo <abs path>` behavior exactly.

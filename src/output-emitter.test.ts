@@ -122,7 +122,7 @@ test("a run that writes epic.yaml + story files is detected as complete and serv
 test("findCompletedEpic also finds an epic written inside a claude --bg auto-created worktree, not just directly under workspace_path", () => {
   // Real finding (wire-driver-selection story): `claude --bg` auto-creates its own git
   // worktree under <cwd>/.claude/worktrees/<random-name>/ whenever cwd is inside a git repo --
-  // which Minerva's workspaces always are (AD-3). SubagentDriver-driven runs write their
+  // which Minerva's workspaces always are (AD-3). Runs driven that way (the retired SubagentDriver, PANT-2082) wrote their
   // epic.yaml there, not directly under workspace_path, unlike SpawnDriver's `-p` calls.
   const workspacePath = mkdtempSync(join(tmpdir(), "minerva-worktree-completion-"));
   const nestedEpicsDir = join(workspacePath, ".claude", "worktrees", "some-worktree-name", ".pHive", "epics", "nested-epic");

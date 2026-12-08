@@ -82,14 +82,17 @@ echo '{"method":"startRun","params":{"idea":"add SSO to the billing app"}}' \
 [`submitAnswers`](#submitanswers)) have finished.
 
 !!! note "Workspace allocation"
-    The workspace is always a git worktree (branch `run/<run_id>`, cut from `dev`) at
-    `MINERVA_HOME/runs/<run_id>/workspace`. The repo it is cut from is resolved in this order:
+    The workspace lives at `MINERVA_HOME/runs/<run_id>/workspace`, on branch `run/<run_id>`
+    cut from `dev`. It is a git worktree of the first repo this order resolves:
 
     1. `target_repo`, if given
     2. a god/component repo from `MINERVA_REPO_MAP` whose key matches the idea
     3. `MINERVA_INCUBATOR_REPO`, if set
-    4. otherwise the seed repo: `MINERVA_SEED_REPO`, defaulting to `~/repos/consus-seeds`.
-       If that path doesn't exist, `startRun` fails with `VALIDATION_FAILED`.
+    4. `MINERVA_SEED_REPO`, if set. If that path doesn't exist, `startRun` fails with
+       `VALIDATION_FAILED`.
+
+    When none of them resolves, the workspace is a fresh empty git repo (`git init`, one empty
+    commit, no remote), and the finished plan is not pushed anywhere.
 
     If `MINERVA_ALLOWED_TARGET_REPOS` is set, a repo resolved by steps 1–3 must be on that
     allowlist or `startRun` fails with `VALIDATION_FAILED`.
@@ -120,7 +123,7 @@ Check the current status of a run.
 | `turns` | number | Driver turns taken so far |
 | `escalations` | number | `human`-channel questions parked for a human, each counted once when parked (reading via `getQuestions` never counts) |
 | `auto_resolutions` | number | Questions answered in-process from plan defaults |
-| `driver` | string | Driver that ran the turns (e.g. `spawn`, `subagent`, or an agnostic-plan runtime) |
+| `driver` | string | Driver that ran the turns (e.g. `spawn`, `forked`, or an agnostic-plan runtime) |
 | `lane` | string? | Route lane of the run's first driver turn that reported one: core-api's `chosen_lane` (e.g. `claude@ffevents`) when the route came with a decision, otherwise `"<cli>:<model>"` |
 | `started_at` | string | ISO 8601 timestamp |
 | `elapsed_ms` | number? | Set once the run finishes or is aborted |
@@ -217,7 +220,7 @@ Get pending questions for a run, filtered by channel.
     When a run parks, it records every question Minerva can know without driving another turn.
     A forked-driver envelope with several questions parks all of them at once, sharing one
     `set_id`. Answering one of them (via `submitAnswers`) does not drive a new turn until every
-    `required` question of the set is answered. Prose drivers (spawn/subagent/agnostic) still
+    `required` question of the set is answered. Prose drivers (spawn/agnostic) still
     park one question at a time, because each later gate depends on the earlier answer.
 
 !!! note "Channel semantics"
@@ -229,7 +232,7 @@ Get pending questions for a run, filtered by channel.
 !!! note "Reading never counts as an escalation"
     `getQuestions` is read-only. A run's `metrics.escalations` counts each `human`-channel
     question once, when it is parked on the human queue (classified `human` at creation, or
-    escalated from the `agent` queue by the auto-answer loop). Polling the same parked question
+    escalated from the `agent` queue by the auto-answer loop). Reading the same parked question
     any number of times leaves the counter unchanged.
 
 **Example:**
@@ -398,7 +401,7 @@ network.
 | `generated_at` | string | ISO 8601 timestamp of this summary |
 | `skipped_records` | number | Run records that could not be parsed and were left out |
 | `overall` | MetricsGroup | Every run |
-| `by_driver` | `{[driver]: MetricsGroup}` | Keyed by `metrics.driver` (`spawn`, `subagent`, `forked`, or an agnostic runtime such as `opencode`) |
+| `by_driver` | `{[driver]: MetricsGroup}` | Keyed by `metrics.driver` (`spawn`, `forked`, or an agnostic runtime such as `opencode`) |
 | `by_lane` | `{[lane]: MetricsGroup}` | Keyed by `metrics.lane`: the lane the run's first driver turn ran on (core-api's `chosen_lane`, or `"<cli>:<model>"` when there was no routing decision) |
 
 Runs recorded before a field existed are grouped under `"unknown"`. A legacy run with no captured
@@ -446,7 +449,7 @@ npx tsx bin/minerva.ts metrics
 ```
 
 !!! note "Lifecycle telemetry"
-    Separately from these per-run aggregates, every driver (`spawn`, `subagent`, `forked`)
+    Separately from these per-run aggregates, every driver (`spawn`, `forked`)
     appends `driver_started` / `driver_succeeded` / `driver_failed` JSONL events to
     `<MINERVA_HOME>/events/`. Each event carries `driver`; `driver_succeeded` also carries
     `lane` when the turn resolved a route.

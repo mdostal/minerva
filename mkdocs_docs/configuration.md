@@ -4,7 +4,7 @@
 
 | Variable | Purpose | Default |
 |----------|---------|---------|
-| `MINERVA_DRIVER` | Driver selection: `spawn`, `subagent`, or `forked` | `spawn` |
+| `MINERVA_DRIVER` | Driver selection: `spawn` or `forked` | `spawn` |
 | `MINERVA_DRIVE_MODEL` | Model used to drive a planning turn | `claude-haiku-4-5-20251001` |
 | `MINERVA_TURN_TIMEOUT_MS` | Per-turn ceiling in milliseconds | `600000` (10 min) |
 | `MINERVA_HOME` | Run-state root directory | `~/.minerva` |
@@ -21,7 +21,13 @@
 | `MINERVA_PLAN_DEFAULTS_MODE` | Quick mode switch: `off`, `agent`, or `auto` | `off` |
 | `MINERVA_HIVE_PLUGIN_DIR` | Path to a local `plugin-hive-fork` checkout — required for `MINERVA_DRIVER=forked` until plugin-hive#341 merges | unset |
 | `MINERVA_ALLOWED_TARGET_REPOS` | Comma-separated list of allowed `target_repo` values (slugs and/or absolute paths). Unset = no restriction. | unset |
+| `MINERVA_GIT_SIDE_EFFECTS` | The one switch for git network side effects. `off`: Minerva never clones, fetches, commits or pushes; `target_repo` must be a local path to an existing checkout, and the finished run reports the plan files it wrote and their branch (`plan_artifacts`) for the caller to commit and push. `on`: Minerva clones a slug/URL target on demand, commits the plan and pushes it. Any other value is an error | `off` when a Pantheon core-api URL is set (`PANTHEON_API_URL` and its overrides), otherwise `on` |
 | `MINERVA_GIT_CLONE_PROTOCOL` | How a bare `owner/repo` `target_repo` slug is cloned: `https` (`https://github.com/<slug>.git`) or `ssh` (`git@github.com:<slug>.git`). Explicit URLs are always used as given. | `https` |
+| `MINERVA_REPO_CHECKOUT_BASE` | Where a slug/URL `target_repo` is cloned on demand (`<base>/<repo>`) when git side effects are on. Blank is treated as unset | `$MINERVA_HOME/repos` (`~/.minerva/repos`) |
+| `MINERVA_SEED_REPO` | Opt-in seed for greenfield runs: a local git repo that a run with no resolved target repo is cut from as a worktree. Unset, such a run starts from a fresh empty git repo (`git init`) in its own workspace. Set but missing: `startRun` fails with `VALIDATION_FAILED` | unset |
+| `HIVE_PLAN_AGNOSTIC_CLI` | Path to plugin-hive's `hive/agnostic/plan-agnostic.mjs`, the planner CLI used when planning is routed to a non-Claude runtime. Unset, Minerva looks in the installed plugin (`~/.claude/plugins/plugin-hive/`, then the newest `~/.claude/plugins/cache/plugin-hive/plugin-hive/<version>/`). When neither resolves (or the variable names a missing file), resolution fails with a `agnostic_plan_cli_unresolved` warning on stderr that names this variable, and the run plans with the built-in Claude driver | unset |
+| `MINERVA_PLAN_AGNOSTIC` | `off` disables routing planning to a non-Claude runtime | unset |
+| `OPENCODE_BIN` | `opencode` binary the non-Claude planner runs through | `opencode` |
 | `MINERVA_FALLBACK_CLI` | Fallback CLI command if Heimdall routing fails | unset |
 | `MINERVA_FALLBACK_MODEL` | Fallback model if Heimdall routing fails (requires `MINERVA_FALLBACK_CLI`) | unset |
 
@@ -43,7 +49,7 @@ logged once: core-api then answers 401 under `enforce`.
 
 ### Claude credential for spawned children
 
-Every driver spawns the runtime CLI as a child process (`claude -p`, `claude --bg`, the agnostic
+Every driver spawns the runtime CLI as a child process (`claude -p`, the agnostic
 planner CLI). In Pantheon's Multica runtime the provider credential is injected into the agent's
 own process only, so a child inherits none and answers `Not logged in`. Minerva builds each
 child's env with this precedence: `CLAUDE_CODE_OAUTH_TOKEN` already set, then the token exported in
@@ -58,9 +64,6 @@ logged once; a failed inject is retried at most once a minute.
 ```bash
 # Default: spawn each turn as a claude -p / --resume subprocess
 MINERVA_DRIVER=spawn
-
-# Orphan-resistant: dispatch via claude --bg, poll until complete
-MINERVA_DRIVER=subagent
 
 # Experimental: drive plugin-hive's headless-question protocol
 # Requires MINERVA_HIVE_PLUGIN_DIR until plugin-hive#341 merges

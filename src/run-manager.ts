@@ -24,6 +24,7 @@ import { MinervaError } from "./errors.ts";
 import type { PlanDefaults } from "./plan-defaults.ts";
 import type { RouteDecision } from "./driver.ts";
 import { defaultTool, resolveBaseBranch, type ToolDescriptor } from "./tool-descriptor.ts";
+import { gitSideEffectsEnabled } from "./git-side-effects.ts";
 
 export type WorkspaceKind = "worktree" | "fresh_init";
 export type RunStatus = "in_progress" | "waiting_on_human" | "complete" | "aborted";
@@ -86,7 +87,7 @@ export interface Question {
   required?: boolean;
   // Optional -- only present for Driver implementations whose upstream source carries this
   // shape (currently: ForkedHiveDriver's envelope-sourced questions, per the
-  // headless-question-protocol's question-envelope-schema.md). SpawnDriver/SubagentDriver never
+  // headless-question-protocol's question-envelope-schema.md). SpawnDriver never
   // set these fields; every existing code path that constructs a Question without them is
   // unaffected -- this extension is strictly additive.
   kind?: QuestionKind;
@@ -151,6 +152,9 @@ export interface RunRecord {
   // once when the run transitions to complete. Absent until then, and for fresh_init runs where
   // there is nothing to push. Opaque here; output-emitter owns the shape (PlanPushResult).
   plan_push?: unknown;
+  // What the finished run wrote and the branch it sits on (output-emitter.describePlanArtifacts).
+  // With git side effects off this is what the runtime commits and pushes (PANT-2084).
+  plan_artifacts?: unknown;
   // Runner-agnostic planning (agnostic-plan-driver.ts). When Heimdall routes planning to a
   // non-Claude runtime, these carry the resolved runtime + model so EVERY turn (initial
   // decompose, auto-answered gates, human-answered resumes) reconstructs the same
@@ -236,16 +240,17 @@ export function isUuidShaped(value: unknown): value is string {
   return typeof value === "string" && UUID_SHAPE_RE.test(value);
 }
 
-export function defaultSeedRepoPath(): string {
-  return join(homedir(), "repos", "consus-seeds");
-}
-
-function resolveSeedRepo(): string {
-  const seedRepo = process.env.MINERVA_SEED_REPO || defaultSeedRepoPath();
+// Opt-in seed repo for greenfield runs: when MINERVA_SEED_REPO names a local git repo, a run with
+// no resolved target repo is cut from it as a worktree. Unset (the default), such a run starts
+// from a fresh empty git repo instead -- see allocateFreshInitWorkspace. There is no built-in
+// default path (PANT-2083).
+function resolveSeedRepo(): string | null {
+  const seedRepo = process.env.MINERVA_SEED_REPO;
+  if (!seedRepo) return null;
   if (!existsSync(seedRepo)) {
     throw new MinervaError(
       "VALIDATION_FAILED",
-      `Seed repo does not exist: ${seedRepo}. Set MINERVA_SEED_REPO to a local git repo path, or set up the default with: git clone git@github.com:mdostal/consus-seeds.git ${defaultSeedRepoPath()}`,
+      `Seed repo does not exist: MINERVA_SEED_REPO=${seedRepo}. Point MINERVA_SEED_REPO at a local git repo, or unset it to start greenfield runs from a fresh empty git repo.`,
     );
   }
   return seedRepo;
@@ -632,22 +637,38 @@ function allocateWorktreeWorkspace(targetRepo: string, runId: string, workspaceP
   if (!existsSync(targetRepo)) {
     throw new MinervaError("VALIDATION_FAILED", `target_repo does not exist: ${targetRepo}`);
   }
-  // Fetch + fast-forward the base branch (default `dev`; see resolveBaseBranch) before cutting the
-  // worktree so dispatched runs start from the freshest available base. Non-fatal: if offline or
-  // not a fast-forward (diverged local base), we proceed with the current local state rather than blocking the run entirely.
+  // With git side effects on: fetch + fast-forward the base branch (default `dev`; see
+  // resolveBaseBranch) before cutting the worktree so dispatched runs start from the freshest
+  // available base. Non-fatal: if offline or not a fast-forward (diverged local base), we proceed
+  // with the current local state rather than blocking the run entirely.
   // Without this, a stale local dev branch causes all dispatched runs to see an outdated
   // codebase — confirmed live: a run dispatched 2026-09-07 was 94 commits behind origin/main,
   // causing it to duplicate work that had already been merged by a parallel build agent.
-  try {
-    execFileSync("git", ["-C", targetRepo, "fetch", "origin", baseBranch, "--no-tags", "--quiet"], { stdio: "pipe" });
-    execFileSync("git", ["-C", targetRepo, "merge", "--ff-only", `origin/${baseBranch}`], { stdio: "pipe" });
-  } catch {
-    // non-fatal: proceed with current local base branch
+  //
+  // With them off (PANT-2084) nothing is fetched and no branch of the checkout is moved: whoever
+  // checked the repo out keeps it current. The worktree starts from the checkout's own
+  // remote-tracking `origin/<base>` when it has one (what that checkout last fetched), else from
+  // the local base branch.
+  let startPoint = baseBranch;
+  if (gitSideEffectsEnabled()) {
+    try {
+      execFileSync("git", ["-C", targetRepo, "fetch", "origin", baseBranch, "--no-tags", "--quiet"], { stdio: "pipe" });
+      execFileSync("git", ["-C", targetRepo, "merge", "--ff-only", `origin/${baseBranch}`], { stdio: "pipe" });
+    } catch {
+      // non-fatal: proceed with current local base branch
+    }
+  } else {
+    try {
+      execFileSync("git", ["-C", targetRepo, "rev-parse", "--verify", "--quiet", `refs/remotes/origin/${baseBranch}`], { stdio: "pipe" });
+      startPoint = `origin/${baseBranch}`;
+    } catch {
+      // no remote-tracking base: cut from the local base branch
+    }
   }
   try {
     execFileSync(
       "git",
-      ["-C", targetRepo, "worktree", "add", "-b", `run/${runId}`, workspacePath, baseBranch],
+      ["-C", targetRepo, "worktree", "add", "--no-track", "-b", `run/${runId}`, workspacePath, startPoint],
       { stdio: "pipe" },
     );
   } catch (e) {
@@ -659,13 +680,27 @@ function allocateWorktreeWorkspace(targetRepo: string, runId: string, workspaceP
   }
 }
 
-function allocateFreshInitWorkspace(runId: string, workspacePath: string): void {
+// Greenfield default (PANT-2083): a brand-new git repo in the run workspace -- no seed repo, no
+// remote. It gets one empty commit on the base branch and then the same run/<id> branch a
+// worktree workspace uses, so everything downstream sees the same branch layout. The commit uses
+// the ambient git identity; Minerva never invents one.
+function allocateFreshInitWorkspace(runId: string, workspacePath: string, baseBranch: string): void {
   mkdirSync(workspacePath, { recursive: true });
-  execFileSync("git", ["init", "-q", workspacePath]);
-  execFileSync(
-    "git",
-    ["-C", workspacePath, "commit", "-q", "--allow-empty", "-m", `minerva run ${runId} -- scratch workspace init`],
-  );
+  try {
+    execFileSync("git", ["init", "-q", "-b", baseBranch, workspacePath], { stdio: "pipe" });
+    execFileSync(
+      "git",
+      ["-C", workspacePath, "commit", "-q", "--allow-empty", "-m", `minerva run ${runId} -- fresh workspace init`],
+      { stdio: "pipe" },
+    );
+    execFileSync("git", ["-C", workspacePath, "checkout", "-q", "-b", `run/${runId}`], { stdio: "pipe" });
+  } catch (e) {
+    const stderr = e instanceof Error && "stderr" in e ? String((e as any).stderr) : String(e);
+    throw new MinervaError(
+      "VALIDATION_FAILED",
+      `Failed to initialize a fresh git repo for the run workspace (is a git user.name/user.email configured?): ${stderr.trim()}`,
+    );
+  }
 }
 
 // Bug fix (2026-07-26, real regression): reads whatever epic ids already exist under
@@ -703,8 +738,14 @@ export function allocateRun(
     allocateWorktreeWorkspace(targetRepo, runId, workspacePath, baseBranch);
     workspaceKind = "worktree";
   } else {
-    allocateWorktreeWorkspace(resolveSeedRepo(), runId, workspacePath, baseBranch);
-    workspaceKind = "worktree";
+    const seedRepo = resolveSeedRepo();
+    if (seedRepo) {
+      allocateWorktreeWorkspace(seedRepo, runId, workspacePath, baseBranch);
+      workspaceKind = "worktree";
+    } else {
+      allocateFreshInitWorkspace(runId, workspacePath, baseBranch);
+      workspaceKind = "fresh_init";
+    }
   }
 
   const statePath = join(workspacePath, tool.state_path);

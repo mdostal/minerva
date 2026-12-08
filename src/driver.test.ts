@@ -21,7 +21,7 @@ const HARNESS = join(__dirname, "driver-sigint-harness.ts");
 // Spawn tsx directly (not via `npx tsx`) -- npx's own resolution can interpose an extra process
 // hop on Linux so a SIGINT sent to the spawn handle doesn't reach the tsx/harness process.
 // tsx's local bin is a single-hop node script; killing it directly fires the registered SIGINT
-// handler. Same pattern used by subagent-driver.test.ts's SIGKILL test for the same reason.
+// handler.
 const TSX_BIN = join(__dirname, "..", "node_modules", ".bin", "tsx");
 
 // Check if a process with the given marker string in its command line is still running.

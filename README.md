@@ -33,7 +33,7 @@ curl -fsSL https://mdostal.github.io/minerva/install.sh | bash
 
 Installs the CLI, wires the MCP server into whatever AI coding agent CLIs are already on the
 machine (Claude Code, Codex CLI today), and drops in the `minerva-plan` usage skill — so an agent
-gets the full startRun → poll → answer → repeat interaction pattern immediately, not just a raw
+gets the full startRun → read questions → answer (or park and get woken) → repeat interaction pattern immediately, not just a raw
 tool list. Already have Minerva installed? Just run `minerva agent init` — same thing, idempotent,
 safe to re-run any time (e.g. after installing a new harness). `minerva agent status` shows what's
 currently wired without changing anything. `--harness claude` / `--harness codex` narrows either
@@ -85,14 +85,13 @@ flowchart TB
         engine["Kickoff+Plan engine\n(drives plugin-hive kickoff + plan)"]
         driver{"Driver\n(swappable via MINERVA_DRIVER)"}
         spawn["SpawnDriver — claude -p / --resume (default)"]
-        subagent["SubagentDriver — claude --bg (orphan-resistant)"]
         forked["ForkedHiveDriver — real headless-question protocol\n(needs MINERVA_HIVE_PLUGIN_DIR until plugin-hive#341 ships)"]
         rm["Run Manager — per-run isolated git workspace\n(~/.minerva/runs, filesystem only)"]
 
         cli --> dispatch
         mcp --> dispatch
         dispatch --> engine --> driver
-        driver --> spawn & subagent & forked
+        driver --> spawn & forked
         engine --> rm
     end
 
@@ -149,12 +148,12 @@ Other methods: `getRunStatus`, `listRuns`, `abortRun`. Useful env vars:
 
 | Var | Purpose | Default |
 | --- | --- | --- |
-| `MINERVA_DRIVER` | Driver selection: `spawn` or `subagent` | `spawn` |
+| `MINERVA_DRIVER` | Driver selection: `spawn` or `forked` | `spawn` |
 | `MINERVA_DRIVE_MODEL` | Model used to drive a turn | `claude-haiku-4-5-20251001` |
 | `MINERVA_TURN_TIMEOUT_MS` | Per-turn ceiling | `600000` (10 min) |
 | `MINERVA_HOME` | Run-state root | `~/.minerva` |
 | `MINERVA_DRIVE_PROMPT` | First-turn prompt for the default plugin-hive tool; `{idea}` is replaced with the idea. Old name `MINERVA_TEST_DRIVE_PROMPT` still works. A `tool` descriptor passed to `startRun` wins (see `docs/abi.md`) | `/plugin-hive:plan {idea} --skip-sign-off --lite` |
-| `MINERVA_BASE_BRANCH` | Branch run worktrees are cut from and plans are pushed to, unless the `tool` descriptor sets `base_branch` | `dev` |
+| `MINERVA_BASE_BRANCH` | Branch run worktrees are cut from and (with git side effects on) plans are pushed to, unless the `tool` descriptor sets `base_branch` | `dev` |
 | `PANTHEON_API_URL` | Pantheon core-api base URL (route select + backlog); exported by the Pantheon runtime | unset |
 | `PANTHEON_CORE_API_URL` / `MINERVA_PANTHEON_CORE_API_URL` | Overrides for the core-api base URL. Precedence: `MINERVA_PANTHEON_CORE_API_URL` > `PANTHEON_CORE_API_URL` > `PANTHEON_API_URL` | unset |
 | `MINERVA_OPERATOR_TOKEN_TAGS` | Portunus tag selector of Minerva's own caller token. Every core-api write (route select, backlog writes) sends it as `x-pantheon-operator-token`, injected via `POST /api/secrets/inject` and cached for 60s; when it can't be resolved the write goes out without it and the reason is logged once. Never the operator token: a selector with `kind=operator-token` (or one that isn't `key=value,...`) is refused, logged once, and nothing is injected | `provider=pantheon,kind=caller-token,caller=runtime-agent` |
@@ -162,7 +161,11 @@ Other methods: `getRunStatus`, `listRuns`, `abortRun`. Useful env vars:
 | `MINERVA_OPERATOR_TOKEN_INJECT` | `off` skips the caller-token inject (the test suite sets it so tests never ask a live core-api for a secret) | unset |
 | `MINERVA_CLAUDE_TOKEN_TAGS` | Portunus tag selector of the Claude credential handed to spawned `claude` children when neither `CLAUDE_CODE_OAUTH_TOKEN` nor `~/.zshrc` provides one (PANT-1169). Injected via `POST /api/secrets/inject` once per process, read, deleted; the value goes only into the child's env. Unresolvable: the child spawns as before and the reason is logged once | `$MULTICA_RUNTIME_CLAUDE_TOKEN_TAGS`, else `provider=anthropic,project=ffevents` |
 | `MINERVA_CLAUDE_CREDENTIAL_INJECT` | `off` skips the Claude credential inject (the test suite sets it) | unset |
-| `MINERVA_GIT_CLONE_PROTOCOL` | Clone protocol for a bare `owner/repo` `target_repo` slug: `https` or `ssh`. Explicit URLs are used as given. | `https` |
+| `MINERVA_GIT_SIDE_EFFECTS` | The one switch for git network side effects. `off`: Minerva never clones, fetches, commits or pushes; `target_repo` must be a local path to an existing checkout, and the finished run reports the plan files it wrote and their branch (`plan_artifacts`) for the caller to commit and push. `on`: Minerva clones a slug/URL target on demand, commits the plan and pushes it. Any other value is an error | `off` when a Pantheon core-api URL is set (`PANTHEON_API_URL` and its overrides), otherwise `on` |
+| `MINERVA_GIT_CLONE_PROTOCOL` | Clone protocol for a bare `owner/repo` `target_repo` slug: `https` or `ssh`. Explicit URLs are used as given. Only used when git side effects are on | `https` |
+| `MINERVA_REPO_CHECKOUT_BASE` | Where a slug/URL `target_repo` is cloned on demand (`<base>/<repo>`) when git side effects are on. Blank is treated as unset | `$MINERVA_HOME/repos` (`~/.minerva/repos`) |
+| `MINERVA_SEED_REPO` | Opt-in seed for greenfield runs: a local git repo that a run with no resolved target repo is cut from as a worktree. Unset, such a run starts from a fresh empty git repo (`git init`) in its own workspace. Set but missing: `startRun` fails with `VALIDATION_FAILED` | unset |
+| `HIVE_PLAN_AGNOSTIC_CLI` | Path to plugin-hive's `hive/agnostic/plan-agnostic.mjs`, the planner CLI used when planning is routed to a non-Claude runtime. Unset, Minerva looks in the installed plugin (`~/.claude/plugins/plugin-hive/`, then the newest `~/.claude/plugins/cache/plugin-hive/plugin-hive/<version>/`). When neither resolves (or the variable names a missing file), resolution fails with a `agnostic_plan_cli_unresolved` warning on stderr that names this variable, and the run plans with the built-in Claude driver | unset |
 
 ```bash
 npm test          # tsx --test, TDD suite across src/ + bin/
@@ -179,7 +182,9 @@ additionally need `MINERVA_HIVE_PLUGIN_DIR`). CI enforces the typecheck through 
 
 A headless `minerva-plan` call that exits 2 prints the bundle location. Use
 `minerva park --run UUID` to export a waiting run manually. The bundle includes
-the transcript, questions, plan state and pushed workspace reference.
+the transcript, questions, plan state and workspace reference. The workspace
+branch is pushed only when git side effects are on (`MINERVA_GIT_SIDE_EFFECTS`);
+with them off the bundle is resumable on the host that parked it.
 
 ```bash
 minerva pending --json
@@ -248,7 +253,7 @@ feed's question routes, so an answer never creates a planning seed. It needs `PA
 ## Status
 
 **Working (wip).** The subprocess ABI, the MCP server, the kickoff+plan engine, per-run isolated
-workspaces, and all three drivers (`SpawnDriver`, `SubagentDriver`, `ForkedHiveDriver`) are real
+workspaces, and both drivers (`SpawnDriver`, `ForkedHiveDriver`) are real
 and covered by a TDD suite. `ForkedHiveDriver`'s one open gap is external, not internal: its
 production path needs `firefly-events/plugin-hive#341` (or its `hive-workshop` port) to actually
 merge upstream — until then, set `MINERVA_HIVE_PLUGIN_DIR` at a local `plugin-hive-fork` checkout

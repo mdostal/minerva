@@ -9,6 +9,8 @@ import { getRunStatus, type Channel } from "../src/run-manager.ts";
 import { getOutput, type CompletedEpic } from "../src/output-emitter.ts";
 import { fileAllStoriesToMultica } from "../src/plan-runner.ts";
 import { runStdioServer } from "../src/mcp-server.ts";
+import { readAnswersFile } from "../src/answers-file.ts";
+import { MinervaError } from "../src/errors.ts";
 import { settleRunEvents } from "../src/run-events.ts";
 import { getMetrics } from "../src/metrics-summary.ts";
 import { buildReport, renderHtml, renderText, DEFAULT_STALE_HOURS } from "../src/report.ts";
@@ -104,6 +106,7 @@ const PARK_METHODS = {
   submit: "submitStaged",
   resume: "resumeRun",
   pending: "listPending",
+  questions: "getQuestions",
 } as const;
 
 type ParkCommand = keyof typeof PARK_METHODS;
@@ -115,11 +118,12 @@ const questionOptions = { question: stringOption, channel: stringOption };
 const answerOptions = { answer: { type: "string", multiple: true } as const, "answer-file": stringOption };
 const PARK_OPTIONS = {
   park: { run: stringOption, out: stringOption, "no-push": booleanOption },
-  answer: { run: stringOption, ...questionOptions, ...answerOptions },
+  answer: { run: stringOption, ...questionOptions, ...answerOptions, "answers-file": stringOption, actor: stringOption },
   edit: { run: stringOption, ...questionOptions, path: stringOption, file: stringOption },
   submit: targetOptions,
   resume: { ...targetOptions, ...questionOptions, ...answerOptions },
   pending: { all: booleanOption, json: booleanOption },
+  questions: { run: stringOption, channel: stringOption, json: booleanOption },
 };
 
 const HIVE_BRIDGE_HELP = `Usage: minerva hive-bridge <start|resume|status> --ticket <id> [--cwd <dir>] [options]
@@ -163,6 +167,46 @@ async function mainHiveBridge(args: string[]): Promise<void> {
   process.exitCode = "error" in response ? 1 : 0;
 }
 
+interface ListedQuestion {
+  id: string;
+  channel: Channel;
+  text: string;
+  set_id?: string;
+  required?: boolean;
+  draft?: { answer: string | string[]; actor: string; staged_at: string };
+}
+
+// One line per question for the text views of `pending` and `questions`: set, required flag and
+// the latest staged draft, so a surface can see where the answer set stands before submitting.
+function questionLine(question: ListedQuestion): string {
+  const set = question.set_id ? ` set=${question.set_id}` : "";
+  const required = question.required === false ? " optional" : " required";
+  const draft = question.draft
+    ? `\n      draft (${question.draft.actor}): ${JSON.stringify(question.draft.answer)}`
+    : "";
+  return `  ${question.id} [${question.channel}]${set}${required} ${question.text}${draft}\n`;
+}
+
+// `minerva answer` stages through stageAnswers when given a batch file or an --actor; the plain
+// --question/--answer form keeps going to stageAnswer.
+function answerRequest(values: Record<string, unknown>, channel: string, answer: unknown):
+  { method: string; params: Record<string, unknown> } | null {
+  const file = values["answers-file"];
+  if (file === undefined && values.actor === undefined) return null;
+  if (typeof file === "string") {
+    if (values.question !== undefined || answer !== undefined) {
+      throw new MinervaError("VALIDATION_FAILED", "Use either --answers-file or --question with --answer/--answer-file");
+    }
+    const parsed = readAnswersFile(file);
+    const actor = values.actor ?? parsed.actor;
+    return { method: "stageAnswers", params: { run_id: values.run, channel, answers: parsed.answers, ...(actor !== undefined ? { actor } : {}) } };
+  }
+  return {
+    method: "stageAnswers",
+    params: { run_id: values.run, channel, actor: values.actor, answers: [{ question_id: values.question, answer }] },
+  };
+}
+
 async function mainPark(command: ParkCommand, args: string[]): Promise<void> {
   const options: NonNullable<Parameters<typeof parseArgs>[0]>["options"] = { ...PARK_OPTIONS[command], help: { type: "boolean", short: "h" } } as const;
   const { values } = parseArgs({ args, options });
@@ -180,6 +224,17 @@ async function mainPark(command: ParkCommand, args: string[]): Promise<void> {
     ? readFileSync(answerFile, "utf8").trim()
     : Array.isArray(supplied) && supplied.length === 1 ? supplied[0] : supplied;
   const channel = values.channel ?? "human";
+  let staged: ReturnType<typeof answerRequest> = null;
+  if (command === "answer") {
+    try {
+      staged = answerRequest(values, channel as string, answer);
+    } catch (e) {
+      if (!(e instanceof MinervaError)) throw e;
+      process.stdout.write(JSON.stringify({ error: { code: e.code, message: e.message, retry_after_ms: null } }, null, 2) + "\n");
+      process.exitCode = 1;
+      return;
+    }
+  }
   const params = {
     run_id: values.run,
     bundle: values.bundle,
@@ -194,25 +249,35 @@ async function mainPark(command: ParkCommand, args: string[]): Promise<void> {
     push: values["no-push"] === true ? false : undefined,
     all: values.all,
   };
-  const response = await dispatch({ method: PARK_METHODS[command], params });
+  const response = await dispatch(staged ?? { method: PARK_METHODS[command], params });
+  if (command === "questions" && !values.json && "result" in response) {
+    const { questions } = response.result as { questions: ListedQuestion[] };
+    if (!questions.length) process.stdout.write(`No pending ${channel} questions.\n`);
+    for (const question of questions) process.stdout.write(questionLine(question));
+    return;
+  }
   if (command === "pending" && !values.json && "result" in response) {
     const { runs, skipped } = response.result as {
-      runs: { run_id: string; status: string; bundle_path: string | null;
-        questions: { id: string; channel: Channel; text: string }[] }[];
+      runs: { run_id: string; status: string; bundle_path: string | null; questions: ListedQuestion[] }[];
       skipped: number;
     };
     if (!runs.length) process.stdout.write("No matching runs.\n");
     for (const run of runs) {
       const bundle = run.bundle_path ? `  ${run.bundle_path}` : "";
       process.stdout.write(`${run.run_id}  ${run.status}${bundle}\n`);
-      for (const question of run.questions) {
-        process.stdout.write(`  ${question.id} [${question.channel}] ${question.text}\n`);
-      }
+      for (const question of run.questions) process.stdout.write(questionLine(question));
     }
     if (skipped) process.stderr.write(`Skipped ${skipped} unreadable run record(s).\n`);
     return;
   }
   process.stdout.write(JSON.stringify(response, null, 2) + "\n");
+  // submit/resume: say on stderr whether the run finished or parked on a new question set, so a
+  // caller reading only the exit code and stderr can tell the two apart.
+  if ((command === "submit" || command === "resume") && "result" in response) {
+    const { run_id, status } = response.result as { run_id: string; status: string };
+    const next = status === "waiting_on_human" ? " (parked on a new question set: run `minerva questions`)" : "";
+    process.stderr.write(`Run ${run_id}: ${status}${next}\n`);
+  }
   process.exitCode = "error" in response ? 1 : 0;
 }
 
@@ -428,7 +493,10 @@ const ARG_HELP = `minerva — JSON-over-stdio
   minerva --resume <run_id> --question <question_id> --answer "<answer>" [--channel human|agent]
           [--file-to-multica --parent <issue_id> [--park]] [--project <project_id>] [--target-repo owner/repo]
   minerva park --run UUID [--out DIR] [--no-push]
-  minerva answer --run UUID --question ID --answer TEXT [--channel human|agent]
+  minerva answer --run UUID --question ID --answer TEXT [--channel human|agent] [--actor NAME]
+  minerva answer --run UUID --answers-file FILE [--channel human|agent] [--actor NAME]
+          FILE: {"answers":[{"question_id":"q-1","answer":"..."|["..."]}],"actor":"..."}
+  minerva questions --run UUID [--channel human|agent] [--json]   the open set with set, required and drafts
   minerva edit --run UUID --question ID --path RELATIVE_PATH --file FILE [--channel human|agent]
   minerva submit (--run UUID | --bundle DIR) [--force]
   minerva resume (--run UUID | --bundle DIR) --question ID --answer TEXT [--channel human|agent] [--force]

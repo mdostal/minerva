@@ -36,7 +36,7 @@ one.
 ## No Autonomous Progress
 
 Minerva has no daemon. A run waiting for input continues when a caller supplies an
-answer through `submitAnswers` or `resumeRun`, or sends staged answers through `submitStaged`. `getRunStatus: in_progress` between calls does not mean work is happening in the
+answer through `submitAnswers` or `resumeRun`, resumes a time- or signal-parked run through `resumeOnCause`, or sends staged answers through `submitStaged`. `getRunStatus: in_progress` between calls does not mean work is happening in the
 background; it means the run is **paused, awaiting the next drive call**. No component in this
 architecture should be built to expect, or wait for, autonomous movement between calls.
 
@@ -348,6 +348,33 @@ The original one-answer `submitAnswers` call remains available.
 Pantheon reads `minerva pending --json` for its board feed and owns runner
 enablement. Minerva's CLI and MCP use the same local dispatch methods. The
 workflow has no direct calls from Minerva to Consus or Delphi.
+
+**AD-6 — Park and resume follow the Pantheon interaction lifecycle (PANT-1249).**
+Every park is recorded on the run as an epoch-numbered `open_park` and reported by `getRunStatus`
+as `park`, a `pantheon:park-record/v1`. A run parks on a question (`awaiting-answer`), and
+`parkOnCause` can park it on time or a signal; `resumeOnCause` resumes those with no answer and
+drives exactly one turn.
+A resume is ordered **claim → turn → settle**. The claim (pid, host, epoch) is written first, and
+the question stays pending while it is held. The turn runs. Then marking the question answered,
+releasing the claim and opening the next park happen in one locked write in `recordTurn`. A
+crash before that write leaves the question pending and a dead claim, and the claim is released
+on the next read (dead pid on the same host, or older than `MINERVA_RESUME_CLAIM_STALE_MS`). So a
+crash between "answered" and "session persisted" cannot strand the run, and a duplicate resume
+of a settled epoch returns `already_resumed` without a second turn.
+When the recorded session no longer resolves (or was never recorded), the turn is rebuilt from
+`state_ref`: a fresh session gets the run's stored `drive_prompt` plus the answer or resume note.
+Where `state_ref` points is decided by PANT-1257 (a). On a pushing path (a `worktree` run, whose
+branch `run/<id>` has an origin) Minerva commits the working branch and pushes it every time the
+run parks, verifies the remote sha with `ls-remote`, and records
+`{kind: "git", repo, branch: "run/<id>", sha}`: the sha resolves on the remote from any fresh
+clone. Paths that don't push record `{kind: "file", path, device_local: true, reason}`. These are a
+`fresh_init` workspace with no origin, the review lane, `MINERVA_PARK_PUSH=0`, and a push that
+failed (the park still happens and `reason` says why). Only the parking host can rebuild a
+file-backed run. The push reuses `park.ts`'s `preparePushedWorkspace` (the same commit, push and
+verify that `parkRun` bundles use). A park snapshot commit means a later `commitAndPushPlan`
+commits only what changed after the last park.
+`submitAnswers` refuses a multi-answer set whole; a whole set goes through `stageAnswers` and
+`submitStaged`.
 
 ## PRD Gap Report — resolution status
 - GAP-01 (Q&A message schema) — **resolved**, see API Contract above.

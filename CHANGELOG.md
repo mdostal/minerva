@@ -6,6 +6,14 @@ All notable changes to Minerva are documented in this file.
 
 ### Added
 
+- **CLI and file contract for staging a whole answer set** (PANT-926): `minerva answer
+  --answers-file <path>` stages a batch (`{"answers":[{question_id, answer}], "actor"}`) through
+  `stageAnswers`, and `--actor` names who answered. `minerva questions --run <id> [--json]` lists
+  the open set with `set_id`, `required` and each question's `draft`; `minerva pending` shows the
+  same fields. `minerva submit` writes the new status to stderr, so a caller can tell `complete`
+  from a run parked on a new question set. `minerva-plan`'s exit-2 report carries `set_id`,
+  `required` and `draft` per pending question.
+
 - **Terminal-run KPI events to core-api** (PANT-2086): when a run completes or is aborted,
   Minerva makes one `POST /api/gods/minerva/run-events` (pantheon-v2 PANT-2085, `schema_version:
   1`) carrying the run's status, duration, question and escalation counts, and its per-run KPIs;
@@ -77,6 +85,19 @@ All notable changes to Minerva are documented in this file.
 
 ### Added
 
+- **Resume without an answer, and a fallback when the session is gone** (PANT-1249): runs record
+  an epoch-numbered park, and `getRunStatus` returns it as a `pantheon:park-record/v1`. The new
+  `resumeOnCause` method resumes a time- or signal-parked run with no answer and drives one turn;
+  its required `park_epoch` is the idempotency key.
+  Resumes are claim → turn → settle, so a duplicate returns `already_resumed` without a turn and
+  a crash mid-resume leaves the question answerable. When the drive session no longer resolves,
+  the turn is rebuilt from the run's worktree (`resumed_via: "state"`). `submitAnswers` now
+  returns `{result: {}, outcome, run_id, park_epoch, resumed_via?}` and refuses a multi-answer
+  set whole (stage a set with `stageAnswers` and send it with `submitStaged`).
+  Per PANT-1257 (a), a worktree run commits and pushes its branch `run/<id>` every time it parks,
+  and the park record's `state_ref` is `{kind: "git", repo, branch, sha}` with the sha on the
+  remote. Paths that don't push (a `fresh_init` workspace, the review lane, `MINERVA_PARK_PUSH=0`,
+  or a push that failed) record `{kind: "file", path, device_local: true, reason}`.
 - **`minerva report`** (PANT-1261, #103): one read-only, offline command showing an instance's
   state: identity, runs by state, each parked run with its open questions and resume command,
   stale `in_progress` runs flagged as `stuck` (with the reason), workspace disk use against the cleanup

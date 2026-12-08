@@ -50,6 +50,19 @@ export function runCli(
   }
 }
 
+// The argv form of the CLI (`minerva answer ...`, `minerva submit ...`), with stderr kept so a test
+// can read the status line `submit` writes there.
+export function runCliArgs(
+  args: string[],
+  env: Record<string, string> = {},
+): { stdout: string; stderr: string; status: number } {
+  const r = spawnSync("npx", ["tsx", BIN, ...args], {
+    encoding: "utf8",
+    env: { ...process.env, ...withDefaultTestRoute(env) },
+  });
+  return { stdout: r.stdout ?? "", stderr: r.stderr ?? "", status: r.status ?? 1 };
+}
+
 export function call(
   method: string,
   params: Record<string, unknown> = {},

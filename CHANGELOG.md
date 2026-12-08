@@ -4,6 +4,15 @@ All notable changes to Minerva are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Terminal-run KPI events to core-api** (PANT-2086): when a run completes or is aborted,
+  Minerva makes one `POST /api/gods/minerva/run-events` (pantheon-v2 PANT-2085, `schema_version:
+  1`) carrying the run's status, duration, question and escalation counts, and its per-run KPIs;
+  core-api forwards it to Argus. Fire-and-forget: one attempt with a 5 s timeout, the outcome is
+  recorded on the run as `run_event`, and a failure is logged and never changes the run. A no-op
+  without a core-api URL, or with `MINERVA_RUN_EVENTS=off`.
+
 ### Removed
 
 - **`SubagentDriver` and `MINERVA_DRIVER=subagent`** (PANT-2082): the driver waited for a

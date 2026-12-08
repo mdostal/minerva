@@ -8,6 +8,7 @@ import { getOutput } from "./output-emitter.ts";
 import { abortRun } from "./cleanup-ledger.ts";
 import { getMetrics } from "./metrics-summary.ts";
 import { startHiveBridge, resumeHiveBridge } from "./hive-feed-bridge.ts";
+import { settleRunEvents } from "./run-events.ts";
 
 export interface Envelope {
   method: string;
@@ -120,5 +121,9 @@ export async function dispatch(req: unknown): Promise<Response> {
         retry_after_ms: null,
       },
     };
+  } finally {
+    // A terminal transition in this call may have started a run event POST (run-events.ts). The CLI
+    // exits as soon as this returns, so let it finish first; bounded by its timeout, never throws.
+    await settleRunEvents();
   }
 }

@@ -8,7 +8,7 @@
 // (bounded by MINERVA_TURN_RETRY_LIMIT) instead of letting one slow turn discard the run.
 //
 // Goes through the full CLI (call(), per AD-1 -- see test-cli.ts), a fresh process per call,
-// exactly like subagent-driver.test.ts's own timeout regression test: MINERVA_TURN_TIMEOUT_MS
+// because MINERVA_TURN_TIMEOUT_MS
 // is read once at driver.ts's module top level, so a custom value can't be exercised by
 // importing the driver directly within this (or any) already-running process.
 //

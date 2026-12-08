@@ -91,7 +91,6 @@ function setupStubClaude(): boolean {
     writeFileSync(scriptPath, script, { encoding: "utf8" });
     chmodSync(scriptPath, 0o755);
     process.env.PATH = `${tmpDir}:${process.env.PATH ?? ""}`;
-    process.env.STUB_CLAUDE_STATE_FILE = join(tmpdir(), `stub-claude-state-${Date.now()}.json`);
     return true;
   } catch {
     return false;

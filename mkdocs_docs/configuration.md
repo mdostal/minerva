@@ -4,7 +4,7 @@
 
 | Variable | Purpose | Default |
 |----------|---------|---------|
-| `MINERVA_DRIVER` | Driver selection: `spawn`, `subagent`, or `forked` | `spawn` |
+| `MINERVA_DRIVER` | Driver selection: `spawn` or `forked` | `spawn` |
 | `MINERVA_DRIVE_MODEL` | Model used to drive a planning turn | `claude-haiku-4-5-20251001` |
 | `MINERVA_TURN_TIMEOUT_MS` | Per-turn ceiling in milliseconds | `600000` (10 min) |
 | `MINERVA_HOME` | Run-state root directory | `~/.minerva` |
@@ -44,7 +44,7 @@ logged once: core-api then answers 401 under `enforce`.
 
 ### Claude credential for spawned children
 
-Every driver spawns the runtime CLI as a child process (`claude -p`, `claude --bg`, the agnostic
+Every driver spawns the runtime CLI as a child process (`claude -p`, the agnostic
 planner CLI). In Pantheon's Multica runtime the provider credential is injected into the agent's
 own process only, so a child inherits none and answers `Not logged in`. Minerva builds each
 child's env with this precedence: `CLAUDE_CODE_OAUTH_TOKEN` already set, then the token exported in
@@ -59,9 +59,6 @@ logged once; a failed inject is retried at most once a minute.
 ```bash
 # Default: spawn each turn as a claude -p / --resume subprocess
 MINERVA_DRIVER=spawn
-
-# Orphan-resistant: dispatch via claude --bg, poll until complete
-MINERVA_DRIVER=subagent
 
 # Experimental: drive plugin-hive's headless-question protocol
 # Requires MINERVA_HIVE_PLUGIN_DIR until plugin-hive#341 merges

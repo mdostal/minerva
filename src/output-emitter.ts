@@ -147,8 +147,8 @@ function findCompletedEpicsUnder(root: string, epicsRel: string, baselineIds: Se
 
 // Real finding (wire-driver-selection story): `claude --bg` auto-creates its own git worktree
 // under <workspacePath>/.claude/worktrees/<random-name>/ whenever workspacePath is inside a git
-// repo -- which every Minerva workspace always is (AD-3). SubagentDriver-driven turns therefore
-// write their epic artifacts there, not directly under workspacePath, unlike SpawnDriver's `-p`
+// repo -- which every Minerva workspace always is (AD-3). Turns driven that way (the retired SubagentDriver, PANT-2082) therefore
+// wrote their epic artifacts there, not directly under workspacePath, unlike SpawnDriver's `-p`
 // calls. Search both locations so completion detection is driver-agnostic: try workspacePath
 // directly first (SpawnDriver's case, and the common case), then any auto-created worktrees.
 //

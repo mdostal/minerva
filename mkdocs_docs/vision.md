@@ -28,7 +28,7 @@ service — it's a subprocess driven one JSON call at a time.
 - **Questions are extracted and routed.** Each headless turn's question is pulled via a constrained
   `--json-schema` call and self-classified `agent` vs `human`, so callers only ever see clean,
   routed questions.
-- **Swappable Driver:** SpawnDriver (default), SubagentDriver (orphan-resistant), and
+- **Swappable Driver:** SpawnDriver (default) and
   ForkedHiveDriver (headless-question protocol, needs `MINERVA_HIVE_PLUGIN_DIR` until
   plugin-hive#341 merges).
 - **Pre-baked defaults:** `MINERVA_PLAN_DEFAULTS_MODE=auto` for fully unattended planning.

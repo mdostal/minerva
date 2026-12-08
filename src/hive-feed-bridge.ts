@@ -42,9 +42,9 @@
 // parses (hive/references/question-envelope-schema.md).
 
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { listEnvelopes, DEFAULT_QUESTIONS_DIR, type Envelope, type EnvelopeQuestion } from "./envelope-detection.ts";
-import { writeAnswersOntoEnvelope } from "./driver.ts";
+import { ForkedHiveDriver, writeAnswersOntoEnvelope } from "./driver.ts";
 import { MinervaError } from "./errors.ts";
 import { withOperatorToken } from "./operator-token.ts";
 import { resolvePantheonCoreApiUrl, PANTHEON_CORE_API_URL_MISSING } from "./pantheon-core-api.ts";
@@ -456,4 +456,50 @@ export async function resumeBridgedSkill(target: BridgeTarget, deps: BridgeDeps)
 /** Read-only: the ticket's binding, as stored. */
 export function bridgeStatus(target: BridgeTarget): { binding: BridgeBinding | null } {
   return { binding: readBinding(target.cwd, target.ticket_id) };
+}
+
+// --- ABI handlers (dispatch.ts) --------------------------------------------------------------
+
+function stringParam(params: Record<string, unknown>, key: string, required: boolean): string | undefined {
+  const value = params[key];
+  if (value === undefined && !required) return undefined;
+  if (typeof value !== "string" || !value.trim()) {
+    throw new MinervaError("VALIDATION_FAILED", `${key} must be a non-empty string`);
+  }
+  return value;
+}
+
+function targetFrom(params: Record<string, unknown>): BridgeTarget {
+  const cwd = stringParam(params, "cwd", true)!;
+  if (!isAbsolute(cwd) || !existsSync(cwd)) throw new MinervaError("VALIDATION_FAILED", `cwd must be an existing absolute path, got ${cwd}`);
+  const ticket_id = safeTicket(stringParam(params, "ticket_id", true)!);
+  const questions_dir = stringParam(params, "questions_dir", false);
+  if (questions_dir !== undefined && (isAbsolute(questions_dir) || questions_dir.split(/[\\/]/).includes(".."))) {
+    throw new MinervaError("VALIDATION_FAILED", "questions_dir must be relative to cwd");
+  }
+  return { cwd, ticket_id, ...(questions_dir ? { questions_dir } : {}) };
+}
+
+/** Until plugin-hive#341 ships, a skill without the plugin dir writes no envelope (PANT-1259). */
+const PLUGIN_DIR_WARNING =
+  "MINERVA_HIVE_PLUGIN_DIR is unset: a plugin-hive skill writes no question envelope without it, so a run that should have parked reports complete";
+
+function withWarning<T extends { outcome: string }>(result: T): Record<string, unknown> {
+  return result.outcome === "complete" && !process.env.MINERVA_HIVE_PLUGIN_DIR ? { ...result, warning: PLUGIN_DIR_WARNING } : { ...result };
+}
+
+export function defaultBridgeDeps(): BridgeDeps {
+  return { feed: httpFeedClient(), invoker: new ForkedHiveDriver() };
+}
+
+/** ABI `startHiveBridge`: run a skill and park its question envelope on the ticket. */
+export async function startHiveBridge(params: Record<string, unknown>, deps: BridgeDeps = defaultBridgeDeps()): Promise<Record<string, unknown>> {
+  const target = targetFrom(params);
+  const skill_prompt = stringParam(params, "skill_prompt", true)!;
+  return withWarning(await startBridgedSkill({ ...target, skill_prompt }, deps));
+}
+
+/** ABI `resumeHiveBridge`: apply the ticket's submitted answers and re-invoke the skill once. */
+export async function resumeHiveBridge(params: Record<string, unknown>, deps: BridgeDeps = defaultBridgeDeps()): Promise<Record<string, unknown>> {
+  return withWarning(await resumeBridgedSkill(targetFrom(params), deps));
 }

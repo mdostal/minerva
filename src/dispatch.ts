@@ -7,6 +7,7 @@ import { listPending, parkRun } from "./park.ts";
 import { getOutput } from "./output-emitter.ts";
 import { abortRun } from "./cleanup-ledger.ts";
 import { getMetrics } from "./metrics-summary.ts";
+import { startHiveBridge, resumeHiveBridge } from "./hive-feed-bridge.ts";
 
 export interface Envelope {
   method: string;
@@ -40,6 +41,8 @@ const handlers: Record<string, Handler> = {
   getOutput,
   abortRun,
   getMetrics,
+  startHiveBridge: (params) => startHiveBridge(params),
+  resumeHiveBridge: (params) => resumeHiveBridge(params),
 };
 
 // The registered method names, for docs-contract.test.ts (every one must be documented in

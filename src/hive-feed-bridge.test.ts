@@ -16,6 +16,8 @@ import {
   parkPendingEnvelope,
   readBinding,
   resumeBridgedSkill,
+  resumeHiveBridge,
+  startHiveBridge,
   startBridgedSkill,
   toEnvelopeAnswer,
   type FeedClient,
@@ -391,4 +393,39 @@ test("http client on a core-api without submitted_at uses the pending list, and 
   const state = await client.questionState("uuid-1", HIVE_BRIDGE_RUNNER);
   assert.equal(state?.submitted, false, "an earlier park's answers do not count for the new qids");
   assert.equal(await client.questionState("other", HIVE_BRIDGE_RUNNER), null);
+});
+
+// --- ABI handlers ---------------------------------------------------------------------------
+
+test("startHiveBridge/resumeHiveBridge validate params and run the bridge", async () => {
+  const feed = new FakeFeed();
+  let path = "";
+  const skill = new FakeSkill([
+    () => {
+      path = writeEnvelope("kickoff-e1", [Q1]);
+    },
+    () => consume(path),
+  ]);
+  const deps = { feed, invoker: skill };
+  await assert.rejects(startHiveBridge({ cwd: "relative", ticket_id: TICKET, skill_prompt: PROMPT }, deps), /cwd/);
+  await assert.rejects(startHiveBridge({ cwd, ticket_id: TICKET }, deps), /skill_prompt/);
+  await assert.rejects(resumeHiveBridge({ cwd, ticket_id: TICKET, questions_dir: "../x" }, deps), /questions_dir/);
+  assert.equal(skill.calls.length, 0);
+
+  const parked = await startHiveBridge({ cwd, ticket_id: TICKET, skill_prompt: PROMPT }, deps);
+  assert.equal(parked.outcome, "parked");
+  feed.answer(TICKET, { "kickoff-e1/q1": "postgres" });
+  const saved = process.env.MINERVA_HIVE_PLUGIN_DIR;
+  delete process.env.MINERVA_HIVE_PLUGIN_DIR;
+  try {
+    const done = await resumeHiveBridge({ cwd, ticket_id: TICKET }, deps);
+    assert.equal(done.outcome, "complete");
+    assert.match(String(done.warning), /MINERVA_HIVE_PLUGIN_DIR/);
+  } finally {
+    if (saved !== undefined) process.env.MINERVA_HIVE_PLUGIN_DIR = saved;
+  }
+});
+
+test("resumeHiveBridge without a binding is NOT_FOUND", async () => {
+  await assert.rejects(resumeHiveBridge({ cwd, ticket_id: TICKET }, { feed: new FakeFeed(), invoker: new FakeSkill([]) }), (e: Error & { code?: string }) => e.code === "NOT_FOUND");
 });

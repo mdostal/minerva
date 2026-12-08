@@ -21,6 +21,7 @@
 | `MINERVA_PLAN_DEFAULTS_MODE` | Quick mode switch: `off`, `agent`, or `auto` | `off` |
 | `MINERVA_HIVE_PLUGIN_DIR` | Path to a local `plugin-hive-fork` checkout — required for `MINERVA_DRIVER=forked` until plugin-hive#341 merges | unset |
 | `MINERVA_ALLOWED_TARGET_REPOS` | Comma-separated list of allowed `target_repo` values (slugs and/or absolute paths). Unset = no restriction. | unset |
+| `MINERVA_GIT_SIDE_EFFECTS` | The one switch for git network side effects. `off`: Minerva never clones, fetches, commits or pushes; `target_repo` must be a local path to an existing checkout, and the finished run reports the plan files it wrote and their branch (`plan_artifacts`) for the caller to commit and push. `on`: Minerva clones a slug/URL target on demand, commits the plan and pushes it. Any other value is an error | `off` when a Pantheon core-api URL is set (`PANTHEON_API_URL` and its overrides), otherwise `on` |
 | `MINERVA_GIT_CLONE_PROTOCOL` | How a bare `owner/repo` `target_repo` slug is cloned: `https` (`https://github.com/<slug>.git`) or `ssh` (`git@github.com:<slug>.git`). Explicit URLs are always used as given. | `https` |
 | `MINERVA_FALLBACK_CLI` | Fallback CLI command if Heimdall routing fails | unset |
 | `MINERVA_FALLBACK_MODEL` | Fallback model if Heimdall routing fails (requires `MINERVA_FALLBACK_CLI`) | unset |

@@ -153,7 +153,7 @@ Other methods: `getRunStatus`, `listRuns`, `abortRun`. Useful env vars:
 | `MINERVA_TURN_TIMEOUT_MS` | Per-turn ceiling | `600000` (10 min) |
 | `MINERVA_HOME` | Run-state root | `~/.minerva` |
 | `MINERVA_DRIVE_PROMPT` | First-turn prompt for the default plugin-hive tool; `{idea}` is replaced with the idea. Old name `MINERVA_TEST_DRIVE_PROMPT` still works. A `tool` descriptor passed to `startRun` wins (see `docs/abi.md`) | `/plugin-hive:plan {idea} --skip-sign-off --lite` |
-| `MINERVA_BASE_BRANCH` | Branch run worktrees are cut from and plans are pushed to, unless the `tool` descriptor sets `base_branch` | `dev` |
+| `MINERVA_BASE_BRANCH` | Branch run worktrees are cut from and (with git side effects on) plans are pushed to, unless the `tool` descriptor sets `base_branch` | `dev` |
 | `PANTHEON_API_URL` | Pantheon core-api base URL (route select + backlog); exported by the Pantheon runtime | unset |
 | `PANTHEON_CORE_API_URL` / `MINERVA_PANTHEON_CORE_API_URL` | Overrides for the core-api base URL. Precedence: `MINERVA_PANTHEON_CORE_API_URL` > `PANTHEON_CORE_API_URL` > `PANTHEON_API_URL` | unset |
 | `MINERVA_OPERATOR_TOKEN_TAGS` | Portunus tag selector of Minerva's own caller token. Every core-api write (route select, backlog writes) sends it as `x-pantheon-operator-token`, injected via `POST /api/secrets/inject` and cached for 60s; when it can't be resolved the write goes out without it and the reason is logged once. Never the operator token: a selector with `kind=operator-token` (or one that isn't `key=value,...`) is refused, logged once, and nothing is injected | `provider=pantheon,kind=caller-token,caller=runtime-agent` |
@@ -161,7 +161,8 @@ Other methods: `getRunStatus`, `listRuns`, `abortRun`. Useful env vars:
 | `MINERVA_OPERATOR_TOKEN_INJECT` | `off` skips the caller-token inject (the test suite sets it so tests never ask a live core-api for a secret) | unset |
 | `MINERVA_CLAUDE_TOKEN_TAGS` | Portunus tag selector of the Claude credential handed to spawned `claude` children when neither `CLAUDE_CODE_OAUTH_TOKEN` nor `~/.zshrc` provides one (PANT-1169). Injected via `POST /api/secrets/inject` once per process, read, deleted; the value goes only into the child's env. Unresolvable: the child spawns as before and the reason is logged once | `$MULTICA_RUNTIME_CLAUDE_TOKEN_TAGS`, else `provider=anthropic,project=ffevents` |
 | `MINERVA_CLAUDE_CREDENTIAL_INJECT` | `off` skips the Claude credential inject (the test suite sets it) | unset |
-| `MINERVA_GIT_CLONE_PROTOCOL` | Clone protocol for a bare `owner/repo` `target_repo` slug: `https` or `ssh`. Explicit URLs are used as given. | `https` |
+| `MINERVA_GIT_SIDE_EFFECTS` | The one switch for git network side effects. `off`: Minerva never clones, fetches, commits or pushes; `target_repo` must be a local path to an existing checkout, and the finished run reports the plan files it wrote and their branch (`plan_artifacts`) for the caller to commit and push. `on`: Minerva clones a slug/URL target on demand, commits the plan and pushes it. Any other value is an error | `off` when a Pantheon core-api URL is set (`PANTHEON_API_URL` and its overrides), otherwise `on` |
+| `MINERVA_GIT_CLONE_PROTOCOL` | Clone protocol for a bare `owner/repo` `target_repo` slug: `https` or `ssh`. Explicit URLs are used as given. Only used when git side effects are on | `https` |
 
 ```bash
 npm test          # tsx --test, TDD suite across src/ + bin/
@@ -178,7 +179,9 @@ additionally need `MINERVA_HIVE_PLUGIN_DIR`). CI enforces the typecheck through 
 
 A headless `minerva-plan` call that exits 2 prints the bundle location. Use
 `minerva park --run UUID` to export a waiting run manually. The bundle includes
-the transcript, questions, plan state and pushed workspace reference.
+the transcript, questions, plan state and workspace reference. The workspace
+branch is pushed only when git side effects are on (`MINERVA_GIT_SIDE_EFFECTS`);
+with them off the bundle is resumable on the host that parked it.
 
 ```bash
 minerva pending --json

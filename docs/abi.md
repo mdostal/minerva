@@ -31,14 +31,14 @@ echo '{"method":"capabilities"}' | npx tsx bin/minerva.ts
 | `listRuns` | none | `{runs: [{run_id, status, created_at}]}` | |
 | `getQuestions` | `run_id`, `channel` (`agent` or `human`) | `{questions: Question[]}`, pending questions on that enforced channel. Read-only | `NOT_FOUND`, `VALIDATION_FAILED` |
 | `submitAnswers` | `run_id`, `channel`, `answers: [{question_id, answer}]` (exactly one) | `{result: {}}`. Immediately continues with one answer | `WRONG_CHANNEL`, `NOT_FOUND`, `VALIDATION_FAILED`, `UPSTREAM_ERROR` |
-| `parkRun` | `run_id`, `out?`, `push?` (defaults to true) | Bundle path, workspace pointer, question and transcript counts | `NOT_READY`, `NOT_FOUND`, `VALIDATION_FAILED` |
+| `parkRun` | `run_id`, `out?`, `push?` (defaults to true when git side effects are on, false when off; `push: true` while they are off is `VALIDATION_FAILED`) | Bundle path, workspace pointer, question and transcript counts | `NOT_READY`, `NOT_FOUND`, `VALIDATION_FAILED` |
 | `stageAnswer` | `run_id`, `question_id`, `channel`, `answer` | `{run_id, question_id}` | `NOT_READY`, `NOT_FOUND`, `WRONG_CHANNEL`, `VALIDATION_FAILED` |
 | `stageAnswers` | `run_id`, `channel`, `answers: [{question_id, answer}]` (one or more; `q-N` or envelope `qid`), `actor?` | `{run_id, staged, missing_required}`. Sets each question's `draft` and appends to its `answer_log`; never drives a turn. All-or-nothing | `NOT_FOUND`, `WRONG_CHANNEL`, `VALIDATION_FAILED`, `NOT_READY` |
 | `stageEdit` | `run_id`, `question_id`, `channel`, `path`, `content` | `{run_id, question_id}` | `NOT_READY`, `NOT_FOUND`, `WRONG_CHANNEL`, `VALIDATION_FAILED` |
 | `submitStaged` | One of `run_id` or `bundle`, optional `force` | `{run_id, status, resumed_from?}` | `NOT_READY`, `VALIDATION_FAILED`, `UPSTREAM_ERROR` |
 | `resumeRun` | One of `run_id` or `bundle`, `channel`, one `answers` entry, optional `force` | `{run_id, status, resumed_from?}` | `NOT_READY`, `NOT_FOUND`, `WRONG_CHANNEL`, `VALIDATION_FAILED`, `UPSTREAM_ERROR` |
 | `listPending` | `all?` (defaults to false) | `{runs, skipped}` with questions from both channels | `VALIDATION_FAILED` |
-| `getOutput` | `run_id` | `{epic, epics, metrics}`: the plan as plugin-hive epic + story YAML | `NOT_READY`, `NOT_FOUND` |
+| `getOutput` | `run_id` | `{epic, epics, metrics, plan_artifacts, plan_push}`: the plan as plugin-hive epic + story YAML. `plan_artifacts` is `{workspace_path, branch, paths, committed, pushed, git_side_effects}`: the plan files written (`paths`, relative to `workspace_path`) and the branch they sit on, so a caller can commit and push them when `MINERVA_GIT_SIDE_EFFECTS` is off | `NOT_READY`, `NOT_FOUND` |
 | `abortRun` | `run_id` | `{result: {}}`. Records cleanup; never deletes the workspace. Idempotent | `NOT_FOUND` |
 | `getMetrics` | none | `{generated_at, skipped_records, overall, by_driver, by_lane}`, cross-run planning KPIs | |
 
@@ -61,7 +61,7 @@ later turn of the run:
 | `tool.state_path` | Workspace-relative state dir, created at allocation | `.pHive` |
 | `tool.completion_detector` | `{kind: "epics-dir", epics_dir, worktree_roots}`: the run completes once a new epic with stories appears under `epics_dir` (or under `<root>/<name>/<epics_dir>` for each worktree root) | `{kind: "epics-dir", epics_dir: ".pHive/epics", worktree_roots: [".claude/worktrees"]}` |
 | `tool.question_source` | `{kind: "envelope-dir", path}` (question envelopes on disk, read by `MINERVA_DRIVER=forked`) or `{kind: "response"}` (questions come back in the turn response; not usable with the forked driver) | `{kind: "envelope-dir", path: ".pHive/questions"}` |
-| `tool.base_branch?` | Branch the run worktree is cut from and the plan is pushed to | `MINERVA_BASE_BRANCH`, else `dev` |
+| `tool.base_branch?` | Branch the run worktree is cut from and, with git side effects on, the plan is pushed to | `MINERVA_BASE_BRANCH`, else `dev` |
 
 All paths are workspace-relative and may not leave the workspace. `MINERVA_DRIVE_PROMPT` overrides
 the default descriptor's `invoke` (its old name `MINERVA_TEST_DRIVE_PROMPT` still works); an

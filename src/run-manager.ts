@@ -24,6 +24,7 @@ import { MinervaError } from "./errors.ts";
 import type { PlanDefaults } from "./plan-defaults.ts";
 import type { RouteDecision } from "./driver.ts";
 import { defaultTool, resolveBaseBranch, type ToolDescriptor } from "./tool-descriptor.ts";
+import { gitSideEffectsEnabled } from "./git-side-effects.ts";
 
 export type WorkspaceKind = "worktree" | "fresh_init";
 export type RunStatus = "in_progress" | "waiting_on_human" | "complete" | "aborted";
@@ -151,6 +152,9 @@ export interface RunRecord {
   // once when the run transitions to complete. Absent until then, and for fresh_init runs where
   // there is nothing to push. Opaque here; output-emitter owns the shape (PlanPushResult).
   plan_push?: unknown;
+  // What the finished run wrote and the branch it sits on (output-emitter.describePlanArtifacts).
+  // With git side effects off this is what the runtime commits and pushes (PANT-2084).
+  plan_artifacts?: unknown;
   // Runner-agnostic planning (agnostic-plan-driver.ts). When Heimdall routes planning to a
   // non-Claude runtime, these carry the resolved runtime + model so EVERY turn (initial
   // decompose, auto-answered gates, human-answered resumes) reconstructs the same
@@ -632,22 +636,38 @@ function allocateWorktreeWorkspace(targetRepo: string, runId: string, workspaceP
   if (!existsSync(targetRepo)) {
     throw new MinervaError("VALIDATION_FAILED", `target_repo does not exist: ${targetRepo}`);
   }
-  // Fetch + fast-forward the base branch (default `dev`; see resolveBaseBranch) before cutting the
-  // worktree so dispatched runs start from the freshest available base. Non-fatal: if offline or
-  // not a fast-forward (diverged local base), we proceed with the current local state rather than blocking the run entirely.
+  // With git side effects on: fetch + fast-forward the base branch (default `dev`; see
+  // resolveBaseBranch) before cutting the worktree so dispatched runs start from the freshest
+  // available base. Non-fatal: if offline or not a fast-forward (diverged local base), we proceed
+  // with the current local state rather than blocking the run entirely.
   // Without this, a stale local dev branch causes all dispatched runs to see an outdated
   // codebase — confirmed live: a run dispatched 2026-09-07 was 94 commits behind origin/main,
   // causing it to duplicate work that had already been merged by a parallel build agent.
-  try {
-    execFileSync("git", ["-C", targetRepo, "fetch", "origin", baseBranch, "--no-tags", "--quiet"], { stdio: "pipe" });
-    execFileSync("git", ["-C", targetRepo, "merge", "--ff-only", `origin/${baseBranch}`], { stdio: "pipe" });
-  } catch {
-    // non-fatal: proceed with current local base branch
+  //
+  // With them off (PANT-2084) nothing is fetched and no branch of the checkout is moved: whoever
+  // checked the repo out keeps it current. The worktree starts from the checkout's own
+  // remote-tracking `origin/<base>` when it has one (what that checkout last fetched), else from
+  // the local base branch.
+  let startPoint = baseBranch;
+  if (gitSideEffectsEnabled()) {
+    try {
+      execFileSync("git", ["-C", targetRepo, "fetch", "origin", baseBranch, "--no-tags", "--quiet"], { stdio: "pipe" });
+      execFileSync("git", ["-C", targetRepo, "merge", "--ff-only", `origin/${baseBranch}`], { stdio: "pipe" });
+    } catch {
+      // non-fatal: proceed with current local base branch
+    }
+  } else {
+    try {
+      execFileSync("git", ["-C", targetRepo, "rev-parse", "--verify", "--quiet", `refs/remotes/origin/${baseBranch}`], { stdio: "pipe" });
+      startPoint = `origin/${baseBranch}`;
+    } catch {
+      // no remote-tracking base: cut from the local base branch
+    }
   }
   try {
     execFileSync(
       "git",
-      ["-C", targetRepo, "worktree", "add", "-b", `run/${runId}`, workspacePath, baseBranch],
+      ["-C", targetRepo, "worktree", "add", "--no-track", "-b", `run/${runId}`, workspacePath, startPoint],
       { stdio: "pipe" },
     );
   } catch (e) {

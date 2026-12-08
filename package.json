@@ -30,17 +30,23 @@
   "scripts": {
     "test": "tsx --import ./tests/setup/no-live-consus.mjs --import ./tests/setup/no-live-operator-token.mjs --import ./tests/setup/no-live-run-events.mjs --import ./tests/setup/git-side-effects-on.mjs --test --test-force-exit --test-concurrency=1 \"src/**/*.test.ts\" \"bin/**/*.test.ts\" \"tests/**/*.test.ts\"",
     "test:hermetic": "bash scripts/test-hermetic.sh",
+    "test:contract": "bash scripts/test-contract.sh",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck",
-    "ci": "npm test && npm run typecheck"
+    "ci": "npm test && npm run typecheck && npm run test:contract"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "tsx": "^4.23.1",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "vitest": "^3.2.7",
+    "zod": "^3.25.76"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",
     "yaml": "^2.9.0"
+  },
+  "optionalDependencies": {
+    "pantheon-v2": "github:mdostal/pantheon-v2#26e7f2ad2cdd689ee30f1c925223dfaa1d71f267"
   }
 }

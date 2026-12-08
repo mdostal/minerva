@@ -7,7 +7,7 @@ import { lstatSync } from "node:fs";
 import { basename, join } from "node:path";
 import { claimResume, readResumeBundle, restoreWorkspace } from "./resume-workspace.ts";
 import {
-  currentPark, isValidAnswerValue, questionsPath, readStagedAnswers, serializeQuestions, writePlanEdit, writeStagedFile,
+  currentPark, handEdits, isValidAnswerValue, questionsPath, serializeQuestions, writePlanEdit, writeStagedFile,
   type AnswerValue,
 } from "./staged-input.ts";
 import { MinervaError } from "./errors.ts";
@@ -420,6 +420,16 @@ async function autoAnswerLoop(runId: string): Promise<void> {
     const pending = record.questions.find((q) => q.status === "pending");
     if (!pending) return; // nothing to answer (shouldn't happen while waiting_on_human, but safe)
 
+    // PANT-925: a multi-question set is answered as one batch: defaults become drafts, and the
+    // set is submitted once only when that completes it.
+    const open = openQuestionSet(record);
+    if (open.length > 1 && open[0]!.set_id !== undefined) {
+      if (!(await autoAnswerSet(record, open, defaults))) return;
+      recordAutoResolution(runId);
+      answered++;
+      continue;
+    }
+
     const answer = resolveDefaultAnswer(pending, defaults, record.idea ?? "");
     if (answer === null) {
       // An agent-routed question without a matching default is no longer useful on the agent
@@ -468,6 +478,45 @@ async function autoAnswerLoop(runId: string): Promise<void> {
   }
   // Guardrail tripped: leave whatever recordTurn last set (waiting_on_human or complete). Bounded,
   // never an infinite loop -- a pathological run parks for a human rather than spinning forever.
+}
+
+// Stage a pre-baked default (actor "defaults") for each question of the open set that has no
+// draft yet and has a default that fits it; an agent question with no default moves to the human
+// queue. Submits the set in one turn when that completes it and returns true; otherwise leaves
+// the run parked with the remaining questions pending and returns false.
+async function autoAnswerSet(record: RunRecord, open: Question[], defaults: PlanDefaults): Promise<boolean> {
+  const runId = record.run_id;
+  const resolved: { question_id: string; answer: AnswerValue }[] = [];
+  const escalate = new Set<string>();
+  for (const question of open) {
+    if (question.draft) continue;
+    let answer = resolveDefaultAnswer(question, defaults, record.idea ?? "");
+    if (answer !== null) {
+      try {
+        answer = validateAnswerShape(question, answer);
+      } catch {
+        answer = null;
+      }
+    }
+    if (answer !== null) resolved.push({ question_id: question.id, answer });
+    else if (question.channel === "agent") escalate.add(question.id);
+  }
+  let parked!: RunRecord;
+  mutateRunRecord(runId, (current) => {
+    if (isTerminalStatus(current.status)) return null;
+    const escalated = current.questions.map((q) =>
+      escalate.has(q.id) ? { ...q, channel: "human" as const } : q);
+    const questions = resolved.length
+      ? writeDrafts({ ...current, questions: escalated }, null, resolved, "defaults").questions
+      : escalated;
+    parked = { ...current, questions, status: "waiting_on_human" };
+    return { questions, status: "waiting_on_human" };
+  });
+  if (!parked || resolved.length === 0 || !parked.session_id) return false;
+  if (resolveOpenSet(parked).missing.length > 0) return false;
+  await driveAnswers(parked, (current) => selectStaged({ ...current, park: undefined }), undefined, true,
+    { kind: "auto_answer", followUp: false });
+  return true;
 }
 
 export async function startRun(params: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -614,14 +663,19 @@ export function isAnswerArray(value: unknown): value is Answer[] {
   );
 }
 
+// A failed turn returns its questions to pending. Their drafts stay, so a second submit works.
 function restorePendingQuestions(runId: string, ids: ReadonlySet<string>): void {
   mutateRunRecord(runId, (current) => ({
     status: "waiting_on_human",
-    questions: current.questions.map((q) => ids.has(q.id) ? { ...q, status: "pending" as const } : q),
+    questions: current.questions.map((q) => {
+      if (!ids.has(q.id)) return q;
+      const { answer: _answer, ...rest } = q;
+      return { ...rest, status: "pending" as const };
+    }),
   }));
 }
 
-function suppliedAnswer(params: Record<string, unknown>, method: string): { channel: Channel; answer: Answer } {
+function suppliedAnswers(params: Record<string, unknown>, method: string): { channel: Channel; answers: Answer[] } {
   const { channel, answers } = params;
   if (channel !== "agent" && channel !== "human") {
     throw new MinervaError("VALIDATION_FAILED", `${method} requires channel "agent" or "human"`);
@@ -629,8 +683,13 @@ function suppliedAnswer(params: Record<string, unknown>, method: string): { chan
   if (!isAnswerArray(answers) || answers.length === 0) {
     throw new MinervaError("VALIDATION_FAILED", `${method} requires a non-empty answers array of {question_id, answer}`);
   }
+  return { channel, answers };
+}
+
+function suppliedAnswer(params: Record<string, unknown>, method: string): { channel: Channel; answer: Answer } {
+  const { channel, answers } = suppliedAnswers(params, method);
   if (answers.length > 1) {
-    throw new MinervaError("VALIDATION_FAILED", `${method} got ${answers.length} answers; submit one answer per call (batch staging is PANT-697)`);
+    throw new MinervaError("VALIDATION_FAILED", `${method} got ${answers.length} answers; submit one answer per call`);
   }
   return { channel, answer: answers[0]! };
 }
@@ -656,9 +715,23 @@ export async function submitAnswers(params: Record<string, unknown>): Promise<Re
   if (typeof runId !== "string") {
     throw new MinervaError("VALIDATION_FAILED", "submitAnswers requires a string run_id");
   }
-  const { channel, answer } = suppliedAnswer(params, "submitAnswers");
+  const { channel, answers } = suppliedAnswers(params, "submitAnswers");
   const record = readRunRecord(runId);
-  const question = pendingQuestion(record, answer.question_id, channel);
+  // PANT-925: several answers are taken as one batch when they all belong to the open question
+  // set: they are staged, and the run resumes once if that completes the set.
+  if (answers.length > 1) {
+    const open = openQuestionSet(record);
+    const outside = answers.filter((a) => !open.some((q) => q.id === a.question_id || q.qid === a.question_id));
+    if (outside.length > 0) {
+      throw new MinervaError(
+        "VALIDATION_FAILED",
+        `submitAnswers got ${answers.length} answers, but ${outside.map((a) => a.question_id).join(", ")} ` +
+          `${outside.length === 1 ? "is" : "are"} not in the open question set of run ${runId}; ` +
+          `several answers must all belong to the open set`,
+      );
+    }
+  }
+  const question = answers.length === 1 ? pendingQuestion(record, answers[0]!.question_id, channel) : undefined;
   if (!record.session_id) {
     throw new MinervaError(
       "VALIDATION_FAILED",
@@ -668,11 +741,18 @@ export async function submitAnswers(params: Record<string, unknown>): Promise<Re
     );
   }
 
-  await driveAnswers(record, () => [{ question, value: answer.answer }]);
+  if (question) {
+    await driveAnswers(record, () => [{ question, value: answers[0]!.answer }]);
+    return { result: {} };
+  }
+  const staged = stageAnswers({ run_id: runId, channel, answers });
+  if ((staged.missing_required as string[]).length > 0) return { result: staged };
+  await submitStaged({ run_id: runId });
   return { result: {} };
 }
 
-type ResolvedAnswer = { question: Question; value: AnswerValue };
+// `from_file`: the value is a hand edit read from questions.yaml, not the question's draft.
+type ResolvedAnswer = { question: Question; value: AnswerValue; from_file?: boolean };
 
 function stagingRunId(params: Record<string, unknown>): string {
   if (typeof params.run_id !== "string") {
@@ -702,14 +782,21 @@ function editStaging(params: Record<string, unknown>, edit: (record: RunRecord, 
   return { run_id: runId, question_id: id };
 }
 
+// PANT-925: one answer, recorded through the same draft write as stageAnswers (draft +
+// answer_log, same validation). questions.yaml is re-rendered from the drafts.
 export function stageAnswer(params: Record<string, unknown>): Record<string, unknown> {
-  const { answer } = params;
+  const runId = stagingRunId(params);
+  const { question_id: id, channel, answer } = params;
+  if (typeof id !== "string" || (channel !== "agent" && channel !== "human")) {
+    throw new MinervaError("VALIDATION_FAILED", 'Staging requires question_id and channel "agent" or "human"');
+  }
   if (!isValidAnswerValue(answer)) throw new MinervaError("VALIDATION_FAILED", "Expected a string or string array answer");
-  return editStaging(params, (record, question) => {
-    const answers = readStagedAnswers(record);
-    answers.set(question.id, answer);
-    writeStagedFile(questionsPath(record), serializeQuestions(record, answers));
+  mutateRunRecord(runId, (record) => {
+    ensureWaiting(record);
+    if (record.claimed_by) throw new MinervaError("NOT_READY", `Run ${runId} is claimed for resume`);
+    return { questions: writeDrafts(record, channel, [{ question_id: id, answer }], channel).questions };
   });
+  return { run_id: runId, question_id: id };
 }
 
 export function stageEdit(params: Record<string, unknown>): Record<string, unknown> {
@@ -795,60 +882,105 @@ export function stageAnswers(params: Record<string, unknown>): Record<string, un
       );
     }
     if (record.claimed_by) throw new MinervaError("NOT_READY", `Run ${runId} is claimed for resume`);
-    const open = openQuestionSet(record);
-    const values = new Map<string, AnswerValue>();
-    for (const entry of answers as { question_id: string; answer: unknown }[]) {
-      // Accept Minerva's own id (q-N) or the envelope's qid.
-      const matches = open.filter((q) => q.id === entry.question_id || q.qid === entry.question_id);
-      if (matches.length === 0) {
-        throw new MinervaError(
-          "NOT_FOUND",
-          `No pending question ${entry.question_id} in the open question set of run ${runId}`,
-        );
-      }
-      if (matches.length > 1) {
-        throw new MinervaError("VALIDATION_FAILED", `Question id ${entry.question_id} is ambiguous on run ${runId}`);
-      }
-      const question = matches[0]!;
-      if (question.channel !== channel) {
-        throw new MinervaError(
-          "WRONG_CHANNEL",
-          `Question ${question.id} is on channel "${question.channel}", not "${channel}"`,
-        );
-      }
-      if (values.has(question.id)) {
-        throw new MinervaError("VALIDATION_FAILED", `Question ${question.id} is answered twice in one stageAnswers call`);
-      }
-      values.set(question.id, validateAnswerShape(question, entry.answer));
-    }
-
-    const at = new Date().toISOString();
-    const questions = record.questions.map((q) => {
-      const answer = values.get(q.id);
-      if (answer === undefined) return q;
-      return {
-        ...q,
-        draft: { answer, actor: by, staged_at: at },
-        answer_log: [...(q.answer_log ?? []), { answer, actor: by, at }],
-      };
-    });
-    staged = [...values.keys()];
-    missingRequired = openQuestionSet({ ...record, questions })
+    const result = writeDrafts(record, channel, answers as { question_id: string; answer: unknown }[], by);
+    staged = result.staged;
+    missingRequired = openQuestionSet({ ...record, questions: result.questions })
       .filter((q) => q.required !== false && !q.draft)
       .map((q) => q.id);
-    return { questions };
+    return { questions: result.questions };
   });
   return { run_id: runId, staged, missing_required: missingRequired };
 }
 
+// The one staging write (PANT-924/925), shared by stageAnswers, stageAnswer and the defaults loop.
+// Runs inside the caller's run lock and validates every entry before writing anything: each must
+// name a pending question of the open set (by Minerva id or envelope qid) on `channel` (null skips
+// the channel check: pre-baked defaults answer either queue), once, with an answer that fits it.
+// Sets each question's draft, appends to its answer_log, and re-renders questions.yaml from the
+// drafts, keeping any hand edit in the file for a question this call does not touch. Returns the
+// questions for the caller to persist.
+function writeDrafts(
+  record: RunRecord,
+  channel: Channel | null,
+  entries: { question_id: string; answer: unknown }[],
+  actor: string,
+): { questions: Question[]; staged: string[] } {
+  const runId = record.run_id;
+  const open = openQuestionSet(record);
+  const values = new Map<string, AnswerValue>();
+  for (const entry of entries) {
+    const matches = open.filter((q) => q.id === entry.question_id || q.qid === entry.question_id);
+    if (matches.length === 0) {
+      throw new MinervaError(
+        "NOT_FOUND",
+        `No pending question ${entry.question_id} in the open question set of run ${runId}`,
+      );
+    }
+    if (matches.length > 1) {
+      throw new MinervaError("VALIDATION_FAILED", `Question id ${entry.question_id} is ambiguous on run ${runId}`);
+    }
+    const question = matches[0]!;
+    if (channel !== null && question.channel !== channel) {
+      throw new MinervaError(
+        "WRONG_CHANNEL",
+        `Question ${question.id} is on channel "${question.channel}", not "${channel}"`,
+      );
+    }
+    if (values.has(question.id)) {
+      throw new MinervaError("VALIDATION_FAILED", `Question ${question.id} is answered twice in one staging call`);
+    }
+    values.set(question.id, validateAnswerShape(question, entry.answer));
+  }
+
+  const at = new Date().toISOString();
+  const questions = record.questions.map((q) => {
+    const answer = values.get(q.id);
+    if (answer === undefined) return q;
+    return {
+      ...q,
+      draft: { answer, actor, staged_at: at },
+      answer_log: [...(q.answer_log ?? []), { answer, actor, at }],
+    };
+  });
+
+  const view = { ...record, park: currentPark(record) };
+  const edits = handEdits(view);
+  for (const id of values.keys()) edits.delete(id);
+  writeStagedFile(questionsPath(view), serializeQuestions({ ...view, questions }, edits));
+  return { questions, staged: [...values.keys()] };
+}
+
+// PANT-925: the whole open question set, answered from each question's draft. An answer in
+// questions.yaml that differs from the draft is a hand edit and wins. Every required question
+// (a prose question counts as required) must have an answer, or nothing is submitted.
+function resolveOpenSet(record: RunRecord): { answers: ResolvedAnswer[]; missing: string[] } {
+  const edits = handEdits(record);
+  const answers: ResolvedAnswer[] = [];
+  const missing: string[] = [];
+  for (const question of openQuestionSet(record)) {
+    const fromFile = edits.get(question.id);
+    const value = fromFile ?? question.draft?.answer;
+    if (value !== undefined) answers.push({ question, value, ...(fromFile !== undefined ? { from_file: true } : {}) });
+    else if (question.required !== false) missing.push(question.id);
+  }
+  return { answers, missing };
+}
+
 function selectStaged(record: RunRecord): ResolvedAnswer[] {
   ensureWaiting(record);
-  const staged = readStagedAnswers(record);
-  const answers = record.questions.flatMap((question) => {
-    const value = staged.get(question.id);
-    return value === undefined ? [] : [{ question, value }];
-  });
-  if (!answers.length) throw new MinervaError("VALIDATION_FAILED", "No staged answers to submit");
+  const { answers, missing } = resolveOpenSet(record);
+  if (!answers.length) {
+    throw new MinervaError(
+      "VALIDATION_FAILED",
+      `No staged answers to submit${missing.length ? `; required questions without an answer: ${missing.join(", ")}` : ""}`,
+    );
+  }
+  if (missing.length) {
+    throw new MinervaError(
+      "VALIDATION_FAILED",
+      `Cannot submit run ${record.run_id}: required questions without an answer: ${missing.join(", ")}`,
+    );
+  }
   return answers;
 }
 
@@ -877,6 +1009,8 @@ async function driveAnswers(
   select: (current: RunRecord) => ResolvedAnswer[],
   replayEntries?: () => TranscriptEntry[],
   staged = false,
+  // The defaults loop drives its own follow-up turns, so it skips the trailing autoAnswerLoop.
+  turn: { kind: TranscriptTurnKind; followUp: boolean } = { kind: "answer", followUp: true },
 ): Promise<void> {
   const runId = record.run_id;
   let answers!: ResolvedAnswer[];
@@ -890,9 +1024,23 @@ async function driveAnswers(
     record = current;
     for (const { question } of answers) pendingQuestion(current, question.id, question.channel);
     ids = new Set(answers.map(({ question }) => question.id));
+    const byId = new Map(answers.map((a) => [a.question.id, a]));
+    const at = new Date().toISOString();
     return {
       status: "in_progress",
-      questions: current.questions.map((q) => ids.has(q.id) ? { ...q, status: "answered" as const } : q),
+      questions: current.questions.map((q) => {
+        const resolved = byId.get(q.id);
+        if (!resolved) return q;
+        // A hand edit from questions.yaml becomes the draft and is logged, so the record holds
+        // every write and a failed turn keeps it for the next submit.
+        const fromFile = resolved.from_file
+          ? {
+            draft: { answer: resolved.value, actor: "file", staged_at: at },
+            answer_log: [...(q.answer_log ?? []), { answer: resolved.value, actor: "file", at }],
+          }
+          : {};
+        return { ...q, ...fromFile, status: "answered" as const, answer: resolved.value };
+      }),
     };
   });
 
@@ -938,11 +1086,12 @@ async function driveAnswers(
   recordDriverTurn(runId, result.route_decision, laneOf(result.route));
   updateRunRecord(runId, { session_id: result.session_id, ...(mode ? { resumed_from: mode } : {}) });
   await recordTurn(runId, result.raw_result, {
-    prompt, session_id: result.session_id, kind: "answer",
+    prompt, session_id: result.session_id, kind: turn.kind,
     ...(staged
       ? { answers: answers.map(({ question, value }) => ({ question_id: question.id, answer: value })) }
       : { question_id: first.question.id, ...(mode === "replay" ? { answer: answerPrompt } : {}) }),
   });
+  if (!turn.followUp) return;
   await autoAnswerLoop(runId);
   recordHumanEscalations(runId);
 }

@@ -54,10 +54,30 @@ export function readStagedAnswers(record: RunRecord, path = questionsPath(record
   return answers;
 }
 
-export function serializeQuestions(record: RunRecord, answers: Map<string, AnswerValue>): string {
-  const pending = record.questions.filter((q) => q.status === "pending").map((q) =>
-    answers.has(q.id) ? { ...q, answer: answers.get(q.id) } : q);
+// PANT-925: each pending question's `answer` in questions.yaml is its staged `draft`, so the file
+// and a park bundle always show the current answer set. `overrides` carries answers that differ
+// from the draft (hand edits in the file not yet submitted) so a rewrite never drops them.
+export function serializeQuestions(record: RunRecord, overrides: Map<string, AnswerValue> = new Map()): string {
+  const pending = record.questions.filter((q) => q.status === "pending").map((q) => {
+    const answer = overrides.get(q.id) ?? q.draft?.answer;
+    return answer === undefined ? q : { ...q, answer };
+  });
   return stringify({ run_id: record.run_id, pending, all: record.questions });
+}
+
+export function sameAnswer(a: AnswerValue | undefined, b: AnswerValue | undefined): boolean {
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => v === b[i]);
+  return a === b;
+}
+
+// The answers in questions.yaml that differ from the question's draft: hand edits.
+export function handEdits(record: RunRecord, file = readStagedAnswers(record)): Map<string, AnswerValue> {
+  const edits = new Map<string, AnswerValue>();
+  for (const [id, value] of file) {
+    const question = record.questions.find((q) => q.id === id);
+    if (!sameAnswer(value, question?.draft?.answer)) edits.set(id, value);
+  }
+  return edits;
 }
 
 export function writeStagedFile(path: string, content: string): void {

@@ -185,6 +185,17 @@ export interface RunRecord {
   claimed_by?: string;
   claimed_at?: string;
   resumed_from?: "session" | "replay";
+  // The terminal-run event pushed to core-api (run-events.ts, PANT-2086). Absent when none was
+  // attempted: no core-api URL, MINERVA_RUN_EVENTS=off, or the run is not terminal yet.
+  run_event?: RunEventResult;
+}
+
+// Outcome of a run's one terminal-run event POST. A failure is kept here and never changes status.
+export interface RunEventResult {
+  sent: boolean;
+  at: string;
+  http_status?: number;
+  error?: string;
 }
 
 export interface ParkInfo {

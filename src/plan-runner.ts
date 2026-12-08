@@ -20,6 +20,7 @@ import type { PlanDefaultsMode } from "./plan-defaults.ts";
 import { parseTargetRepoLine, stampTargetRepo, deriveRepoSlugFromWorkspace } from "./target-repo-signal.ts";
 import { resolvePantheonCoreApiUrl, PANTHEON_CORE_API_URL_MISSING } from "./pantheon-core-api.ts";
 import { withOperatorToken } from "./operator-token.ts";
+import { settleRunEvents } from "./run-events.ts";
 
 export interface PlanRequest {
   idea: string;
@@ -52,11 +53,17 @@ export async function runHeadlessPlan(req: PlanRequest): Promise<PlanResult> {
     ...(req.defaultsFile ? { file: req.defaultsFile } : {}),
     ...(req.defaults ?? {}),
   };
-  const { run_id } = (await startRun({
-    idea: req.idea,
-    ...(req.targetRepo ? { target_repo: req.targetRepo } : {}),
-    defaults,
-  })) as { run_id: string };
+  let run_id: string;
+  try {
+    ({ run_id } = (await startRun({
+      idea: req.idea,
+      ...(req.targetRepo ? { target_repo: req.targetRepo } : {}),
+      defaults,
+    })) as { run_id: string });
+  } finally {
+    // The headless CLI exits right after this; let a terminal run event POST finish (run-events.ts).
+    await settleRunEvents();
+  }
 
   const status = (getRunStatus({ run_id }) as { status: string }).status;
   const record = readRunRecord(run_id);

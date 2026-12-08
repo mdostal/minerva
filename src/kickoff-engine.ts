@@ -3,7 +3,7 @@
 // escalation-classification.ts) in one combined --json-schema call. See docs/architecture.md
 // "No Autonomous Progress" and AD-2.
 
-import { lstatSync } from "node:fs";
+import { existsSync, lstatSync } from "node:fs";
 import { basename, join } from "node:path";
 import { claimResume, readResumeBundle, restoreWorkspace } from "./resume-workspace.ts";
 import {
@@ -794,7 +794,7 @@ export function stageAnswer(params: Record<string, unknown>): Record<string, unk
   mutateRunRecord(runId, (record) => {
     ensureWaiting(record);
     if (record.claimed_by) throw new MinervaError("NOT_READY", `Run ${runId} is claimed for resume`);
-    return { questions: writeDrafts(record, channel, [{ question_id: id, answer }], channel).questions };
+    return { questions: writeDrafts(record, channel, [{ question_id: id, answer }], channel, "always").questions };
   });
   return { run_id: runId, question_id: id };
 }
@@ -904,6 +904,7 @@ function writeDrafts(
   channel: Channel | null,
   entries: { question_id: string; answer: unknown }[],
   actor: string,
+  writeFile: "always" | "if-exists" = "if-exists",
 ): { questions: Question[]; staged: string[] } {
   const runId = record.run_id;
   const open = openQuestionSet(record);
@@ -946,7 +947,10 @@ function writeDrafts(
   const view = { ...record, park: currentPark(record) };
   const edits = handEdits(view);
   for (const id of values.keys()) edits.delete(id);
-  writeStagedFile(questionsPath(view), serializeQuestions({ ...view, questions }, edits));
+  // stageAnswer has always written questions.yaml; other writers only refresh a file that exists,
+  // so a stale answer there never reads as a hand edit at submit.
+  const path = questionsPath(view);
+  if (writeFile === "always" || existsSync(path)) writeStagedFile(path, serializeQuestions({ ...view, questions }, edits));
   return { questions, staged: [...values.keys()] };
 }
 

@@ -336,7 +336,8 @@ directly violates the hard exclusion against auto-approving or guessing. Resolve
 PRD GAP-04. See AD-6 for portable handoff.
 
 **AD-6 — Portable handoff and explicit continuation (amends AD-5).**
-A waiting run can export a portable bundle and push the workspace branch so the
+A waiting run can export a portable bundle and, when git side effects are on
+(`MINERVA_GIT_SIDE_EFFECTS`), push the workspace branch so the
 destination can restore the recorded commit. A resume lease protects the
 workspace while another process restores it. Minerva attempts the saved session
 and replays context from disk if it is missing. Staging answers or plan edits is

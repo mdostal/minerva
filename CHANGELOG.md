@@ -6,6 +6,19 @@ All notable changes to Minerva are documented in this file.
 
 ### Changed
 
+- **Minerva's narrow job: planning only; git network side effects are one switch** (PANT-2084):
+  `MINERVA_GIT_SIDE_EFFECTS=on|off` decides whether Minerva clones, fetches, commits and pushes.
+  Unset, it is `off` when a Pantheon core-api URL is configured and `on` otherwise, so standalone
+  use is unchanged. With it off, `target_repo` must be a local path to an existing checkout (a
+  slug or URL is refused), the run plans in a worktree cut from that checkout without fetching,
+  leaves the plan uncommitted, and reports `plan_artifacts` (`workspace_path`, `branch`, `paths`)
+  on the run record, `getOutput` and `minerva-plan --json` for the runtime to commit and push.
+  `parkRun` no longer pushes by default in that mode, and resuming a pushed bundle is refused.
+- **`minerva-plan --commit` / `--push` are ignored** (PANT-2084): the CLI's own commit and push
+  were a second copy of the completion push and are deleted; the flags print a deprecation note.
+  The dead `commitPlan` / `pushPlan` helpers are gone too.
+- **Harness setup is install-time only** (PANT-2084): `src/agent-setup.ts` is loaded only by
+  `minerva agent init|status`, through a dynamic import; a test guards that no run path reaches it.
 - **Minerva sends its own caller token, never the operator token** (Pantheon first-cut-trust 1c):
   the token on core-api writes is now selected by `MINERVA_OPERATOR_TOKEN_TAGS`, default
   `provider=pantheon,kind=caller-token,caller=runtime-agent` (the runtimes' agent token), injected

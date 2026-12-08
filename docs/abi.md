@@ -82,8 +82,15 @@ A caller such as Auriga drives a seed to a plan like this:
 3. Once the status is `complete`, `getOutput` returns the epics and stories. `abortRun` gives up
    on a run at any point.
 
-Nothing advances in the background between calls, so there is nothing to poll for: the run only
-moves when `startRun` or `submitAnswers` is called, and both return once the turn is done.
+Nothing advances in the background between calls, so there is nothing to wait for: the run only
+moves when `startRun` or `submitAnswers` is called, and both return once the turn has parked or
+finished. `getRunStatus` and `getQuestions` are one-shot reads; reading them again in a loop
+tells the caller nothing new.
+
+When a `human` question is pending, the caller does not wait in a loop either. It hands the
+question to its host's park and ends its turn. Under Pantheon the question goes to the board
+feed, the answer raises a signal on the parked ticket, and the caller is woken to call
+`submitAnswers`.
 
 ## Smoke test
 

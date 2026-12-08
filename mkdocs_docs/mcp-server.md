@@ -83,7 +83,7 @@ so your calling agent understands the interaction pattern from the tool descript
 ## The `minerva-plan` skill
 
 `minerva agent init` installs a `minerva-plan` usage skill into `~/.claude/skills/`. This skill
-tells Claude Code the full `startRun → poll → answer → repeat` interaction pattern — so the
+tells Claude Code the full `startRun → read questions → answer (or park and get woken) → repeat` interaction pattern — so the
 agent gets the workflow right immediately, not just the raw tool list.
 
 ## How it runs (AD-1)

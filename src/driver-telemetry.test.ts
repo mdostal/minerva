@@ -1,5 +1,5 @@
-// driver-telemetry.test.ts — driver-lifecycle-telemetry parity: SpawnDriver and SubagentDriver
-// emit the same driver_started/driver_succeeded/driver_failed events ForkedHiveDriver does (see
+// driver-telemetry.test.ts — driver-lifecycle-telemetry parity: SpawnDriver
+// emits the same driver_started/driver_succeeded/driver_failed events ForkedHiveDriver does (see
 // real-forked-hive-driver.test.ts), each tagged with which driver emitted it. The failure cases
 // need no CLI or network at all (route resolution fails on a data: URL with no cli/model); the
 // success cases make one real turn through `claude` (live, or the bin/stub-claude.ts stub that
@@ -11,7 +11,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { SpawnDriver, SubagentDriver, ForkedHiveDriver, HeimdallRouteError, type Driver } from "./driver.ts";
+import { SpawnDriver, ForkedHiveDriver, HeimdallRouteError, type Driver } from "./driver.ts";
 import { testHeimdallRouteUrl, CLAUDE_AUTH_AVAILABLE } from "./test-cli.ts";
 
 const NO_CLAUDE = CLAUDE_AUTH_AVAILABLE ? false : "no live or stub claude CLI available";
@@ -59,7 +59,6 @@ function counts() {
 
 const DRIVERS: Array<[string, () => Driver]> = [
   ["spawn", () => new SpawnDriver()],
-  ["subagent", () => new SubagentDriver()],
   ["forked", () => new ForkedHiveDriver()],
 ];
 

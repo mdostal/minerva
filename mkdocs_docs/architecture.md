@@ -21,7 +21,6 @@ flowchart TB
         classifier["Escalation Classifier\n(agent vs human channel)"]
         driver{"Driver\n(swappable via MINERVA_DRIVER)"}
         spawn["SpawnDriver — claude -p / --resume (default)"]
-        subagent["SubagentDriver — claude --bg (orphan-resistant)"]
         forked["ForkedHiveDriver — headless-question protocol\n(needs MINERVA_HIVE_PLUGIN_DIR)"]
         rm["Run Manager — per-run isolated git workspace\n(MINERVA_HOME/runs, filesystem only)"]
     end
@@ -33,7 +32,7 @@ flowchart TB
     cli --> dispatch
     mcp --> dispatch
     dispatch --> engine --> driver
-    driver --> spawn & subagent & forked
+    driver --> spawn & forked
     engine --> rm
     engine --> classifier
 ```
@@ -122,16 +121,6 @@ MINERVA_DRIVER=spawn  # or unset
 Drives each turn via `claude -p` / `--resume`. Real SIGINT/SIGTERM hardening kills any
 in-flight child before the process exits.
 
-#### SubagentDriver (orphan-resistant)
-
-```bash
-MINERVA_DRIVER=subagent
-```
-
-Dispatches each turn via `claude --bg`, polled through `claude agents --json` until terminal,
-then extracted via `--resume --json-schema`. Survives its launching process being SIGKILL'd —
-the only driver that closes the orphaned-subprocess failure mode.
-
 #### ForkedHiveDriver (experimental)
 
 ```bash
@@ -172,7 +161,7 @@ append-only log at `MINERVA_HOME/cleanup-ledger.jsonl` and emits a `cleanup_need
 
 ## No daemon
 
-There is no daemon, no background polling, no autonomous progress. A run only moves when a
+There is no daemon, no background loop, no autonomous progress. A run only moves when a
 caller invokes `submitAnswers`. `getRunStatus: in_progress` between calls does not mean work is
 happening — it means the run is paused, awaiting the next drive call.
 

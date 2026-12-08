@@ -81,12 +81,13 @@ architecture should be built to expect, or wait for, autonomous movement between
   **As-built (swappable-driver epic):** the mechanism that actually drives a turn is a swappable
   `Driver` (see `src/driver.ts`), not hardcoded into this component. One method, `runTurn(input:
   {cwd, sessionId, prompt}) -> {session_id, raw_result}`, validated against the same
-  driver-independent contract (`src/types.test.ts`) regardless of implementation. Three
-  implementations: **SpawnDriver** (today's default — `claude -p`/`--resume` via an async
+  driver-independent contract (`src/types.test.ts`) regardless of implementation. Two
+  implementations (a third, SubagentDriver, was retired in PANT-2082, see below): **SpawnDriver** (today's default — `claude -p`/`--resume` via an async
   `child_process.spawn`, with SIGINT/SIGTERM hardening that kills any in-flight child before the
   process exits; empirically confirmed `execFileSync` cannot support this — a signal handler
-  never runs while blocked in a synchronous spawn); **SubagentDriver** (opt-in via
-  `MINERVA_DRIVER=subagent` — dispatches each turn via `claude --bg`, polled through `claude
+  never runs while blocked in a synchronous spawn); **SubagentDriver** (retired in PANT-2082 because it waited on a timed loop and the claude
+  CLI offers no completion event to wait on instead; `MINERVA_DRIVER=subagent` now fails loud.
+  As built, it dispatched each turn via `claude --bg`, polled through `claude
   agents --json` until terminal, released via `claude stop`, then extracted via a `-p --resume
   --json-schema` call; confirmed empirically to survive its launching process being SIGKILL'd,
   closing the orphaning gap SpawnDriver's hardening can't reach; also required

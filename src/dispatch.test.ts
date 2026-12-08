@@ -28,7 +28,7 @@ const savedEnv = {
 
 // A driver whose very first turn throws the same typed error resolveRuntimeRoute() throws when
 // Heimdall fails and no operator fallback is configured -- exactly what a real SpawnDriver /
-// SubagentDriver / ForkedHiveDriver.runTurn() would propagate, per driver.ts's resolveRuntimeRoute.
+// ForkedHiveDriver.runTurn() would propagate, per driver.ts's resolveRuntimeRoute.
 class HeimdallFailureDriver implements Driver {
   async runTurn(_input: DriverInput): Promise<DriverResult> {
     throw new HeimdallRouteError(

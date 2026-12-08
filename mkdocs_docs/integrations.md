@@ -103,8 +103,8 @@ Plainly, so nobody finds out by reading the source:
 - **One output shape.** The only completion detector is `epics-dir`: a new `epic.yaml` with at
   least one story under the descriptor's `epics_dir`, in plugin-hive's nested
   (`<id>/epic.yaml` + `stories/`) or flat layout. `getOutput` returns that epic and its stories.
-- **A custom runner works with the default driver only.** `MINERVA_DRIVER=subagent` needs
-  `claude --bg`, and `forked` needs plugin-hive.
+- **A custom runner works with the default driver only.** `MINERVA_DRIVER=forked` needs
+  plugin-hive.
 - **Choosing a runner that is not `claude`, `codex` or `opencode`** goes through the route-select
   override, `MINERVA_PANTHEON_ROUTE_SELECT_URL`. The variable's name is historical. A `data:` URL
   names the runner directly, with no network call (section 3). `MINERVA_FALLBACK_CLI` accepts

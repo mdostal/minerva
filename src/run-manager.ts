@@ -86,7 +86,7 @@ export interface Question {
   required?: boolean;
   // Optional -- only present for Driver implementations whose upstream source carries this
   // shape (currently: ForkedHiveDriver's envelope-sourced questions, per the
-  // headless-question-protocol's question-envelope-schema.md). SpawnDriver/SubagentDriver never
+  // headless-question-protocol's question-envelope-schema.md). SpawnDriver never
   // set these fields; every existing code path that constructs a Question without them is
   // unaffected -- this extension is strictly additive.
   kind?: QuestionKind;

@@ -50,8 +50,11 @@ const TOOLS: Tool[] = [
     description:
       "Start a new headless idea-to-spec run. Returns {run_id}. The run then drives itself " +
       "(kickoff+plan) and PARKS the moment it needs a decision -- it never guesses or fabricates " +
-      "an answer (AD-5, No Autonomous Progress). After calling this, poll getQuestions for the " +
-      "run_id until you see a pending question, or the run reaches status 'complete'.",
+      "an answer (AD-5, No Autonomous Progress). This call returns once the run has parked or " +
+      "finished, so there is nothing to wait for: read getRunStatus and getQuestions once. If a " +
+      "'human' question is pending, do not loop on these reads. Hand the question to your host's " +
+      "park and end your turn: under Pantheon the question goes to the board feed, the answer " +
+      "raises a signal on the parked ticket, and you are woken to call submitAnswers.",
     inputSchema: {
       type: "object",
       properties: {
@@ -73,7 +76,8 @@ const TOOLS: Tool[] = [
     name: "getRunStatus",
     description:
       "Get a run's current status: 'in_progress' | 'waiting_on_human' | 'complete' | 'aborted'. " +
-      "Polling this never advances the run.",
+      "A one-shot read: it never advances the run, and the status only changes when startRun or " +
+      "a submit call returns, so reading it again in a loop tells you nothing new.",
     inputSchema: {
       type: "object",
       properties: { run_id: { type: "string" } },
@@ -88,7 +92,8 @@ const TOOLS: Tool[] = [
   {
     name: "getQuestions",
     description:
-      "Get a run's PENDING questions on one channel. channel='agent' is for questions you (the " +
+      "Get a run's PENDING questions on one channel. A one-shot read: call it once after " +
+      "startRun or a submit call returns, or once when you are woken. channel='agent' is for questions you (the " +
       "calling agent) can and should answer yourself, using your own judgment or context -- " +
       "routine, low-stakes gates. channel='human' is for genuine strategic decisions that need a " +
       "real human -- do NOT answer these yourself or guess on the human's behalf; surface them to " +

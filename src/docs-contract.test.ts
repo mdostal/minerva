@@ -71,3 +71,35 @@ test("the documented submitAnswers example passes isAnswerArray", () => {
   );
   assert.ok((req.params.answers as unknown[]).length > 0, "documented answers array is empty");
 });
+
+// PANT-2082: no polling, by anyone. The documents an agent or integrator reads before driving
+// Minerva must not describe a poll loop, and must not offer the retired `subagent` driver
+// (it waited on a timed `claude agents --json` loop).
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const PUBLIC_SURFACE_DOCS = [
+  "README.md",
+  "docs/abi.md",
+  "mkdocs_docs/abi-reference.md",
+  "mkdocs_docs/mcp-server.md",
+  "mkdocs_docs/index.md",
+  "mkdocs_docs/configuration.md",
+  "mkdocs_docs/architecture.md",
+  "mkdocs_docs/integrations.md",
+  "src/agent-skills/minerva-plan/SKILL.md",
+];
+
+for (const rel of PUBLIC_SURFACE_DOCS) {
+  test(`${rel} carries no poll wording`, () => {
+    const lines = readFileSync(join(ROOT, rel), "utf8").split("\n");
+    const hits = lines.flatMap((line, i) => (/poll/i.test(line) ? [`${rel}:${i + 1}: ${line.trim()}`] : []));
+    assert.deepEqual(hits, []);
+  });
+
+  test(`${rel} does not offer the retired subagent driver`, () => {
+    const lines = readFileSync(join(ROOT, rel), "utf8").split("\n");
+    const hits = lines.flatMap((line, i) =>
+      /MINERVA_DRIVER=subagent|SubagentDriver|claude --bg/.test(line) ? [`${rel}:${i + 1}: ${line.trim()}`] : [],
+    );
+    assert.deepEqual(hits, []);
+  });
+}

@@ -1,7 +1,7 @@
 // types.test.ts — lock-core-types story (swappable-driver epic)
 //
 // Fast, deterministic, live-API-free tests that pin the stable contract every Driver
-// implementation (SpawnDriver, SubagentDriver, and later ForkedHiveDriver) must satisfy. This
+// implementation (SpawnDriver and ForkedHiveDriver) must satisfy. This
 // is the FIXED POINT referenced by docs/minerva-next-tests-and-driver-paths.md: no test in this
 // file spawns a real `claude` process. Where a behavior is already covered by an existing
 // live-API integration test (e.g. escalation-classification.test.ts's malformed-JSON/clamp
@@ -357,12 +357,12 @@ test("abortRun is idempotent on an already-terminal run -- no double ledger reco
 
 // --- Question/Answer type extension (forked-driver-integration epic) ----------------------
 // Additive fields for ForkedHiveDriver's structured envelope questions -- kind/options/qid are
-// all optional, so SpawnDriver/SubagentDriver's existing free-text-only Question construction
+// all optional, so SpawnDriver's existing free-text-only Question construction
 // (which never sets them) remains valid and unaffected. See
 // .pHive/epics/forked-driver-integration/stories/question-answer-type-extension.yaml.
 
 test("Question accepts the optional kind/options/qid fields without requiring them", () => {
-  // Existing free-text-only shape (SpawnDriver/SubagentDriver's actual usage) -- must still
+  // Existing free-text-only shape (SpawnDriver's actual usage) -- must still
   // compile and construct with none of the new fields present.
   const plain: Question = {
     id: "q-1",

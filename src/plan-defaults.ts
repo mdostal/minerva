@@ -64,8 +64,8 @@ export interface PlanDefaults {
   // When set, answer tech-stack / language / framework questions with this string.
   tech_stack: string | null;
   select_strategy: SelectStrategy;
-  // Default answer for free-text questions (and for prose questions from SpawnDriver/
-  // SubagentDriver, which carry no `kind`). `{idea}` is interpolated with the run's idea brief.
+  // Default answer for free-text questions (and for prose questions from SpawnDriver,
+  // which carry no `kind`). `{idea}` is interpolated with the run's idea brief.
   // Set to null to make free-text questions park instead of auto-answering.
   free_text_default: string | null;
   answers: AnswerRule[];

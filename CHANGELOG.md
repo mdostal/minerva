@@ -4,17 +4,44 @@ All notable changes to Minerva are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- **Minerva sends its own caller token, never the operator token** (Pantheon first-cut-trust 1c):
+  the token on core-api writes is now selected by `MINERVA_OPERATOR_TOKEN_TAGS`, default
+  `provider=pantheon,kind=caller-token,caller=runtime-agent` (the runtimes' agent token), injected
+  into `$PANTHEON_SECRETS_SHARED_DIR` and sent as `x-pantheon-operator-token`. The hard-coded
+  `provider=pantheon,kind=operator-token` selector is gone, with no fallback: a selector carrying
+  `kind=operator-token` is refused with a warning and nothing is injected. The inject file is now
+  `minerva-caller-token-<uuid>.env` (key `PANTHEON_CALLER_TOKEN`), and the degrade warning reads
+  `minerva: caller token unavailable (...)`.
+
 ### Added
 
 - **Resume without an answer, and a fallback when the session is gone** (PANT-1249): runs record
   an epoch-numbered park, and `getRunStatus` returns it as a `pantheon:park-record/v1`. The new
-  `resumeRun` method resumes a time- or signal-parked run with no answer and drives one turn;
+  `resumeOnCause` method resumes a time- or signal-parked run with no answer and drives one turn;
   its required `park_epoch` is the idempotency key.
   Resumes are claim → turn → settle, so a duplicate returns `already_resumed` without a turn and
   a crash mid-resume leaves the question answerable. When the drive session no longer resolves,
   the turn is rebuilt from the run's worktree (`resumed_via: "state"`). `submitAnswers` now
   returns `{result: {}, outcome, run_id, park_epoch, resumed_via?}` and refuses a multi-answer
-  set whole. `state_ref` is file-local, so cross-device resume is out of scope.
+  set whole (stage a set with `stageAnswers` and send it with `submitStaged`).
+  Per PANT-1257 (a), a worktree run commits and pushes its branch `run/<id>` every time it parks,
+  and the park record's `state_ref` is `{kind: "git", repo, branch, sha}` with the sha on the
+  remote. Paths that don't push (a `fresh_init` workspace, the review lane, `MINERVA_PARK_PUSH=0`,
+  or a push that failed) record `{kind: "file", path, device_local: true, reason}`.
+- **`minerva report`** (PANT-1261, #103): one read-only, offline command showing an instance's
+  state: identity, runs by state, each parked run with its open questions and resume command,
+  stale `in_progress` runs flagged as `stuck` (with the reason), workspace disk use against the cleanup
+  ledger, and what still needs attention. `--output json` emits the same facts for callers;
+  `--html` prints a single self-contained file.
+- **Claude credential for spawned children** (PANT-1169, #99): when neither
+  `CLAUDE_CODE_OAUTH_TOKEN` nor `~/.zshrc` provides one, Minerva resolves the Claude credential
+  through Pantheon's `POST /api/secrets/inject` (`MINERVA_CLAUDE_TOKEN_TAGS`, default the runtime's
+  `MULTICA_RUNTIME_CLAUDE_TOKEN_TAGS`, else `provider=anthropic,project=ffevents`), deletes the file,
+  and hands the value to each spawned `claude` child (spawn, subagent, forked and agnostic drivers).
+  Inside the Multica runtime every planning run used to die on `Not logged in` before its first
+  turn. Standalone use is unchanged; `MINERVA_CLAUDE_CREDENTIAL_INJECT=off` skips it.
 - **Operator token on core-api writes** (PANT-1093): `POST /api/route/select` (driver and agnostic
   planner) and plan-runner's `/api/backlog/issues` writes now send `x-pantheon-operator-token`, so
   `PANTHEON_REQUIRE_OPERATOR_TOKEN=enforce` no longer 401s every headless plan run at route

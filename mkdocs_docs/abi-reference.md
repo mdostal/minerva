@@ -125,7 +125,7 @@ Check the current status of a run.
 | `reason` | object | `{kind:"awaiting-answer", question_id, open_qids}`, `{kind:"awaiting-time", not_before, renewals}` or `{kind:"awaiting-signal", signal_key, not_after?}` |
 | `parked_at` | string | ISO 8601 |
 | `open_qids` | string[] | Pending question ids |
-| `state_ref` | object | `{kind:"file", path}`: the run's worktree on the parking host. It is file-local, so a resume on another device is out of scope. |
+| `state_ref` | object | Where the parked state lives (PANT-1257). `{kind:"git", repo, branch, sha}` when the run's branch `run/<id>` was pushed at park time: the sha resolves on the remote from a fresh clone. Otherwise `{kind:"file", path, device_local: true, reason}`: the run's worktree on the parking host only (fresh_init workspace, review lane, `MINERVA_PARK_PUSH=0`, or a failed push). |
 | `resume` | object | `{method:"session", session_id}` when the drive session can be resumed, `{method:"state"}` when the next turn must rebuild from `state_ref` |
 | `workspace` | object | `{host, path}` |
 
@@ -225,6 +225,8 @@ Get pending questions for a run, filtered by channel.
 | `qid` | string? | Envelope question id — used for `answers` matching in plan defaults |
 | `set_id` | string? | Open question set this question belongs to. Forked-driver envelope questions share the envelope id; a prose driver's question is a set of 1 (`set_id` = its own `id`). Absent on records written before this field |
 | `required` | boolean? | Envelope questions only: whether the envelope needs an answer to this question before it closes |
+| `draft` | object? | `{answer, actor, staged_at}`: the latest answer staged by [`stageAnswers`](#stageanswers), not yet submitted |
+| `answer_log` | object[]? | `[{answer, actor, at}]`: every `stageAnswers` write for this question, oldest first (append-only) |
 | `escalated_at` | string? | ISO 8601 — when this question was first parked on the `human` queue (see [`getMetrics`](#getmetrics)) |
 
 !!! note "Open question sets"
@@ -273,8 +275,7 @@ echo '{"method":"getQuestions","params":{"run_id":"<run_id>","channel":"human"}}
 
 Submit an answer to a pending question, advancing the run.
 
-**This is the only ABI method that advances a run past a question it has surfaced.** Between
-calls, nothing moves in the background. Within a `startRun` or `submitAnswers` call, though,
+Between calls, nothing moves in the background. Within a drive call,
 Minerva auto-answers routine gate questions in-process from the run's plan defaults (see
 [Configuration](configuration.md)) until it hits a question with no default, the run
 completes, or `max_auto_answers` (default `40`) answers have been given. With plan-defaults
@@ -350,7 +351,7 @@ echo '{"method":"submitAnswers","params":{
 
 ---
 
-## `resumeRun`
+## `resumeOnCause`
 
 Resume a run that is parked on **time** or a **signal**, with no answer. One turn is driven
 and the run advances: it completes, parks on a new question, or fails.
@@ -359,7 +360,8 @@ and the run advances: it completes, parks on a new question, or fails.
 `awaiting-time` park, once `evidence.observed_at` is at or after `not_before`. Use `"signal"`
 for an `awaiting-signal` park, with `evidence.signal_key` equal to the park's `signal_key`.
 Anything else, including a run parked on a question, returns `outcome: "refused"` with
-`problems` and drives nothing. Answers go through `submitAnswers`.
+`problems` and drives nothing. Answers go through `submitAnswers`. (The bundle `resumeRun`
+below is a different method: it restores a parked workspace and delivers one answer.)
 
 The same claim, idempotency and session-gone fallback as `submitAnswers` apply. A repeat of a
 resume that already ran (same `park_epoch`) returns `already_resumed` without a second turn,
@@ -386,7 +388,7 @@ is `resumed`, `problems` when it is `refused`, and `claimed_by` when it is `clai
 
 **Example:**
 ```bash
-echo '{"method":"resumeRun","params":{
+echo '{"method":"resumeOnCause","params":{
   "run_id":"<run_id>",
   "cause":"time",
   "evidence":{"observed_at":"2026-10-31T18:00:00.000Z"},
@@ -539,6 +541,125 @@ npx tsx bin/minerva.ts metrics
     `lane` when the turn resolved a route.
 
 ---
+
+## `parkRun`
+
+Export a waiting run by UUID. Set `out` to choose a bundle directory. The workspace
+branch is pushed by default. Use `push: false` only when portability is unnecessary
+or the recorded workspace commit is already available to the destination.
+Returns `run_id`, `bundle_path`, `workspace`, `pending_questions` and `transcript_turns`.
+
+## `stageAnswer`
+
+Provide `run_id`, `question_id`, `channel` and `answer` (a string or array of
+strings). Saves or replaces one answer in `questions.yaml` without a driver turn.
+The question must be pending on that channel. Returns `{run_id, question_id}`.
+
+## `stageAnswers`
+
+Record answers and edits against a parked run's **open question set** without advancing it.
+Call it any number of times, from any surface: nothing is driven until an explicit submit.
+
+**Params:**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `run_id` | string (UUID) | A `waiting_on_human` run |
+| `channel` | `"agent"` \| `"human"` | Must match each question's enforced `channel` |
+| `answers` | `[{question_id, answer}]` | One or more entries, each for a different pending question of the open set. `question_id` is Minerva's id (`q-N`) or the envelope `qid` |
+| `actor` | string? | Who gave the answers. Defaults to the channel |
+
+`answer` must fit the question: a non-empty string for free-text (and prose questions), one of
+`options` for `single-select`, a non-empty array of distinct `options` for `multi-select`.
+
+**Returns:** `{run_id, staged, missing_required}`. `staged` lists the Minerva ids written;
+`missing_required` lists the open set's required questions that still have no `draft`
+(a prose question counts as required).
+
+Each write sets the question's `draft` to `{answer, actor, staged_at}` (a later call replaces it)
+and appends `{answer, actor, at}` to its `answer_log`, which is never rewritten. It never changes
+a question's or the run's `status`, and never drives a turn.
+
+**Errors** (the whole call is rejected and the record is left unchanged):
+
+| Code | When |
+|------|------|
+| `NOT_FOUND` | No run, or a `question_id` is not a pending question of the open set |
+| `WRONG_CHANNEL` | A question is on the other channel |
+| `VALIDATION_FAILED` | The run is not `waiting_on_human`, the params are malformed, an answer does not fit its question, or one question appears twice |
+| `NOT_READY` | The run is claimed for resume |
+
+**Example:**
+```bash
+echo '{"method":"stageAnswers","params":{"run_id":"<run_id>","channel":"human","actor":"consus","answers":[{"question_id":"q-1","answer":"SQLite"},{"question_id":"db-host","answer":["fly","render"]}]}}' \
+  | npx tsx bin/minerva.ts
+```
+```json
+{"result":{"run_id":"<run_id>","staged":["q-1","q-2"],"missing_required":["q-4"]}}
+```
+
+## `stageEdit`
+
+Provide `run_id`, `question_id`, `channel`, a relative plan-state `path` and string
+`content`. Writes the file without a driver turn and returns `{run_id, question_id}`.
+For a portable run this writes to the bundle's `plan-state/`.
+
+## `submitStaged`
+
+Provide either the local `run_id` or a copied `bundle` directory. Continues once
+with all staged answers, including answers added to `questions.yaml` by hand.
+Returns `{run_id, status, resumed_from?}`. With a bundle, `force: true` takes over
+an existing resume lease. `resumed_from` reports `session` or `replay` when known.
+
+## `resumeRun`
+
+Provide either `run_id` or `bundle`, a `channel` and exactly one
+`answers: [{question_id, answer}]` entry. Restores the workspace and continues
+with that answer. Returns `{run_id, status, resumed_from?}`. `force: true`
+takes over an existing resume lease.
+
+## `listPending`
+
+Read the board feed from the current `MINERVA_HOME`. The default includes runs
+waiting for input. Pass `all: true` to include every status. Returns
+`{runs, skipped}`. Each run includes `run_id`, `status`, `created_at`,
+`bundle_path`, `parked_at` and pending `questions` from both channels.
+The two bundle fields are null when there is no current bundle. `skipped`
+counts unreadable run records.
+
+## The `minerva report` command
+
+`minerva report` is a CLI command rather than an ABI method. It is read-only and offline, reads only
+`MINERVA_HOME`, and never writes, moves or deletes anything (it does not even create a missing home).
+`--output json` (or `--json`) prints one object that a caller such as a Pantheon adapter can parse.
+The default text view and `--output html` (`--html`, a single self-contained file on stdout) render
+that same object.
+
+```bash
+npx tsx bin/minerva.ts report --output json --stale-hours 6
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `report_format` | number | Shape version of this object (currently `1`) |
+| `generated_at` | string | ISO 8601 |
+| `stale_threshold_hours` | number | `--stale-hours` (default `6`) |
+| `instance` | object | `home`, `home_exists`, `host`, `cli_version`, `default_driver` (`MINERVA_DRIVER`, else `spawn`), `drivers_used`, `runtimes_used`, `lanes_used` |
+| `runs` | object | `total`, `by_status` (as stored), `by_effective_status` (with stale `in_progress` runs moved to `stuck`), `newest_created_at`, `unreadable: [{run_id, error}]` |
+| `parked` | ReportRun[] | Every `waiting_on_human` run |
+| `stuck` | ReportRun[] | Every `in_progress` run idle longer than the threshold |
+| `disk` | object | `workspaces_on_disk`, `workspaces_missing`, `workspace_bytes` (`null` with `--skip-bytes`), `ledger_entries`, `ledger_malformed_lines`, `ledger_unconsumed` (ledger entries whose workspace is still on disk), `terminal_without_ledger` (run ids) |
+| `attention` | object | `unanswered_questions`, `parked_runs`, `stuck_runs`, `sessionless_runs` (open runs with neither a session nor a transcript to replay), `unreadable_runs`, `unconsumed_cleanup_signals` |
+| `all_runs` | ReportRun[] | Every readable run |
+
+A **ReportRun** has `run_id`, `status`, `effective_status` (`stuck` or the stored status), `created_at`, `age_hours`,
+`last_touched_at` / `idle_hours` (the newest mtime of `run.yaml`, `transcript.jsonl` and the run
+directory), `driver`, `runtime`, `lane`, `tool_id`, `target_repo`, `session_present`,
+`transcript_turns`, `workspace_path`, `workspace_on_disk`, `workspace_bytes`, `in_cleanup_ledger`,
+`park_bundle`, `open_questions: [{id, text, channel, required, escalated_at}]`, and
+`resume: {kind, continues_from, command}`. `kind` is `answer` (answer the open question),
+`resume-stuck` (nothing will move it; `command` is the `abortRun` call) or `none`. `continues_from`
+is `session`, `replay` (from the transcript) or `none`. A stuck run also carries `stuck_reason`.
 
 ## Error codes
 

@@ -43,8 +43,8 @@ import { emitTelemetryEvent } from "./telemetry.ts";
 import { resolvePantheonCoreApiUrl, PANTHEON_CORE_API_URL_MISSING } from "./pantheon-core-api.ts";
 import { withOperatorToken } from "./operator-token.ts";
 import { MinervaError } from "./errors.ts";
+import { CLAUDE_OAUTH_TOKEN_ENV, injectedClaudeToken, primeClaudeCredential } from "./claude-credential.ts";
 
-const CLAUDE_OAUTH_TOKEN_ENV = "CLAUDE_CODE_OAUTH_TOKEN";
 const DEFAULT_ROUTE_TIMEOUT_MS = 10_000;
 // Heimdall routes by runtime/provider; Minerva needs the spawnable CLI.
 const RUNTIME_CLI: Record<string, string> = {
@@ -140,6 +140,12 @@ const SESSION_GONE_PATTERNS = [
   /\bsession\b[^\n]*\b(?:not found|expired|does not exist)\b/i,
   /could not resume/i,
   /unknown session/i,
+  // Folded in from the bundle-resume replay check (PANT-1931): codex threads and rollouts.
+  /no session file found/i,
+  /\b(?:thread|conversation)\b[^\n]{0,180}\b(?:not found|does not exist)\b/i,
+  /could not find (?:a |the )?(?:session|thread)/i,
+  /no rollout found/i,
+  /SessionNotFoundError/,
 ];
 
 export function isSessionGoneError(err: unknown): boolean {
@@ -359,6 +365,7 @@ export interface DriverInput {
   // the one actually answered rather than the one the session pointer happens to name. Drivers
   // without envelope questions ignore it.
   qid?: string;
+  envelope_answers?: { qid: string; answer: string | string[] }[];
   // PANT-1248: the workspace-relative dir the run's tool surfaces question envelopes in (its
   // descriptor's question_source). Absent => plugin-hive's .pHive/questions. Drivers without
   // envelope questions ignore it.
@@ -458,19 +465,47 @@ function readClaudeOauthTokenFromZshrc(): string | undefined {
   }
 }
 
+// The env every runtime child spawns with. Credential precedence: CLAUDE_CODE_OAUTH_TOKEN already in
+// the env, then ~/.zshrc, then the token resolved through Pantheon's secrets facade
+// (claude-credential.ts, PANT-1169). Synchronous: the facade lookup itself happens in
+// primeSpawnCredential(), awaited before a turn spawns anything.
 export function resolveClaudeSpawnEnv(extraEnv?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const env = { ...process.env, ...(extraEnv ?? {}) };
   if (!env[CLAUDE_OAUTH_TOKEN_ENV]) {
-    const token = readClaudeOauthTokenFromZshrc();
+    const token = readClaudeOauthTokenFromZshrc() ?? injectedClaudeToken();
     if (token) env[CLAUDE_OAUTH_TOKEN_ENV] = token;
   }
   return env;
 }
 
-function spawnRuntime(route: RuntimeRoute, cwd: string, args: string[], parseOutput: (stdout: string) => TurnResult, extraEnv?: NodeJS.ProcessEnv): Promise<TurnResult> {
+// Resolves the facade credential when a claude child would otherwise spawn with none. Never
+// throws; non-claude runtimes never ask for an Anthropic secret.
+export async function primeSpawnCredential(route: RuntimeRoute, extraEnv?: NodeJS.ProcessEnv): Promise<void> {
+  if (route.cli !== RUNTIME_CLI.claude) return;
+  const env = { ...process.env, ...(extraEnv ?? {}) };
+  await primeClaudeCredential(Boolean(env[CLAUDE_OAUTH_TOKEN_ENV]) || Boolean(readClaudeOauthTokenFromZshrc()));
+}
+
+// Codex reports command failures on its JSON event stream. Claude can similarly
+// return an error result on stdout, leaving stderr without the provider diagnostic.
+function runtimeErrorOutput(stdout: string): string {
+  for (const event of parseJsonLines(stdout).reverse()) {
+    if (typeof event !== "object" || event === null) continue;
+    const result = event as Record<string, unknown>;
+    if (result.type === "error" && typeof result.message === "string") return result.message;
+    if (result.is_error === true) {
+      if (Array.isArray(result.errors)) return result.errors.filter((value) => typeof value === "string").join("; ");
+      if (typeof result.result === "string") return result.result;
+    }
+  }
+  return "";
+}
+
+async function spawnRuntime(route: RuntimeRoute, cwd: string, args: string[], parseOutput: (stdout: string) => TurnResult, extraEnv?: NodeJS.ProcessEnv): Promise<TurnResult> {
+  await primeSpawnCredential(route, extraEnv);
   return new Promise((resolve, reject) => {
     const env = resolveClaudeSpawnEnv(extraEnv);
-    const child = spawn(route.cli, args, { cwd, stdio: ["ignore", "pipe", "pipe"], env });
+    const child = spawn(route.cli, args, { cwd, stdio: ["ignore", "pipe", "pipe"], env: { ...env, PWD: cwd } });
     inFlightChild = child;
 
     let stdout = "";
@@ -515,11 +550,13 @@ function spawnRuntime(route: RuntimeRoute, cwd: string, args: string[], parseOut
         return;
       }
       if (code !== 0) {
-        reject(new Error(`${route.cli} exited with code ${code}: ${stderr}`));
+        reject(new Error(`${route.cli} exited with code ${code}: ${stderr}${runtimeErrorOutput(stdout)}`));
         return;
       }
       try {
-        resolve(parseOutput(stdout));
+        const result = parseOutput(stdout);
+        if (result.is_error) return reject(new Error(runtimeErrorOutput(stdout) || "Runtime returned an error result"));
+        resolve(result);
       } catch (e) {
         reject(new Error(`Failed to parse output from ${route.cli}: ${e instanceof Error ? e.message : String(e)}`));
       }
@@ -529,7 +566,7 @@ function spawnRuntime(route: RuntimeRoute, cwd: string, args: string[], parseOut
 
 
 export interface RuntimeAdapter {
-  formatTurnArgs(model: string, sessionId: string | null, prompt: string, extraArgs?: string[]): string[];
+  formatTurnArgs(model: string, sessionId: string | null, prompt: string, extraArgs?: string[], cwd?: string): string[];
   parseTurnResult(stdout: string): TurnResult;
   formatBackgroundArgs(model: string, sessionId: string | null, prompt: string): string[];
   parseBackgroundDispatch(stdout: string): string;
@@ -652,6 +689,10 @@ function findAssistantText(value: unknown): string | undefined {
   const record = value as Record<string, unknown>;
   const role = record.role;
   const type = typeof record.type === "string" ? record.type : "";
+  if (type === "text" && record.part && typeof record.part === "object") {
+    const part = record.part as Record<string, unknown>;
+    if (part.type === "text" && typeof part.text === "string") return part.text;
+  }
   const looksAssistant =
     role === "assistant" ||
     type.includes("assistant") ||
@@ -718,7 +759,7 @@ function parseJsonEventTurnResult(stdout: string, fallbackSessionId = randomUUID
 }
 
 export class OpencodeAdapter implements RuntimeAdapter {
-  formatTurnArgs(model: string, sessionId: string | null, prompt: string, extraArgs: string[] = []): string[] {
+  formatTurnArgs(model: string, sessionId: string | null, prompt: string, extraArgs: string[] = [], cwd?: string): string[] {
     const sessionArgs = sessionId ? ["--session", sessionId] : [];
     return [
       "run",
@@ -727,6 +768,7 @@ export class OpencodeAdapter implements RuntimeAdapter {
       "--format",
       "json",
       "--auto",
+      ...(cwd ? ["--dir", cwd] : []),
       ...sessionArgs,
       schemaPrompt(prompt, extraArgs),
     ];
@@ -758,7 +800,7 @@ export class OpencodeAdapter implements RuntimeAdapter {
 }
 
 export class CodexAdapter implements RuntimeAdapter {
-  formatTurnArgs(model: string, sessionId: string | null, prompt: string, extraArgs: string[] = []): string[] {
+  formatTurnArgs(model: string, sessionId: string | null, prompt: string, extraArgs: string[] = [], cwd?: string): string[] {
     const commonArgs = [
       "--json",
       "--model",
@@ -768,13 +810,23 @@ export class CodexAdapter implements RuntimeAdapter {
     ];
     const finalPrompt = schemaPrompt(prompt, extraArgs);
     if (sessionId) {
-      return ["exec", "resume", ...commonArgs, sessionId, finalPrompt];
+      // Codex otherwise restores the session's saved cwd, even when the child is
+      // spawned in a different checkout. --cd is an option of exec, before resume.
+      return ["exec", ...(cwd ? ["--cd", cwd] : []), "resume", ...commonArgs, sessionId, finalPrompt];
     }
     return ["exec", ...commonArgs, finalPrompt];
   }
 
   parseTurnResult(stdout: string): TurnResult {
-    return parseJsonEventTurnResult(stdout);
+    const result = parseJsonEventTurnResult(stdout);
+    for (const event of parseJsonLines(stdout).reverse()) {
+      const completed = event as { type?: string; item?: { type?: string; text?: string } } | null;
+      if (completed?.type === "item.completed" && completed.item?.type === "agent_message" &&
+          typeof completed.item.text === "string" && completed.item.text.trim()) {
+        return { ...result, result: completed.item.text };
+      }
+    }
+    return result;
   }
 
   formatBackgroundArgs(model: string, sessionId: string | null, prompt: string): string[] {
@@ -816,7 +868,7 @@ export class SpawnDriver implements Driver {
   private async turn(input: DriverInput): Promise<DriverResult> {
     const route = await resolveRuntimeRoute();
     const adapter = getAdapter(route.cli);
-    const args = adapter.formatTurnArgs(route.model, input.sessionId, input.prompt, classificationSchemaArgs());
+    const args = adapter.formatTurnArgs(route.model, input.sessionId, input.prompt, classificationSchemaArgs(), input.cwd);
     const result = await spawnRuntime(route, input.cwd, args, adapter.parseTurnResult.bind(adapter));
     return withRouteDecision({ session_id: result.session_id, raw_result: result.result }, route);
   }
@@ -895,6 +947,8 @@ export class SubagentDriver implements Driver {
   private async turn(input: DriverInput): Promise<DriverResult> {
     const route = await resolveRuntimeRoute();
     const adapter = getAdapter(route.cli);
+    // dispatchBackground/poll/stop spawn synchronously, so the credential is resolved up front.
+    await primeSpawnCredential(route);
     const shortId = dispatchBackground(route, adapter, input.cwd, input.sessionId, input.prompt);
 
     let entry: BackgroundAgentEntry;
@@ -1065,16 +1119,25 @@ export function decodeEnvelopePointer(sessionId: string): EnvelopePointer | null
 // now fully consumable (closure invariant satisfied), so the caller knows whether to re-dispatch
 // the skill or just surface the next question with no new live call.
 export function writeAnswerOntoEnvelope(envelopePath: string, qid: string, answer: string): boolean {
+  return writeAnswersOntoEnvelope(envelopePath, [{ qid, answer }]);
+}
+
+function writeAnswersOntoEnvelope(
+  envelopePath: string,
+  answers: NonNullable<DriverInput["envelope_answers"]>,
+): boolean {
   const raw = readFileSync(envelopePath, "utf8");
   const parsed = parseYaml(raw) as any;
   if (!parsed || !Array.isArray(parsed.questions)) {
-    throw new Error(`Envelope at ${envelopePath} is malformed -- cannot write answer for qid ${qid}`);
+    throw new Error(`Envelope at ${envelopePath} is malformed -- cannot write answers`);
   }
-  const question = parsed.questions.find((q: any) => q && q.qid === qid);
-  if (!question) {
-    throw new Error(`Envelope at ${envelopePath} has no question with qid ${qid}`);
+  for (const { qid, answer } of answers) {
+    const question = parsed.questions.find((q: any) => q && q.qid === qid);
+    if (!question) {
+      throw new Error(`Envelope at ${envelopePath} has no question with qid ${qid}`);
+    }
+    question.answer = answer;
   }
-  question.answer = answer;
 
   const closureSatisfied = parsed.questions.every((q: any) => !q.required || (q.answer !== null && q.answer !== undefined));
   if (closureSatisfied) {
@@ -1107,7 +1170,7 @@ export class ForkedHiveDriver implements Driver {
     // PANT-923: answer the question the caller actually answered. The pointer names only the
     // first question of the surfaced set; any sibling of that envelope may be the one answered.
     const target = input.qid ? { ...pointer, qid: input.qid } : pointer;
-    return this.answerAndContinue(input.cwd, target, input.prompt, input.questions_dir);
+    return this.answerAndContinue(input.cwd, target, input.envelope_answers ?? [{ qid: target.qid, answer: input.prompt }], input.questions_dir);
   }
 
   protected async dispatchFresh(cwd: string, skillPrompt: string, questionsDir?: string): Promise<DriverResult> {
@@ -1117,7 +1180,8 @@ export class ForkedHiveDriver implements Driver {
       route.model,
       null,
       skillPrompt + EXPLICIT_STOP_INSTRUCTION,
-      pluginDirArgs()
+      pluginDirArgs(),
+      cwd,
     );
     await spawnRuntime(route, cwd, args, adapter.parseTurnResult.bind(adapter), { HIVE_HEADLESS: "1" });
     return withRouteDecision(await this.surfaceNextQuestion(cwd, skillPrompt, questionsDir), route);
@@ -1126,10 +1190,10 @@ export class ForkedHiveDriver implements Driver {
   private async answerAndContinue(
     cwd: string,
     pointer: EnvelopePointer,
-    answerText: string,
+    answers: NonNullable<DriverInput["envelope_answers"]>,
     questionsDir?: string,
   ): Promise<DriverResult> {
-    const closureSatisfied = writeAnswerOntoEnvelope(pointer.envelopePath, pointer.qid, answerText);
+    const closureSatisfied = writeAnswersOntoEnvelope(pointer.envelopePath, answers);
     if (!closureSatisfied) {
       // A required sibling question in the SAME envelope is still unanswered -- surface it with
       // no new live dispatch at all.
@@ -1236,7 +1300,8 @@ export class ForkedHiveDriver implements Driver {
       route.model,
       null,
       `Classify this question, which will be asked on Minerva's behalf: ${questionText}`,
-      classificationOnlySchemaArgs()
+      classificationOnlySchemaArgs(),
+      cwd,
     );
     const result = await spawnRuntime(route, cwd, args, adapter.parseTurnResult.bind(adapter));
     return extractClassification(result.result);

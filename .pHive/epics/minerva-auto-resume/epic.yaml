@@ -4,6 +4,15 @@ description: Poll Consus for parked-question answers and automatically resume th
 target_codebase: /Users/dostal/.minerva/runs/07f8d897-ee95-4ee7-bd9b-f1796cfc8d8f/workspace
 methodology: classic
 version_bump: minor
+status: superseded
+superseded_at: "2026-12-08T00:00:00Z"
+superseded_reason: >
+  Closed by operator decision on PANT-1260 (option a). Polling Consus from inside Minerva
+  re-couples Minerva to a sibling god (the coupling rip-out-consus-coupling removed after it broke
+  20 tests) and violates the standing no-polling rule. Superseded by Pantheon epic PANT-1241
+  (minerva-agnostic-async-lifecycle) and PANT-705: parked-question answers reach Minerva through
+  Pantheon's board feed via core-api; Minerva keeps zero Consus knowledge and nothing in it polls.
+  target_codebase below is an ephemeral run workspace, not a repo, and is kept only as history.
 stories:
   - id: store-parked-mapping
     title: Store mapping between Consus question ID and Minerva run ID

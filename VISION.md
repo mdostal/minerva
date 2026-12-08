@@ -64,9 +64,10 @@ run as a hosted service.
   so those questions no longer park; anything the file doesn't cover still does.
 - **Land `ForkedHiveDriver` for real.** Consume plugin-hive-fork's structured headless-question
   protocol directly (no spawn-and-parse), turning the stub into a first-class driver.
-- **Wire the decision surface.** Connect the `human`-channel questions to the live Delphi / Consus
-  surface so escalations become real decision threads, and answers flow straight back into
-  `submitAnswers`.
+- **Questions and answers flow through Pantheon's board feed.** `human`-channel questions are
+  published to Pantheon's board feed (PANT-698 / PANT-705) and answers come back the same way
+  into `submitAnswers`. Minerva keeps zero knowledge of Consus/Delphi or any other god, and
+  nothing in Minerva polls: gods talk only through core-api (PANT-1260, PANT-908 item 4).
 - **Emit planning metrics.** `hive.config.yaml` already turns metrics on; surface per-run planning
   metrics (turns, escalations, time-to-spec, driver used) for comparison.
 

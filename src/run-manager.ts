@@ -100,6 +100,12 @@ export interface Question {
   // escalation in RunMetrics.escalations at that moment. Reading the question (getQuestions)
   // never counts it again. See recordHumanEscalations.
   escalated_at?: string;
+  // PANT-924: the latest answer staged for this question by stageAnswers, held without driving a
+  // turn. A later stage call replaces it. Optional so records written before it still parse.
+  draft?: { answer: string | string[]; actor: string; staged_at: string };
+  // Every stageAnswers write for this question, oldest first. Append-only: an edit adds an entry
+  // and never rewrites an earlier one, so the full history of partial answers is kept.
+  answer_log?: { answer: string | string[]; actor: string; at: string }[];
 }
 
 // --- Park and resume (PANT-1249, p2-02; the L1 interaction-lifecycle contract in pantheon-v2) ---
@@ -117,12 +123,21 @@ export interface Park {
   epoch: number;
   reason: ParkReason;
   parked_at: string;
-  // The host that parked the run; its worktree (state_ref) lives there.
+  // The host that parked the run; its worktree lives there.
   host: string;
   // How the next turn reattaches: "session" resumes the provider session (falling back to a
   // rebuild from state when it is gone); "state" always rebuilds from the run's on-disk state.
   resume: { method: "session" | "state"; session_id?: string };
+  // Where the run's state is (PANT-1257 decision (a)). A worktree run commits and pushes
+  // run/<id> when it parks, so state_ref is git and any device can fetch it. A run that cannot
+  // push (a fresh_init scratch workspace, MINERVA_PARK_PUSH=0, or a failed push) gets a file
+  // state_ref, which is durable but device-local. Optional: parks written before it have none.
+  state_ref?: StateRef;
 }
+
+export type StateRef =
+  | { kind: "git"; repo: string; branch: string; sha: string }
+  | { kind: "file"; path: string; device_local: true; reason: string };
 
 // The single-writer claim a resume holds while its turn runs. Nothing else is marked until the
 // turn has finished, so a process that dies holding the claim leaves the park exactly as it was;
@@ -211,19 +226,50 @@ export interface RunRecord {
   base_branch?: string;
   metrics?: RunMetrics;
   // Park/resume state (PANT-1249). All optional so records written before them still parse.
-  // `park_epoch` counts every park the run has had; `park` is the open one (null while running);
+  // `park_epoch` counts every park the run has had; `open_park` is the open one (null while running);
   // `resuming` is a live resume's claim; `last_resumed_epoch` is the newest park a resume has
   // completed, which makes a duplicate resume of it answer already_resumed. `drive_prompt` is the
   // first turn's prompt, re-issued to rebuild a run whose session is gone.
   park_epoch?: number;
-  park?: Park | null;
+  open_park?: Park | null;
   resuming?: ResumeClaim | null;
   last_resumed_epoch?: number;
   drive_prompt?: string;
   stale_answers?: StaleAnswer[];
+  // Set by parkRun (park.ts, PANT-1930) once a portable park bundle has been written for this run.
+  // Records where the bundle went and which pushed commit it points at. Absent until parked.
+  park?: ParkInfo;
+  claimed_by?: string;
+  claimed_at?: string;
+  resumed_from?: "session" | "replay";
 }
 
-function minervaHome(): string {
+export interface ParkInfo {
+  bundle_path: string;
+  parked_at: string;
+  branch: string;
+  head_sha: string;
+  pushed: boolean;
+}
+
+// One line of a run's append-only transcript.jsonl (PANT-1930): every driver turn, in order. It is
+// the log a later resume replays from when the original session is gone, so it keeps the exact
+// prompt sent and the exact raw result the driver returned.
+export type TranscriptTurnKind = "start" | "auto_answer" | "answer" | "resume";
+
+export interface TranscriptEntry {
+  turn: number;
+  prompt: string;
+  raw_result: string;
+  session_id: string | null;
+  ts: string;
+  kind?: TranscriptTurnKind;
+  question_id?: string;
+  answer?: string;
+  answers?: { question_id: string; answer: string | string[] }[];
+}
+
+export function minervaHome(): string {
   return process.env.MINERVA_HOME ?? join(homedir(), ".minerva");
 }
 
@@ -231,7 +277,7 @@ function runsRoot(): string {
   return join(minervaHome(), "runs");
 }
 
-function runDir(runId: string): string {
+export function runDir(runId: string): string {
   return join(runsRoot(), runId);
 }
 
@@ -411,6 +457,89 @@ function acquireRunLock(runId: string): () => void {
   }
 }
 
+// --- Transcript (PANT-1930) ------------------------------------------------------------------
+
+export function transcriptPath(runId: string): string {
+  return join(runDir(runId), "transcript.jsonl");
+}
+
+// Crash-safe parse: one JSON object per line. A line that is not a complete transcript entry (a
+// torn write from a process killed mid-append, or any other garbage) is skipped and counted, never
+// fatal, so one bad line can't hide the rest of the log.
+export function parseTranscript(text: string): { entries: TranscriptEntry[]; skipped: number } {
+  const entries: TranscriptEntry[] = [];
+  let skipped = 0;
+  for (const line of text.split("\n")) {
+    if (line.trim().length === 0) continue;
+    let parsed: any;
+    try {
+      parsed = JSON.parse(line);
+    } catch {
+      skipped++;
+      continue;
+    }
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      !Number.isInteger(parsed.turn) ||
+      typeof parsed.prompt !== "string" ||
+      typeof parsed.raw_result !== "string" ||
+      typeof parsed.ts !== "string"
+    ) {
+      skipped++;
+      continue;
+    }
+    entries.push(parsed as TranscriptEntry);
+  }
+  return { entries, skipped };
+}
+
+export function readTranscript(runId: string): { entries: TranscriptEntry[]; skipped: number } {
+  const path = transcriptPath(runId);
+  if (!existsSync(path)) return { entries: [], skipped: 0 };
+  return parseTranscript(readFileSync(path, "utf8"));
+}
+
+// Appends one driver turn under the run lock, so concurrent writers (each ABI call is its own
+// process) never interleave lines or reuse a turn number: `turn` is the highest turn on disk + 1,
+// read inside the same lock. The line is written with one append-mode write and fsynced. If an
+// earlier writer died mid-line (no trailing newline), a newline is written first so that torn line
+// stays isolated and parseTranscript skips it.
+export function appendTranscriptTurn(
+  runId: string,
+  entry: Omit<TranscriptEntry, "turn" | "ts"> & { ts?: string },
+): TranscriptEntry {
+  const release = acquireRunLock(runId);
+  try {
+    const path = transcriptPath(runId);
+    const existing = existsSync(path) ? readFileSync(path, "utf8") : "";
+    const { entries } = parseTranscript(existing);
+    const turn = entries.reduce((max, e) => Math.max(max, e.turn), 0) + 1;
+    const full: TranscriptEntry = {
+      turn,
+      prompt: entry.prompt,
+      raw_result: entry.raw_result,
+      session_id: entry.session_id,
+      ts: entry.ts ?? new Date().toISOString(),
+      ...(entry.kind ? { kind: entry.kind } : {}),
+      ...(entry.question_id ? { question_id: entry.question_id } : {}),
+      ...(typeof entry.answer === "string" ? { answer: entry.answer } : {}),
+      ...(entry.answers ? { answers: entry.answers } : {}),
+    };
+    const prefix = existing.length > 0 && !existing.endsWith("\n") ? "\n" : "";
+    const fd = openSync(path, "a");
+    try {
+      writeSync(fd, prefix + JSON.stringify(full) + "\n");
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    return full;
+  } finally {
+    release();
+  }
+}
+
 const TERMINAL_STATUSES: readonly RunStatus[] = ["complete", "aborted"];
 
 export function isTerminalStatus(status: RunStatus): boolean {
@@ -437,6 +566,43 @@ export function mutateRunRecord(
     if (isTerminalStatus(current.status)) record.status = current.status;
     writeRunRecord(record);
     return { record, changed: true };
+  } finally {
+    release();
+  }
+}
+
+// Import under the same lock used by local writers. An old bundle must not roll a local run
+// back after it has advanced or replace another run's record.
+export function importParkedRun(
+  record: RunRecord, transcript: string, force: boolean, prepare?: () => void,
+): void {
+  const runId = record.run_id;
+  mkdirSync(runDir(runId), { recursive: true, mode: 0o700 });
+  const release = acquireRunLock(runId);
+  try {
+    const transcriptFile = transcriptPath(runId);
+    const currentTranscript = existsSync(transcriptFile) ? readFileSync(transcriptFile, "utf8") : "";
+    if (existsSync(runRecordPath(runId))) {
+      const current = readRunRecord(runId);
+      const recoverable = force && current.status === "in_progress" && Boolean(current.claimed_by);
+      if (current.park?.parked_at !== record.park?.parked_at || currentTranscript !== transcript ||
+          (current.status !== "waiting_on_human" && !recoverable) || (current.claimed_by && !force)) {
+        throw new MinervaError("NOT_READY", `Run ${runId} has advanced locally or is already claimed`);
+      }
+    }
+    prepare?.();
+    if (!existsSync(runRecordPath(runId))) {
+      const tmp = `${transcriptFile}.tmp-${randomUUID()}`;
+      const fd = openSync(tmp, "wx", 0o600);
+      try {
+        writeSync(fd, transcript);
+        fsyncSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+      renameSync(tmp, transcriptFile);
+    }
+    writeRunRecord(record);
   } finally {
     release();
   }
@@ -699,11 +865,10 @@ export function releaseAbandonedResume(runId: string): RunRecord {
 }
 
 // The open park as a `pantheon:park-record/v1` (pantheon-v2 contracts/l1/interaction-lifecycle.ts),
-// or null when the run is not parked. state_ref is file-local: the run's worktree on this host.
-// Minerva does not push the branch at park time, so a run resumes only on the host that parked it;
-// cross-device resume is out of scope (docs/architecture.md, "Park and resume").
+// or null when the run is not parked. state_ref is the one recorded at park time: git when
+// run/<id> was pushed, else a device-local file (docs/architecture.md, AD-6).
 export function parkRecordOf(record: RunRecord): Record<string, unknown> | null {
-  const park = record.park;
+  const park = record.open_park;
   if (!park || isTerminalStatus(record.status)) return null;
   return {
     schema: "pantheon:park-record/v1",
@@ -713,7 +878,12 @@ export function parkRecordOf(record: RunRecord): Record<string, unknown> | null 
     reason: park.reason,
     parked_at: park.parked_at,
     open_qids: park.reason.kind === "awaiting-answer" ? park.reason.open_qids : [],
-    state_ref: { kind: "file", path: record.workspace_path },
+    state_ref: park.state_ref ?? {
+      kind: "file",
+      path: record.workspace_path,
+      device_local: true,
+      reason: "parked before state_ref was recorded",
+    },
     resume: park.resume,
     workspace: { host: park.host, path: record.workspace_path },
   };

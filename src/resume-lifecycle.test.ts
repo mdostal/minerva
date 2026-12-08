@@ -11,8 +11,8 @@ import { tmpdir } from "node:os";
 import {
   startRun,
   submitAnswers,
-  resumeRun,
-  parkRun,
+  resumeOnCause,
+  parkOnCause,
   getQuestions,
   __setDriverForTest,
 } from "./kickoff-engine.ts";
@@ -90,7 +90,7 @@ const NOW = "2026-10-31T18:00:00.000Z";
 
 // The epoch of the run's open park, as a caller reads it from getRunStatus.
 function openEpoch(runId: string): number {
-  return readRunRecord(runId).park!.epoch;
+  return readRunRecord(runId).open_park!.epoch;
 }
 
 // --- resume without an answer ---------------------------------------------------------------
@@ -106,15 +106,15 @@ test("a run parked awaiting-time resumes with cause time and no answers: exactly
   updateRunRecord(runId, {
     questions: readRunRecord(runId).questions.map((q) => (q.id === pendingId ? { ...q, status: "superseded" as const } : q)),
   });
-  parkRun(runId, { kind: "awaiting-time", not_before: NOW, renewals: 0 });
+  parkOnCause(runId, { kind: "awaiting-time", not_before: NOW, renewals: 0 });
   const parked = readRunRecord(runId);
-  assert.equal(parked.park?.reason.kind, "awaiting-time");
+  assert.equal(parked.open_park?.reason.kind, "awaiting-time");
   const turnsBefore = d.turns;
 
-  const res = await resumeRun({ run_id: runId, cause: "time", evidence: { observed_at: NOW }, park_epoch: openEpoch(runId) });
+  const res = await resumeOnCause({ run_id: runId, cause: "time", evidence: { observed_at: NOW }, park_epoch: openEpoch(runId) });
 
   assert.equal(res.outcome, "resumed");
-  assert.equal(res.park_epoch, parked.park!.epoch);
+  assert.equal(res.park_epoch, parked.open_park!.epoch);
   assert.equal(d.turns, turnsBefore + 1, "exactly one turn");
   const resumed = d.inputs.at(-1)!;
   assert.equal(resumed.sessionId, "sess", "a live session is resumed, not rebuilt");
@@ -122,8 +122,8 @@ test("a run parked awaiting-time resumes with cause time and no answers: exactly
   assert.equal(resumed.qid, undefined, "a non-answer resume never names a qid");
   const after = readRunRecord(runId);
   assert.equal(after.status, "waiting_on_human");
-  assert.equal(after.park?.reason.kind, "awaiting-answer", "the run advanced to its next park");
-  assert.ok(after.park!.epoch > parked.park!.epoch);
+  assert.equal(after.open_park?.reason.kind, "awaiting-answer", "the run advanced to its next park");
+  assert.ok(after.open_park!.epoch > parked.open_park!.epoch);
 });
 
 test("a run parked awaiting-signal resumes only with cause signal and the matching signal_key", async () => {
@@ -131,16 +131,16 @@ test("a run parked awaiting-signal resumes only with cause signal and the matchi
   install(d);
   const { runId } = await startParkedRun();
   updateRunRecord(runId, { questions: readRunRecord(runId).questions.map((q) => ({ ...q, status: "superseded" as const })) });
-  parkRun(runId, { kind: "awaiting-signal", signal_key: "ci-green" });
+  parkOnCause(runId, { kind: "awaiting-signal", signal_key: "ci-green" });
   const turnsBefore = d.turns;
 
-  const wrongCause = await resumeRun({ run_id: runId, cause: "time", evidence: { observed_at: NOW }, park_epoch: openEpoch(runId) });
+  const wrongCause = await resumeOnCause({ run_id: runId, cause: "time", evidence: { observed_at: NOW }, park_epoch: openEpoch(runId) });
   assert.equal(wrongCause.outcome, "refused");
-  const wrongKey = await resumeRun({ run_id: runId, cause: "signal", evidence: { observed_at: NOW, signal_key: "deploy" }, park_epoch: openEpoch(runId) });
+  const wrongKey = await resumeOnCause({ run_id: runId, cause: "signal", evidence: { observed_at: NOW, signal_key: "deploy" }, park_epoch: openEpoch(runId) });
   assert.equal(wrongKey.outcome, "refused");
   assert.equal(d.turns, turnsBefore, "a refused resume drives no turn");
 
-  const ok = await resumeRun({ run_id: runId, cause: "signal", evidence: { observed_at: NOW, signal_key: "ci-green" }, park_epoch: openEpoch(runId) });
+  const ok = await resumeOnCause({ run_id: runId, cause: "signal", evidence: { observed_at: NOW, signal_key: "ci-green" }, park_epoch: openEpoch(runId) });
   assert.equal(ok.outcome, "resumed");
   assert.equal(d.turns, turnsBefore + 1);
 });
@@ -151,14 +151,14 @@ test("a cause resume of a run waiting on an answer is refused and drives nothing
   const { runId } = await startParkedRun();
   const before = readRunRecord(runId);
 
-  const res = await resumeRun({ run_id: runId, cause: "time", evidence: { observed_at: NOW }, park_epoch: openEpoch(runId) });
+  const res = await resumeOnCause({ run_id: runId, cause: "time", evidence: { observed_at: NOW }, park_epoch: openEpoch(runId) });
 
   assert.equal(res.outcome, "refused");
   assert.ok(Array.isArray(res.problems) && (res.problems as string[]).length > 0);
   assert.deepEqual(readRunRecord(runId), before);
 });
 
-test("resumeRun validates its cause, evidence and required park_epoch", async () => {
+test("resumeOnCause validates its cause, evidence and required park_epoch", async () => {
   const d = new ScriptedDriver();
   install(d);
   const { runId } = await startParkedRun();
@@ -170,7 +170,7 @@ test("resumeRun validates its cause, evidence and required park_epoch", async ()
     { run_id: runId, cause: "time", evidence: { observed_at: NOW } },
     { run_id: runId, cause: "time", evidence: { observed_at: NOW }, park_epoch: -1 },
   ]) {
-    await assert.rejects(resumeRun(params), (e: unknown) => e instanceof MinervaError && e.code === "VALIDATION_FAILED");
+    await assert.rejects(resumeOnCause(params), (e: unknown) => e instanceof MinervaError && e.code === "VALIDATION_FAILED");
   }
 });
 
@@ -181,14 +181,14 @@ test("a duplicate resume returns already_resumed and drives no second turn", asy
   install(d);
   const { runId } = await startParkedRun();
   updateRunRecord(runId, { questions: readRunRecord(runId).questions.map((q) => ({ ...q, status: "superseded" as const })) });
-  parkRun(runId, { kind: "awaiting-time", not_before: NOW, renewals: 0 });
-  const epoch = readRunRecord(runId).park!.epoch;
+  parkOnCause(runId, { kind: "awaiting-time", not_before: NOW, renewals: 0 });
+  const epoch = readRunRecord(runId).open_park!.epoch;
 
-  const first = await resumeRun({ run_id: runId, cause: "time", evidence: { observed_at: NOW }, park_epoch: epoch });
+  const first = await resumeOnCause({ run_id: runId, cause: "time", evidence: { observed_at: NOW }, park_epoch: epoch });
   assert.equal(first.outcome, "resumed");
   const turns = d.turns;
 
-  const again = await resumeRun({ run_id: runId, cause: "time", evidence: { observed_at: NOW }, park_epoch: epoch });
+  const again = await resumeOnCause({ run_id: runId, cause: "time", evidence: { observed_at: NOW }, park_epoch: epoch });
   assert.equal(again.outcome, "already_resumed");
   assert.equal(again.park_epoch, epoch);
   assert.equal(d.turns, turns, "no second turn");
@@ -306,9 +306,9 @@ test("a cause resume whose session is gone also rebuilds", async () => {
   install(d);
   const { runId } = await startParkedRun();
   updateRunRecord(runId, { questions: readRunRecord(runId).questions.map((q) => ({ ...q, status: "superseded" as const })) });
-  parkRun(runId, { kind: "awaiting-time", not_before: NOW, renewals: 0 });
+  parkOnCause(runId, { kind: "awaiting-time", not_before: NOW, renewals: 0 });
 
-  const res = await resumeRun({ run_id: runId, cause: "time", evidence: { observed_at: NOW }, park_epoch: openEpoch(runId) });
+  const res = await resumeOnCause({ run_id: runId, cause: "time", evidence: { observed_at: NOW }, park_epoch: openEpoch(runId) });
 
   assert.equal(res.outcome, "resumed");
   assert.equal(res.resumed_via, "state");
@@ -393,10 +393,10 @@ test("a resume that arrives while a live claim is delivering the same answer is 
   const d = new ScriptedDriver();
   install(d);
   const { runId, questionId } = await startParkedRun();
-  const epoch = readRunRecord(runId).park!.epoch;
+  const epoch = readRunRecord(runId).open_park!.epoch;
   updateRunRecord(runId, {
     status: "in_progress",
-    resuming: { epoch, pid: process.pid, host: (await import("node:os")).hostname(), started_at: NOW, question_id: questionId },
+    resuming: { epoch, pid: process.pid, host: (await import("node:os")).hostname(), started_at: new Date().toISOString(), question_id: questionId },
   });
   const turns = d.turns;
 
@@ -408,7 +408,7 @@ test("a resume that arrives while a live claim is delivering the same answer is 
 
 // --- the park record -------------------------------------------------------------------------------
 
-test("getRunStatus exposes the open park as a pantheon:park-record/v1 with a file-local state_ref", async () => {
+test("getRunStatus exposes the open park as a pantheon:park-record/v1 with a device-local file state_ref when the run cannot push", async () => {
   const d = new ScriptedDriver();
   install(d);
   const { runId, questionId } = await startParkedRun();
@@ -419,10 +419,14 @@ test("getRunStatus exposes the open park as a pantheon:park-record/v1 with a fil
   assert.equal(park.schema, "pantheon:park-record/v1");
   assert.equal(park.integration, "minerva");
   assert.equal(park.run_id, runId);
-  assert.equal(park.park_epoch, record.park!.epoch);
+  assert.equal(park.park_epoch, record.open_park!.epoch);
   assert.deepEqual(park.reason, { kind: "awaiting-answer", question_id: questionId, open_qids: [questionId] });
   assert.deepEqual(park.open_qids, [questionId]);
-  assert.deepEqual(park.state_ref, { kind: "file", path: record.workspace_path });
+  // This suite's seed repo has no origin, so the park cannot push: a device-local file ref.
+  assert.equal(park.state_ref.kind, "file");
+  assert.equal(park.state_ref.path, record.workspace_path);
+  assert.equal(park.state_ref.device_local, true);
+  assert.match(park.state_ref.reason, /origin/);
   assert.deepEqual(park.resume, { method: "session", session_id: "sess" });
   assert.equal(park.workspace.path, record.workspace_path);
 

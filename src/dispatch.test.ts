@@ -78,7 +78,7 @@ test("a genuinely nonexistent method name still returns UNKNOWN_METHOD -- this p
 // the two ABI boundaries (the other is mcp-server.ts's CallToolRequestSchema handler) that must
 // reject a non-UUID run_id with VALIDATION_FAILED BEFORE calling into the run-manager.ts-backed
 // handler at all, for exactly these five methods.
-const RUN_ID_METHODS = ["getRunStatus", "getQuestions", "submitAnswers", "resumeRun", "getOutput", "abortRun"] as const;
+const RUN_ID_METHODS = ["getRunStatus", "getQuestions", "submitAnswers", "resumeOnCause", "getOutput", "abortRun"] as const;
 const NON_UUID_RUN_IDS = ["x", "", "../../etc/passwd", "not-a-uuid-at-all", "12345"];
 
 // Every one of these methods declares other required params too (channel, answers, cause, evidence) -- pass

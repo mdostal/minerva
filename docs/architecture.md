@@ -35,9 +35,8 @@ one.
 
 ## No Autonomous Progress
 
-Minerva has no daemon and nothing polls or advances a run on its own. A run only moves when a
-caller invokes `submitAnswers` — that is the sole write path that lets the Kickoff+Plan Engine
-continue. `getRunStatus: in_progress` between calls does not mean work is happening in the
+Minerva has no daemon. A run waiting for input continues when a caller supplies an
+answer through `submitAnswers` or `resumeRun`, resumes a time- or signal-parked run through `resumeOnCause`, or sends staged answers through `submitStaged`. `getRunStatus: in_progress` between calls does not mean work is happening in the
 background; it means the run is **paused, awaiting the next drive call**. No component in this
 architecture should be built to expect, or wait for, autonomous movement between calls.
 
@@ -199,7 +198,7 @@ Method list (adapter-ABI-style: `capabilities` first, closed error enum, `abi_ve
 | `capabilities` | — | `{abi_version}` | Called once by any long-lived caller; declares the Minerva ABI version. |
 | `startRun` | `{idea: string, target_repo?: string, constraints?: object}` | `{run_id}` | `target_repo` present → worktree-off-`dev` case; absent → greenfield fresh-init case (AD-3). Allocates the workspace + `.pHive` state; begins kickoff+plan. Resolves REQ-01. |
 | `getQuestions` | `{run_id, channel: "agent" \| "human"}` | `{questions: Question[]}` | Returns pending questions whose **enforced** `channel` matches the request (REQ-03). Each question also carries the classifier's original `suggested_channel`/`confidence`/`reason` — see AD-2. |
-| `submitAnswers` | `{run_id, channel: "agent" \| "human", answers: Answer[]}` | `{result: {}}` | Rejects (`WRONG_CHANNEL`) an answer submitted on a channel that doesn't match the question's **enforced** channel (REQ-03 AC3). Resolves REQ-02. This is the only method that advances a run — see "No Autonomous Progress" above. |
+| `submitAnswers` | `{run_id, channel: "agent" \| "human", answers: Answer[]}` | `{result: {}}` | Rejects (`WRONG_CHANNEL`) an answer submitted on a channel that doesn't match the question's **enforced** channel (REQ-03 AC3). Resolves REQ-02. Continues immediately with one answer. |
 | `getRunStatus` | `{run_id}` | `{status: "in_progress" \| "waiting_on_human" \| "complete" \| "aborted"}` | Resolves REQ-06's status-visibility AC. `in_progress` between calls means paused, not "working." |
 | `getOutput` | `{run_id}` | `{epic: object}` or `NOT_READY` error | Only returns an artifact once the run is `complete` (REQ-04 AC3). |
 | `listRuns` | `{}` | `{runs: RunSummary[]}` | P1 / REQ-08. |
@@ -327,19 +326,32 @@ need completed runs retrievable. Resolves PRD GAP-03.
 pause/resume.**
 `getRunStatus` reports `waiting_on_human` for as long as the escalated question goes
 unanswered — indefinitely, with no auto-resolution. Because all durable run state lives on disk
-(see State Store above) and nothing advances a run except an explicit `submitAnswers` call (see
+(see State Store above) and a waiting run advances only on explicit submission (see
 "No Autonomous Progress"), a held run resuming after an arbitrary gap is not a special code
 path — it's the same resume-from-disk mechanism the run already uses between any two calls. The
 Risk-A spike (`docs/spike-plugin-hive-drivability-findings.md`) is what confirms this holds true
 for the underlying plugin-hive kickoff+plan engine, not just for Minerva's own wrapper state.
 *Alternative considered:* timeout-then-default-answer — rejected outright, not just deferred: it
 directly violates the hard exclusion against auto-approving or guessing. Resolves REQ-06 /
-PRD GAP-04.
+PRD GAP-04. See AD-6 for portable handoff.
+
+**AD-6 — Portable handoff and explicit continuation (amends AD-5).**
+A waiting run can export a portable bundle and push the workspace branch so the
+destination can restore the recorded commit. A resume lease protects the
+workspace while another process restores it. Minerva attempts the saved session
+and replays context from disk if it is missing. Staging answers or plan edits is
+disk-only. `submitStaged` explicitly advances the run with the staged answers.
+The original one-answer `submitAnswers` call remains available.
+
+Pantheon reads `minerva pending --json` for its board feed and owns runner
+enablement. Minerva's CLI and MCP use the same local dispatch methods. The
+workflow has no direct calls from Minerva to Consus or Delphi.
 
 **AD-6 — Park and resume follow the Pantheon interaction lifecycle (PANT-1249).**
-Every park is recorded on the run as an epoch-numbered `park` and reported by `getRunStatus` as a
-`pantheon:park-record/v1`. A run parks on a question (`awaiting-answer`), and `parkRun` can park
-it on time or a signal; `resumeRun` resumes those with no answer and drives exactly one turn.
+Every park is recorded on the run as an epoch-numbered `open_park` and reported by `getRunStatus`
+as `park`, a `pantheon:park-record/v1`. A run parks on a question (`awaiting-answer`), and
+`parkOnCause` can park it on time or a signal; `resumeOnCause` resumes those with no answer and
+drives exactly one turn.
 A resume is ordered **claim → turn → settle**. The claim (pid, host, epoch) is written first, and
 the question stays pending while it is held. The turn runs. Then marking the question answered,
 releasing the claim and opening the next park happen in one locked write in `recordTurn`. A
@@ -349,9 +361,18 @@ crash between "answered" and "session persisted" cannot strand the run, and a du
 of a settled epoch returns `already_resumed` without a second turn.
 When the recorded session no longer resolves (or was never recorded), the turn is rebuilt from
 `state_ref`: a fresh session gets the run's stored `drive_prompt` plus the answer or resume note.
-`state_ref` is `{kind: "file"}`, the run's worktree on the parking host. Resuming on another
-device is out of scope, because the worktree is not pushed anywhere until the plan completes.
-Multi-answer sets are refused whole; staged sets are PANT-925.
+Where `state_ref` points is decided by PANT-1257 (a). On a pushing path (a `worktree` run, whose
+branch `run/<id>` has an origin) Minerva commits the working branch and pushes it every time the
+run parks, verifies the remote sha with `ls-remote`, and records
+`{kind: "git", repo, branch: "run/<id>", sha}`: the sha resolves on the remote from any fresh
+clone. Paths that don't push record `{kind: "file", path, device_local: true, reason}`. These are a
+`fresh_init` workspace with no origin, the review lane, `MINERVA_PARK_PUSH=0`, and a push that
+failed (the park still happens and `reason` says why). Only the parking host can rebuild a
+file-backed run. The push reuses `park.ts`'s `preparePushedWorkspace` (the same commit, push and
+verify that `parkRun` bundles use). A park snapshot commit means a later `commitAndPushPlan`
+commits only what changed after the last park.
+`submitAnswers` refuses a multi-answer set whole; a whole set goes through `stageAnswers` and
+`submitStaged`.
 
 ## PRD Gap Report — resolution status
 - GAP-01 (Q&A message schema) — **resolved**, see API Contract above.

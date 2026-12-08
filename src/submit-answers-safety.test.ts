@@ -70,7 +70,7 @@ async function startParkedRun(): Promise<{ runId: string; questionId: string }> 
   return { runId: run_id, questionId: questions[0]!.id };
 }
 
-test("two answers are rejected with VALIDATION_FAILED and the run record is left unchanged", async () => {
+test("two answers to one question are rejected with VALIDATION_FAILED and the run record is left unchanged", async () => {
   const d = new FlakyDriver(new Set());
   install(d);
   const { runId, questionId } = await startParkedRun();
@@ -86,7 +86,7 @@ test("two answers are rejected with VALIDATION_FAILED and the run record is left
         { question_id: questionId, answer: "second" },
       ],
     }),
-    (e: unknown) => e instanceof MinervaError && e.code === "VALIDATION_FAILED" && /one answer per call/.test(e.message),
+    (e: unknown) => e instanceof MinervaError && e.code === "VALIDATION_FAILED" && /answered twice/.test(e.message),
   );
 
   assert.deepEqual(readRunRecord(runId), before);

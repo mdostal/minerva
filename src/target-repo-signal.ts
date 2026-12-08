@@ -14,7 +14,7 @@
 //                            a worktree and commit+push the planned bundle into that real repo.
 //
 // Config-driven (project idiom): MINERVA_REPO_CHECKOUT_BASE overrides where slugs are checked out;
-// it defaults to ~/Documents/work/dostal/code, where the plugin repos already live.
+// it defaults to <MINERVA_HOME>/repos (MINERVA_HOME defaults to ~/.minerva), never a dev-laptop path.
 // MINERVA_GIT_CLONE_PROTOCOL (https|ssh, default https) picks how a bare slug is cloned; https is the
 // default because runner containers usually have no github.com host key (PANT-902).
 
@@ -27,8 +27,12 @@ import { GIT_SIDE_EFFECTS_VAR, gitSideEffectsEnabled, gitSideEffectsOffReason } 
 
 // Local base directory where target/plugin repos are checked out. A resolved owner/repo slug maps
 // to <base>/<repo>. Config-driven so a different deployment can relocate it without a code change.
+// Default: <MINERVA_HOME>/repos, the same MINERVA_HOME convention as run-manager.ts's minervaHome()
+// (duplicated rather than imported, as telemetry.ts does, to keep this module free of run-manager).
 export function repoCheckoutBase(): string {
-  return process.env.MINERVA_REPO_CHECKOUT_BASE ?? join(homedir(), "Documents", "work", "dostal", "code");
+  const override = process.env.MINERVA_REPO_CHECKOUT_BASE?.trim();
+  if (override) return override;
+  return join(process.env.MINERVA_HOME ?? join(homedir(), ".minerva"), "repos");
 }
 
 export type GitCloneProtocol = "https" | "ssh";

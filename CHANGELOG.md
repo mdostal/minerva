@@ -14,7 +14,9 @@ All notable changes to Minerva are documented in this file.
   non-Claude planner CLI is resolved from `HIVE_PLAN_AGNOSTIC_CLI`, then from the installed
   plugin under `~/.claude/plugins/`; the `~/code/plugin-hive-fork*` dev-checkout candidates are
   gone. When it can't be resolved, a `agnostic_plan_cli_unresolved` warning names the variable
-  and the run plans with the built-in Claude driver.
+  and the run plans with the built-in Claude driver. `MINERVA_REPO_CHECKOUT_BASE` (where an on-demand clone of a
+  slug/URL target lands) now defaults to `$MINERVA_HOME/repos` instead of
+  `~/Documents/work/dostal/code`.
 - **Minerva's narrow job: planning only; git network side effects are one switch** (PANT-2084):
   `MINERVA_GIT_SIDE_EFFECTS=on|off` decides whether Minerva clones, fetches, commits and pushes.
   Unset, it is `off` when a Pantheon core-api URL is configured and `on` otherwise, so standalone

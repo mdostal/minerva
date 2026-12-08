@@ -14,6 +14,19 @@ All notable changes to Minerva are documented in this file.
 
 ### Changed
 
+- **One explicit submit resumes a run once with its whole answer set** (PANT-925): the run
+  record's `draft` is the one store of staged answers. `stageAnswer` now records through the same
+  write as `stageAnswers` (draft plus `answer_log`, same validation, still returns
+  `{run_id, question_id}`), and `questions.yaml` shows each draft as the question's `answer`.
+  `submitStaged` submits the open question set with one driver call: a hand edit in
+  `questions.yaml` that differs from the draft wins and is logged with actor `file`; a required
+  question with no answer is rejected with `VALIDATION_FAILED` naming it and nothing changes; a
+  failed driver call returns every question to `pending` with its draft intact. `submitAnswers`
+  accepts several answers when all of them belong to the open set: it stages them and resumes
+  once if that completes the set (one answer behaves as before; `resumeRun` still takes one).
+  Plan defaults for a multi-question set are staged as drafts (actor `defaults`) and submitted
+  only when they complete the set; otherwise the run parks with the human questions pending.
+
 - **No operator-laptop path defaults** (PANT-2083): greenfield runs no longer default to
   `~/repos/consus-seeds`. With `MINERVA_SEED_REPO` unset, a run with no resolved target repo
   starts from a fresh empty git repo (`git init`, one empty commit, branch `run/<run_id>`) in its

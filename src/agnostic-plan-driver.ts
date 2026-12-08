@@ -107,7 +107,7 @@ export function resolveAgnosticPlanCli(): AgnosticPlanCliResolution {
 /** Path of the ported CLI, or null (with one structured WARN line on stderr) when unresolved. */
 export function agnosticPlanCliPath(): string | null {
   const resolved = resolveAgnosticPlanCli();
-  if (resolved.path) return resolved.path;
+  if (resolved.path !== null) return resolved.path;
   // Silent-null-fallback observability (PAN-7734 starved a build lane before anyone noticed
   // this): one structured JSON line to stderr, naming the env var and every path checked, so a
   // real deployment can grep/alert on this instead of the fallback being invisible.

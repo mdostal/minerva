@@ -230,8 +230,9 @@ test("an answer to a run that is no longer parked returns stale_handle and is re
 
 // --- set atomicity -----------------------------------------------------------------------------
 
-test("a multi-answer set over two pending questions is refused whole: nothing applied, no turn", async () => {
-  const d = new ScriptedDriver();
+// PANT-925 owns the multi-answer semantics: a set inside the open question set is accepted
+// whole (one turn), a set with any entry outside it is refused whole. Never truncated.
+async function startParkedSetOfTwo(d: ScriptedDriver): Promise<{ runId: string; questionId: string }> {
   install(d);
   const { runId, questionId } = await startParkedRun();
   // A second pending question in the same parked set (an envelope set of two).
@@ -240,6 +241,12 @@ test("a multi-answer set over two pending questions is refused whole: nothing ap
   updateRunRecord(runId, {
     questions: [...record.questions, { ...first, id: "q-2", qid: "scope", text: "What is in scope?" }],
   });
+  return { runId, questionId };
+}
+
+test("a multi-answer set with one entry outside the open set is refused whole: nothing applied, no turn", async () => {
+  const d = new ScriptedDriver();
+  const { runId, questionId } = await startParkedSetOfTwo(d);
   const before = readRunRecord(runId);
   const turns = d.turns;
 
@@ -249,13 +256,32 @@ test("a multi-answer set over two pending questions is refused whole: nothing ap
       channel: "human",
       answers: [
         { question_id: questionId, answer: "a" },
-        { question_id: "q-2", answer: "b" },
+        { question_id: "q-99", answer: "b" },
       ],
     }),
     (e: unknown) => e instanceof MinervaError && e.code === "VALIDATION_FAILED",
   );
   assert.deepEqual(readRunRecord(runId), before, "refused whole: no question marked answered");
   assert.equal(d.turns, turns);
+});
+
+test("a multi-answer set over the whole open set is accepted whole: both answered, one turn", async () => {
+  const d = new ScriptedDriver();
+  const { runId, questionId } = await startParkedSetOfTwo(d);
+  const turns = d.turns;
+
+  await submitAnswers({
+    run_id: runId,
+    channel: "human",
+    answers: [
+      { question_id: questionId, answer: "a" },
+      { question_id: "q-2", answer: "b" },
+    ],
+  });
+  const record = readRunRecord(runId);
+  assert.equal(record.questions.find((q) => q.id === questionId)?.status, "answered");
+  assert.equal(record.questions.find((q) => q.id === "q-2")?.status, "answered");
+  assert.equal(d.turns, turns + 1, "accepted whole: exactly one turn for the set");
 });
 
 // --- session-gone fallback ---------------------------------------------------------------------

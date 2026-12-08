@@ -6,6 +6,15 @@ All notable changes to Minerva are documented in this file.
 
 ### Changed
 
+- **No operator-laptop path defaults** (PANT-2083): greenfield runs no longer default to
+  `~/repos/consus-seeds`. With `MINERVA_SEED_REPO` unset, a run with no resolved target repo
+  starts from a fresh empty git repo (`git init`, one empty commit, branch `run/<run_id>`) in its
+  own workspace; `MINERVA_SEED_REPO` still works as an opt-in seed, and a set-but-missing path
+  still fails `startRun` with `VALIDATION_FAILED`. `defaultSeedRepoPath()` is removed. The
+  non-Claude planner CLI is resolved from `HIVE_PLAN_AGNOSTIC_CLI`, then from the installed
+  plugin under `~/.claude/plugins/`; the `~/code/plugin-hive-fork*` dev-checkout candidates are
+  gone. When it can't be resolved, a `agnostic_plan_cli_unresolved` warning names the variable
+  and the run plans with the built-in Claude driver.
 - **Minerva sends its own caller token, never the operator token** (Pantheon first-cut-trust 1c):
   the token on core-api writes is now selected by `MINERVA_OPERATOR_TOKEN_TAGS`, default
   `provider=pantheon,kind=caller-token,caller=runtime-agent` (the runtimes' agent token), injected

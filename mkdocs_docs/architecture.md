@@ -74,7 +74,7 @@ Owns run lifecycle:
 | Case | Workspace |
 |------|-----------|
 | `target_repo` provided | Git **worktree** cut from that repo's `dev` branch |
-| `target_repo` absent (greenfield) | Git **worktree** cut from a resolved repo: a `MINERVA_REPO_MAP` god repo, `MINERVA_INCUBATOR_REPO`, or the seed repo (`MINERVA_SEED_REPO`, default `~/repos/consus-seeds`) |
+| `target_repo` absent (greenfield) | Git **worktree** cut from a resolved repo: a `MINERVA_REPO_MAP` god repo, `MINERVA_INCUBATOR_REPO`, or the opt-in seed repo (`MINERVA_SEED_REPO`). When none resolves: a **fresh empty git repo** (`git init`) in the run workspace |
 
 Either way, plugin-hive's `.pHive/` always lives inside a valid git repo.
 

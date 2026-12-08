@@ -22,6 +22,10 @@
 | `MINERVA_HIVE_PLUGIN_DIR` | Path to a local `plugin-hive-fork` checkout — required for `MINERVA_DRIVER=forked` until plugin-hive#341 merges | unset |
 | `MINERVA_ALLOWED_TARGET_REPOS` | Comma-separated list of allowed `target_repo` values (slugs and/or absolute paths). Unset = no restriction. | unset |
 | `MINERVA_GIT_CLONE_PROTOCOL` | How a bare `owner/repo` `target_repo` slug is cloned: `https` (`https://github.com/<slug>.git`) or `ssh` (`git@github.com:<slug>.git`). Explicit URLs are always used as given. | `https` |
+| `MINERVA_SEED_REPO` | Opt-in seed for greenfield runs: a local git repo that a run with no resolved target repo is cut from as a worktree. Unset, such a run starts from a fresh empty git repo (`git init`) in its own workspace. Set but missing: `startRun` fails with `VALIDATION_FAILED` | unset |
+| `HIVE_PLAN_AGNOSTIC_CLI` | Path to plugin-hive's `hive/agnostic/plan-agnostic.mjs`, the planner CLI used when planning is routed to a non-Claude runtime. Unset, Minerva looks in the installed plugin (`~/.claude/plugins/plugin-hive/`, then the newest `~/.claude/plugins/cache/plugin-hive/plugin-hive/<version>/`). When neither resolves (or the variable names a missing file), resolution fails with a `agnostic_plan_cli_unresolved` warning on stderr that names this variable, and the run plans with the built-in Claude driver | unset |
+| `MINERVA_PLAN_AGNOSTIC` | `off` disables routing planning to a non-Claude runtime | unset |
+| `OPENCODE_BIN` | `opencode` binary the non-Claude planner runs through | `opencode` |
 | `MINERVA_FALLBACK_CLI` | Fallback CLI command if Heimdall routing fails | unset |
 | `MINERVA_FALLBACK_MODEL` | Fallback model if Heimdall routing fails (requires `MINERVA_FALLBACK_CLI`) | unset |
 

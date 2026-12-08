@@ -163,6 +163,8 @@ Other methods: `getRunStatus`, `listRuns`, `abortRun`. Useful env vars:
 | `MINERVA_CLAUDE_TOKEN_TAGS` | Portunus tag selector of the Claude credential handed to spawned `claude` children when neither `CLAUDE_CODE_OAUTH_TOKEN` nor `~/.zshrc` provides one (PANT-1169). Injected via `POST /api/secrets/inject` once per process, read, deleted; the value goes only into the child's env. Unresolvable: the child spawns as before and the reason is logged once | `$MULTICA_RUNTIME_CLAUDE_TOKEN_TAGS`, else `provider=anthropic,project=ffevents` |
 | `MINERVA_CLAUDE_CREDENTIAL_INJECT` | `off` skips the Claude credential inject (the test suite sets it) | unset |
 | `MINERVA_GIT_CLONE_PROTOCOL` | Clone protocol for a bare `owner/repo` `target_repo` slug: `https` or `ssh`. Explicit URLs are used as given. | `https` |
+| `MINERVA_SEED_REPO` | Opt-in seed for greenfield runs: a local git repo that a run with no resolved target repo is cut from as a worktree. Unset, such a run starts from a fresh empty git repo (`git init`) in its own workspace. Set but missing: `startRun` fails with `VALIDATION_FAILED` | unset |
+| `HIVE_PLAN_AGNOSTIC_CLI` | Path to plugin-hive's `hive/agnostic/plan-agnostic.mjs`, the planner CLI used when planning is routed to a non-Claude runtime. Unset, Minerva looks in the installed plugin (`~/.claude/plugins/plugin-hive/`, then the newest `~/.claude/plugins/cache/plugin-hive/plugin-hive/<version>/`). When neither resolves (or the variable names a missing file), resolution fails with a `agnostic_plan_cli_unresolved` warning on stderr that names this variable, and the run plans with the built-in Claude driver | unset |
 
 ```bash
 npm test          # tsx --test, TDD suite across src/ + bin/

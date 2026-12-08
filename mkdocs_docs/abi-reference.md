@@ -578,7 +578,7 @@ echo '{"method":"startHiveBridge","params":{"cwd":"/work/repo","ticket_id":"PANT
 ## `resumeHiveBridge`
 
 Run this when the ticket comes back after an answer (submitting the question ticket moves it to
-`todo`, which re-runs its agent). One read of the ticket's question state, no polling. When the
+`todo`, which re-runs its agent). It reads the ticket's question state once per call. When the
 answers are submitted it writes each `answer`, and `status: answered`, onto the envelope, records
 the claim, and re-invokes the stored `skill_prompt` exactly once. The skill continues from its own
 on-disk state. If it parks again the next envelope is raised on the same ticket (`park_epoch` + 1).

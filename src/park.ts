@@ -39,6 +39,7 @@ import {
 } from "./run-manager.ts";
 import { currentPark, readStagedAnswers, serializeQuestions } from "./staged-input.ts";
 import { normalizeTargetRepoValue } from "./target-repo-signal.ts";
+import { GIT_SIDE_EFFECTS_VAR, gitSideEffectsEnabled, gitSideEffectsOffReason } from "./git-side-effects.ts";
 
 export const PARK_BUNDLE_FORMAT = "minerva-park-bundle";
 export const PARK_BUNDLE_VERSION = 1;
@@ -231,7 +232,17 @@ export function parkRun(params: Record<string, unknown>): ParkResult {
   if (params.push !== undefined && typeof params.push !== "boolean") {
     throw new MinervaError("VALIDATION_FAILED", "parkRun `push` must be a boolean");
   }
-  const push = params.push !== false;
+  // Pushing the workspace branch is a git side effect (git-side-effects.ts): on by default only
+  // when they are on. With them off the bundle is written unpushed (resumable on this host), and
+  // an explicit `push: true` is refused rather than silently ignored.
+  if (params.push === true && !gitSideEffectsEnabled()) {
+    throw new MinervaError(
+      "VALIDATION_FAILED",
+      `parkRun push:true is not allowed while git side effects are off (${gitSideEffectsOffReason()}). ` +
+        `The runtime pushes the workspace branch; set ${GIT_SIDE_EFFECTS_VAR}=on to let Minerva push.`,
+    );
+  }
+  const push = params.push ?? gitSideEffectsEnabled();
 
   const snapshot = readRunRecord(runId);
   assertParkable(snapshot);

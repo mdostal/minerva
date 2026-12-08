@@ -3,7 +3,7 @@
 // defaults epic, Auriga-integration slice). This is the exact command Auriga (or the `minerva-dev`
 // Multica agent it routes an un-planned ticket to) invokes non-interactively:
 //
-//   minerva-plan --ticket <multica-issue-id> [--target-repo <path>] [--file-to-multica] [--commit] [--push]
+//   minerva-plan --ticket <multica-issue-id> [--target-repo <path>] [--file-to-multica]
 //   minerva-plan --idea-brief <path>          [--mode auto|agent|off] [--defaults-file <path>] [--json]
 //   minerva-plan --idea "<text>"              [--target-repo <path>]  [--json]
 //   minerva-plan --promote <issue_id>[,<issue_id>...] [--json]
@@ -20,16 +20,17 @@
 // Exit code: 0 when the plan completed (and, if requested, stories were filed); 2 when the plan
 // parked on a genuine human gate that had no pre-baked default (so a router can escalate to
 // Delphi/a human); 1 on error. On exit 2 a run waiting on a human is parked (PANT-1930): a portable
-// bundle is written (see src/park.ts) and the workspace branch pushed, so any instance can resume
-// it later; the bundle location is printed (report.park.bundle_path with --json). A park that
+// bundle is written (see src/park.ts) and, when git side effects are on, the workspace branch is
+// pushed so any instance can resume it later; the bundle location is printed (report.park.bundle_path with --json). A park that
 // fails (e.g. nothing to push to) is reported as report.park.error and on stderr; the exit code
 // stays 2.
 
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { runHeadlessPlan, resolveIdeaFromTicket, fileAllStoriesToMultica, promoteParkedStories } from "../src/plan-runner.ts";
 import { resolveLocalCheckout, deriveRepoSlugFromWorkspace } from "../src/target-repo-signal.ts";
 import { parkRun } from "../src/park.ts";
+import { getOutput } from "../src/output-emitter.ts";
+import { GIT_SIDE_EFFECTS_VAR, gitSideEffects } from "../src/git-side-effects.ts";
 import type { PlanDefaultsMode } from "../src/plan-defaults.ts";
 
 interface Args {
@@ -99,38 +100,21 @@ const HELP = `minerva-plan — headless "plan this ticket/idea" entry (Auriga-in
   --file-to-multica      file decomposed stories back to Multica as sub-issues of the ticket
   --park                 with --file-to-multica: file the stories in backlog (gated), not todo
   --promote <ids>        open the gate: move parked stories (comma-separated ids) to todo, unassigned
-  --commit               commit the .pHive epic+stories in the run workspace
-  --push                 push the run workspace branch to origin (durable; needs a remote)
+  --commit, --push       deprecated, ignored: MINERVA_GIT_SIDE_EFFECTS decides (see below)
   --json                 emit a machine-readable JSON result
   --park-out <dir>       where to write the park bundle when the plan parks (exit 2);
                          default: $MINERVA_HOME/parked/<run_id>
   --no-park-push         write the park bundle without committing/pushing the workspace branch
                          (the bundle is then only resumable on this host)
+
+Git side effects (MINERVA_GIT_SIDE_EFFECTS=on|off):
+  off  Minerva does not clone, fetch, commit or push. --target-repo must be a local path to an
+       existing checkout; the result lists the plan files written and the branch they sit on
+       (plan_artifacts) for the caller to commit and push. Default when a Pantheon core-api URL
+       is configured (PANTHEON_API_URL and friends).
+  on   Minerva clones a slug/URL target on demand, commits the plan and pushes it. Default
+       otherwise.
 `;
-
-// Best-effort commit of the produced .pHive epic+stories in the run workspace. The run workspace
-// is either a worktree on branch run/<run_id> off the target repo's dev (idea targets a repo), or
-// a fresh scratch git repo (greenfield). Never throws -- durability failures are reported, not
-// fatal to the plan itself.
-function commitWorkspace(workspacePath: string, ideaLabel: string): { committed: boolean; error?: string } {
-  try {
-    execFileSync("git", ["-C", workspacePath, "add", "-A", ".pHive"], { stdio: "pipe" });
-    execFileSync("git", ["-C", workspacePath, "commit", "-q", "-m", `plan: ${ideaLabel} -- Minerva headless kickoff+plan output`], { stdio: "pipe" });
-    return { committed: true };
-  } catch (e) {
-    return { committed: false, error: e instanceof Error ? e.message : String(e) };
-  }
-}
-
-function pushWorkspace(workspacePath: string, runId: string): { pushed: boolean; branch?: string; error?: string } {
-  try {
-    const branch = execFileSync("git", ["-C", workspacePath, "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" }).trim();
-    execFileSync("git", ["-C", workspacePath, "push", "-u", "origin", branch], { stdio: "pipe" });
-    return { pushed: true, branch };
-  } catch (e) {
-    return { pushed: false, error: e instanceof Error ? e.message : String(e) };
-  }
-}
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
@@ -169,9 +153,10 @@ async function main(): Promise<void> {
 
   // Resolve the build target repo for this seed (Gate-2). Explicit --target-repo (CLI) wins;
   // otherwise the ticket's OWN declared target_repo (metadata or a `target_repo:` line in the
-  // description) drives it. A slug/URL is cloned on demand into a local checkout (with a `dev`
-  // branch) so the finished plan is committed+pushed into that real repo, and the slug is stamped
-  // onto every filed child story so the build lane builds each in the same repo.
+  // description) drives it. With git side effects on, a slug/URL is cloned on demand into a local
+  // checkout (with a `dev` branch) and the finished plan is committed+pushed into that repo; with
+  // them off only a local path is accepted. Either way the slug is stamped onto every filed child
+  // story so the build lane builds each in the same repo.
   let targetRepoPath: string | undefined = args.targetRepo;
   let targetRepoSlug: string | null = null;
   const declaredTarget = args.targetRepo ?? ticketTargetRepo ?? null;
@@ -212,7 +197,7 @@ async function main(): Promise<void> {
       try {
         const parked = parkRun({
           run_id: result.run_id,
-          push: args.parkPush,
+          ...(args.parkPush ? {} : { push: false }),
           ...(args.parkOut ? { out: args.parkOut } : {}),
         });
         report.park = {
@@ -234,11 +219,18 @@ async function main(): Promise<void> {
     process.exit(2);
   }
 
-  // Durability: commit (+ optionally push) the .pHive output in the run workspace.
+  // What was written and where: the plan files (relative to the workspace) and the branch they sit
+  // on. Whether they were also committed and pushed is decided once, at completion, by
+  // MINERVA_GIT_SIDE_EFFECTS (src/git-side-effects.ts) -- this entry has no push of its own.
+  const completed = getOutput({ run_id: result.run_id });
+  report.git_side_effects = gitSideEffects();
+  report.plan_artifacts = completed.plan_artifacts ?? null;
+  report.plan_push = completed.plan_push ?? null;
   if (args.commit || args.push) {
-    const c = commitWorkspace(result.workspace_path, ideaLabel);
-    report.commit = c;
-    if (args.push && c.committed) report.push = pushWorkspace(result.workspace_path, result.run_id);
+    process.stderr.write(
+      `minerva-plan: --commit/--push are deprecated and do nothing; ${GIT_SIDE_EFFECTS_VAR} ` +
+        `(currently ${report.git_side_effects}) decides whether Minerva commits and pushes the plan.\n`,
+    );
   }
 
   // File the decomposed stories of EVERY produced epic back to Multica as sub-issues of the origin

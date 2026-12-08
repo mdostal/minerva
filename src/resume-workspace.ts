@@ -8,6 +8,20 @@ import { MinervaError } from "./errors.ts";
 import { defaultParkDir, PARK_BUNDLE_FORMAT, PARK_BUNDLE_VERSION, type WorkspacePointer } from "./park.ts";
 import { validateBranch } from "./tool-descriptor.ts";
 import { isUuidShaped, minervaHome, readRunRecord, type RunRecord } from "./run-manager.ts";
+import { GIT_SIDE_EFFECTS_VAR, gitSideEffectsEnabled, gitSideEffectsOffReason } from "./git-side-effects.ts";
+
+// Resuming a parked bundle clones the workspace repo and takes a lease by pushing a tag to it.
+// Both are git network side effects (git-side-effects.ts), so with them off the resume is refused
+// up front instead of half-running. A run parked with them off was not pushed either, so its
+// bundle only resumes in place on the host that parked it (answer it there instead).
+function requireGitSideEffects(what: string): void {
+  if (gitSideEffectsEnabled()) return;
+  throw new MinervaError(
+    "VALIDATION_FAILED",
+    `${what} needs git network access, and git side effects are off (${gitSideEffectsOffReason()}). ` +
+      `Set ${GIT_SIDE_EFFECTS_VAR}=on to resume a pushed park bundle.`,
+  );
+}
 
 function git(cwd: string, args: string[], input?: string): string {
   return execFileSync("git", ["-C", cwd, ...args], {
@@ -80,6 +94,7 @@ export function readResumeBundle(params: Record<string, unknown>) {
 type ResumeBundle = ReturnType<typeof readResumeBundle>;
 
 export function restoreWorkspace(bundle: ResumeBundle, { deferPlanState = false } = {}) {
+  requireGitSideEffects("Restoring a parked workspace (git clone)");
   const root = resolve(minervaHome(), "resume-workspaces");
   mkdirSync(root, { recursive: true, mode: 0o700 });
   const tmp = mkdtempSync(join(root, bundle.record.run_id + "-"));
@@ -120,6 +135,7 @@ export function restoreWorkspace(bundle: ResumeBundle, { deferPlanState = false 
 // A lease lives on the shared remote. A per-home lock cannot coordinate copies of a bundle.
 // Each lease has a unique tag object, so a previous holder cannot release a replacement lease.
 export function claimResume(repo: string, bundle: ResumeBundle) {
+  requireGitSideEffects("Claiming a parked run (lease tag push)");
   const tag = "minerva-resume/" + bundle.record.run_id;
   const ref = "refs/tags/" + tag;
   const current = git(repo, ["ls-remote", "--refs", "origin", ref]).split(/\s+/)[0] ?? "";

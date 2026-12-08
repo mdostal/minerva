@@ -43,12 +43,12 @@ import {
   type StateRef,
 } from "./run-manager.ts";
 import { preparePushedWorkspace } from "./park.ts";
+import { gitSideEffectsEnabled, gitSideEffectsOffReason } from "./git-side-effects.ts";
 import { abortRun } from "./cleanup-ledger.ts";
 import { extractClassifiedQuestion } from "./escalation-classification.ts";
 import { checkAndMarkComplete } from "./output-emitter.ts";
 import {
   SpawnDriver,
-  SubagentDriver,
   ForkedHiveDriver,
   TurnTimeoutError,
   isSessionGoneError,
@@ -75,19 +75,25 @@ import {
 
 // MINERVA_DRIVER selects the Driver implementation, following MODEL/CLAUDE_TIMEOUT_MS's
 // existing env-var-read pattern in driver.ts. Default remains "spawn" -- cheaper, faster,
-// already proven in production. Operators opt into "subagent" where orphaning is the active
-// pain, or "forked" (forked-driver-integration epic) where even the question-wait step should
-// carry zero orphan risk (no live process at all while waiting on a human -- state lives on
-// disk as a question envelope); an unrecognized value fails loudly at startup rather than
-// silently falling back.
+// already proven in production. Operators opt into "forked" (forked-driver-integration epic)
+// where the question-wait step should carry zero orphan risk (no live process at all while
+// waiting on a human -- state lives on disk as a question envelope). "subagent" was retired in
+// PANT-2082 (it waited on a timed `claude agents --json` loop); it and any unrecognized value
+// fail loudly at startup rather than silently falling back.
 function selectDriver(): Driver {
   const value = process.env.MINERVA_DRIVER ?? "spawn";
   if (value === "spawn") return new SpawnDriver();
-  if (value === "subagent") return new SubagentDriver();
   if (value === "forked") return new ForkedHiveDriver();
+  if (value === "subagent") {
+    throw new MinervaError(
+      "VALIDATION_FAILED",
+      `MINERVA_DRIVER "subagent" was retired (PANT-2082): it waited on a timed loop over ` +
+        `\`claude agents --json\`. Use "spawn" (the default) or "forked"`,
+    );
+  }
   throw new MinervaError(
     "VALIDATION_FAILED",
-    `Unrecognized MINERVA_DRIVER value "${value}" -- expected "spawn", "subagent", or "forked"`,
+    `Unrecognized MINERVA_DRIVER value "${value}" -- expected "spawn" or "forked"`,
   );
 }
 
@@ -386,9 +392,14 @@ function openPark(record: RunRecord, reason: ParkReason, stateRef: StateRef): Pi
 // and the park points at {kind: "git", repo, branch, sha}, a sha that resolves on the remote from
 // any clone. Paths that don't push (a fresh_init workspace with no origin, the review lane, or
 // MINERVA_PARK_PUSH=0) get {kind: "file"}, marked device-local: only this host can rebuild from it.
+// Git side effects off (PANT-2084, the default in Pantheon mode) is such a path too: Minerva then
+// never commits or pushes, the runtime owns the push, so the park records a file state_ref.
 // A push that fails never fails the park; it falls back to file and says why.
 export function parkStateRef(record: RunRecord): StateRef {
   const local = (reason: string): StateRef => ({ kind: "file", path: record.workspace_path, device_local: true, reason });
+  if (!gitSideEffectsEnabled()) {
+    return local(`git side effects are off (${gitSideEffectsOffReason()}); the runtime owns commit and push`);
+  }
   if (process.env.MINERVA_PARK_PUSH === "0") return local("park push disabled (MINERVA_PARK_PUSH=0)");
   if (record.workspace_kind !== "worktree") return local(`${record.workspace_kind ?? "unknown"} workspace has no remote to push to`);
   try {
@@ -434,7 +445,7 @@ function buildQuestion(
     channel: classified.suggested_channel,
     status: "pending",
     // Structured envelope fields (kind/options/qid) carried through when the driver supplies
-    // them (ForkedHiveDriver's envelope-sourced questions do; SpawnDriver/SubagentDriver's prose
+    // them (ForkedHiveDriver's envelope-sourced questions do; SpawnDriver's prose
     // questions don't). Additive -- undefined for prose questions, which then resolve via the
     // free-text default path. These are what let the auto-answer loop pick a real option for a
     // single/multi-select gate instead of only ever answering free-text.
@@ -488,7 +499,7 @@ function extractQuestionSet(rawResult: string): { set_id: string; entries: Quest
 
 // Best-effort parse of the structured envelope fields a driver may embed alongside the question
 // text in its raw_result JSON (ForkedHiveDriver does; see its surfaceNextQuestion). Never throws
-// -- a non-JSON or field-less raw_result (the SpawnDriver/SubagentDriver prose case) yields an
+// -- a non-JSON or field-less raw_result (the SpawnDriver prose case) yields an
 // empty object, leaving the Question free-text-shaped exactly as before.
 function extractQuestionShape(rawResult: string): Partial<Pick<Question, "kind" | "options" | "qid">> {
   let parsed: any;

@@ -9,7 +9,7 @@ import { getRunStatus, type Channel } from "../src/run-manager.ts";
 import { getOutput, type CompletedEpic } from "../src/output-emitter.ts";
 import { fileAllStoriesToMultica } from "../src/plan-runner.ts";
 import { runStdioServer } from "../src/mcp-server.ts";
-import { agentInit, agentStatus } from "../src/agent-setup.ts";
+import { settleRunEvents } from "../src/run-events.ts";
 import { getMetrics } from "../src/metrics-summary.ts";
 import { buildReport, renderHtml, renderText, DEFAULT_STALE_HOURS } from "../src/report.ts";
 import { readFileSync } from "node:fs";
@@ -255,6 +255,12 @@ async function mainAgent(argv: string[]): Promise<void> {
     }
   }
 
+  // Harness setup is install-time only (PANT-2084): agent-setup.ts registers the MCP server and
+  // copies skills into a harness's config, which no planning run may do. It is loaded here, on the
+  // `minerva agent` install command, and nowhere else -- never a static import, so no run path
+  // (stdin ABI, `minerva mcp`, minerva-plan) even loads the module. src/agent-setup-reach.test.ts
+  // guards this.
+  const { agentInit, agentStatus } = await import("../src/agent-setup.ts");
   const result =
     sub === "init" ? agentInit(harness ? [harness] : undefined) : agentStatus(harness ? [harness] : undefined);
   process.stdout.write(JSON.stringify(result, null, 2) + "\n");
@@ -335,11 +341,16 @@ async function resumeRun(params: Record<string, unknown>): Promise<Record<string
     throw new Error("--file-to-multica requires --parent <issue_id>");
   }
 
-  await submitAnswers({
-    run_id: runId,
-    channel: channel as Channel,
-    answers: [{ question_id: questionId, answer }],
-  });
+  try {
+    await submitAnswers({
+      run_id: runId,
+      channel: channel as Channel,
+      answers: [{ question_id: questionId, answer }],
+    });
+  } finally {
+    // This process exits right after; let a terminal run event POST finish (src/run-events.ts).
+    await settleRunEvents();
+  }
 
   const after = getRunStatus({ run_id: runId }) as { status: string };
   const result: Record<string, unknown> = {

@@ -14,6 +14,7 @@ import { startRun, submitAnswers, parkOnCause, getQuestions, __setDriverForTest 
 import { getRunStatus, readRunRecord } from "./run-manager.ts";
 import { createSeedRepo } from "./test-cli.ts";
 import type { Driver, DriverInput, DriverResult } from "./driver.ts";
+import { GIT_SIDE_EFFECTS_VAR } from "./git-side-effects.ts";
 
 let minervaHome: string;
 let seedRepo: string;
@@ -23,6 +24,7 @@ let savedDriver: Driver | undefined;
 let previousSeedRepo: string | undefined;
 let previousHome: string | undefined;
 let previousParkPush: string | undefined;
+let previousGitSideEffects: string | undefined;
 
 // Every turn writes a file into the workspace (uncommitted planning progress) and asks a question.
 class WritingDriver implements Driver {
@@ -52,6 +54,10 @@ before(() => {
   previousHome = process.env.MINERVA_HOME;
   previousParkPush = process.env.MINERVA_PARK_PUSH;
   delete process.env.MINERVA_PARK_PUSH;
+  // The pushing-path tests need git side effects on (PANT-2084); pin it so a core-api URL in the
+  // environment (Pantheon mode) cannot turn them off underneath.
+  previousGitSideEffects = process.env[GIT_SIDE_EFFECTS_VAR];
+  process.env[GIT_SIDE_EFFECTS_VAR] = "on";
   minervaHome = mkdtempSync(join(tmpdir(), "minerva-home-state-ref-"));
   process.env.MINERVA_HOME = minervaHome;
   seedRepo = createSeedRepo();
@@ -74,6 +80,8 @@ after(() => {
   else process.env.MINERVA_HOME = previousHome;
   if (previousParkPush === undefined) delete process.env.MINERVA_PARK_PUSH;
   else process.env.MINERVA_PARK_PUSH = previousParkPush;
+  if (previousGitSideEffects === undefined) delete process.env[GIT_SIDE_EFFECTS_VAR];
+  else process.env[GIT_SIDE_EFFECTS_VAR] = previousGitSideEffects;
 });
 
 async function parkedRun(): Promise<string> {
@@ -138,6 +146,26 @@ test("a run that parks on a non-pushing path carries a device-local file state_r
     assert.equal(git(originRepo, "branch", "--list", `run/${runId}`), "", "nothing was pushed");
   } finally {
     delete process.env.MINERVA_PARK_PUSH;
+  }
+});
+
+test("with git side effects off (PANT-2084), a park commits and pushes nothing and carries a device-local file state_ref", async () => {
+  process.env[GIT_SIDE_EFFECTS_VAR] = "off";
+  try {
+    const runId = await parkedRun();
+    const ref = stateRefOf(runId);
+    assert.equal(ref.kind, "file");
+    assert.equal(ref.device_local, true);
+    assert.equal(ref.path, readRunRecord(runId).workspace_path);
+    assert.match(ref.reason, /git side effects are off/);
+    assert.equal(git(originRepo, "branch", "--list", `run/${runId}`), "", "nothing was pushed");
+
+    // A time park asks the same switch.
+    const park = parkOnCause(runId, { kind: "awaiting-time", not_before: "2026-10-31T18:00:00.000Z", renewals: 0 });
+    assert.equal(park.state_ref?.kind, "file");
+    assert.equal(git(originRepo, "branch", "--list", `run/${runId}`), "", "a time park pushed nothing either");
+  } finally {
+    process.env[GIT_SIDE_EFFECTS_VAR] = "on";
   }
 });
 

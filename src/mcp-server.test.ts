@@ -89,6 +89,27 @@ test("listTools returns all ABI methods as real MCP tools with names + descripti
   }
 });
 
+// PANT-2082: the operator rule is "no repeated polling by anyone". The tool surface an agent
+// reads must not tell it to poll; it points at the park/wake push path instead.
+test("no tool name, description or schema text tells the caller to poll", async () => {
+  const { tools } = await client.listTools();
+  for (const tool of tools) {
+    assert.doesNotMatch(JSON.stringify(tool), /poll/i, `${tool.name} still carries poll wording`);
+  }
+});
+
+test("startRun, getRunStatus and getQuestions describe one-shot reads and the park/wake push path", async () => {
+  const { tools } = await client.listTools();
+  const description = (name: string) => tools.find((t) => t.name === name)?.description ?? "";
+  // startRun returns once the run has parked or finished: nothing is left to wait for in a loop.
+  assert.match(description("startRun"), /returns once the run has parked/i);
+  assert.match(description("startRun"), /signal/i);
+  assert.match(description("startRun"), /woken/i);
+  for (const name of ["getRunStatus", "getQuestions"]) {
+    assert.match(description(name), /one-shot read/i, `${name} must be described as a one-shot read`);
+  }
+});
+
 test("calling capabilities via MCP returns the real ABI version, not a stub", async () => {
   const result = await client.callTool({ name: "capabilities", arguments: {} });
   assert.equal(result.isError, undefined);

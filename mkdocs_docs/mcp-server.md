@@ -70,6 +70,13 @@ Once wired, the following tools are available to your agent:
 | `listRuns` | `listRuns` |
 | `getQuestions` | `getQuestions` |
 | `submitAnswers` | `submitAnswers` |
+| `parkRun` | `parkRun` |
+| `stageAnswer` | `stageAnswer` |
+| `stageAnswers` | `stageAnswers` |
+| `stageEdit` | `stageEdit` |
+| `submitStaged` | `submitStaged` |
+| `resumeRun` | `resumeRun` |
+| `listPending` | `listPending` |
 | `getOutput` | `getOutput` |
 | `abortRun` | `abortRun` |
 | `getMetrics` | `getMetrics` |
@@ -79,6 +86,15 @@ with the server name, e.g. `mcp__minerva__startRun` in Claude Code.
 
 Tool descriptions carry the no-autonomous-progress contract and agent/human channel semantics
 so your calling agent understands the interaction pattern from the tool descriptions alone.
+
+### Answering a whole question set
+
+A parked run can hold several open questions at once (one **open question set**, sharing a
+`set_id`). Over MCP, stage answers with `stageAnswers` as many times as you like, read the
+current drafts back with `getQuestions` (each question carries `set_id`, `required` and
+`draft`), then call `submitStaged` once. Only that call drives the run. The CLI offers the same
+flow as `minerva answer --answers-file`, `minerva questions` and `minerva submit`; the
+[ABI Reference](abi-reference.md#the-stage-and-submit-commands) has the file shape and examples.
 
 ## The `minerva-plan` skill
 
@@ -95,4 +111,4 @@ memory between tool calls; all run state lives on disk under `MINERVA_HOME`.
 ## See also
 
 - [ABI Reference](abi-reference.md) — full parameter and response shapes
-- [Quickstart](quickstart.md) — the same 8 methods as direct subprocess calls
+- [Quickstart](quickstart.md) — the core methods as direct subprocess calls

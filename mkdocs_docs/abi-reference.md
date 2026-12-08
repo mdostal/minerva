@@ -553,6 +553,17 @@ question goes back to `pending` with its draft intact and the run goes back to
 
 Returns `{run_id, status, resumed_from?}`. With a bundle, `force: true` takes over
 an existing resume lease. `resumed_from` reports `session` or `replay` when known.
+`status` tells the outcomes apart: `complete` when the plan finished, `waiting_on_human` when
+the run parked on a new question set (read it with `getQuestions`).
+
+**Example:**
+```bash
+echo '{"method":"submitStaged","params":{"run_id":"<run_id>"}}' \
+  | npx tsx bin/minerva.ts
+```
+```json
+{"result":{"run_id":"<run_id>","status":"waiting_on_human","resumed_from":"session"}}
+```
 
 ## `resumeRun`
 
@@ -566,9 +577,60 @@ takes over an existing resume lease.
 Read the board feed from the current `MINERVA_HOME`. The default includes runs
 waiting for input. Pass `all: true` to include every status. Returns
 `{runs, skipped}`. Each run includes `run_id`, `status`, `created_at`,
-`bundle_path`, `parked_at` and pending `questions` from both channels.
+`bundle_path`, `parked_at` and pending `questions` from both channels (full
+question objects, as `getQuestions` returns them, including `set_id`, `required` and `draft`).
 The two bundle fields are null when there is no current bundle. `skipped`
 counts unreadable run records.
+
+## The stage and submit commands
+
+The CLI wraps the stage/submit methods for surfaces that would rather run a command than speak
+JSON over stdin. Each command prints the ABI envelope as JSON and exits `0` on success (staged,
+listed or resumed) or `1` with the error `code` in the envelope.
+
+```bash
+# Stage one answer (stageAnswer), or one with an actor (stageAnswers)
+minerva answer --run <run_id> --question q-1 --answer "SQLite" [--channel human|agent] [--actor NAME]
+# Stage a batch from a file (stageAnswers)
+minerva answer --run <run_id> --answers-file answers.json [--channel human|agent] [--actor NAME]
+# The open set with set_id, required and each question's latest draft (getQuestions)
+minerva questions --run <run_id> [--channel human|agent] [--json]
+# Every parked run with the same per-question fields (listPending)
+minerva pending [--all] [--json]
+# Submit the whole open set once (submitStaged)
+minerva submit (--run <run_id> | --bundle <dir>) [--force]
+```
+
+`--channel` defaults to `human`. `minerva submit` also writes one line to stderr with the new
+status, e.g. `Run <run_id>: complete`, or `Run <run_id>: waiting_on_human (parked on a new
+question set: ...)` when the driver raised more questions.
+
+### The answers file
+
+`--answers-file` takes the `stageAnswers` params without `run_id` and `channel`:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `answers` | `[{question_id, answer}]` | Non-empty. `answer` is a string, or an array of strings for `multi-select` |
+| `actor` | string? | Who gave the answers. `--actor` overrides it; both default to the channel |
+
+Any other field, an empty `answers` array, or an entry without a string `question_id` and a
+string or string-array `answer` is rejected with `VALIDATION_FAILED` before the run is read.
+`stageAnswers` then checks each entry against the open set as usual.
+
+**Example** (`answers.json`):
+```json
+{"answers":[{"question_id":"q-4","answer":"Postgres later"}],"actor":"consus"}
+```
+```bash
+minerva answer --run <run_id> --answers-file answers.json
+```
+```json
+{"result":{"run_id":"<run_id>","staged":["q-4"],"missing_required":[]}}
+```
+
+`minerva-plan` reports the same fields when it exits `2`: each entry of `pending_questions` has
+`id`, `text`, `channel`, `set_id`, `required` and `draft`.
 
 ## The `minerva report` command
 

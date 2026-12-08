@@ -6,6 +6,14 @@ All notable changes to Minerva are documented in this file.
 
 ### Added
 
+- **CLI and file contract for staging a whole answer set** (PANT-926): `minerva answer
+  --answers-file <path>` stages a batch (`{"answers":[{question_id, answer}], "actor"}`) through
+  `stageAnswers`, and `--actor` names who answered. `minerva questions --run <id> [--json]` lists
+  the open set with `set_id`, `required` and each question's `draft`; `minerva pending` shows the
+  same fields. `minerva submit` writes the new status to stderr, so a caller can tell `complete`
+  from a run parked on a new question set. `minerva-plan`'s exit-2 report carries `set_id`,
+  `required` and `draft` per pending question.
+
 - **Terminal-run KPI events to core-api** (PANT-2086): when a run completes or is aborted,
   Minerva makes one `POST /api/gods/minerva/run-events` (pantheon-v2 PANT-2085, `schema_version:
   1`) carrying the run's status, duration, question and escalation counts, and its per-run KPIs;

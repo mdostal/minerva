@@ -38,8 +38,10 @@ service — it's a subprocess driven one JSON call at a time.
 - **Land `ForkedHiveDriver` for real.** Consume plugin-hive-fork's structured headless-question
   protocol directly (no spawn-and-parse), turning the stub into a first-class driver, once
   `hive-workshop#127` merges.
-- **Wire the decision surface.** Connect `human`-channel questions to the live Delphi / Consus
-  surface so escalations become real decision threads, and answers flow back into `submitAnswers`.
+- **Questions and answers flow through Pantheon's board feed.** `human`-channel questions are
+  published to Pantheon's board feed and answers come back the same way into `submitAnswers`.
+  Minerva keeps zero knowledge of Consus/Delphi or any other god, and nothing in Minerva polls:
+  gods talk only through core-api.
 - **Emit planning metrics.** Surface per-run planning metrics (turns, escalations, time-to-spec,
   driver used) for comparison — `hive.config.yaml` already has `metrics.enabled: true`.
 

@@ -190,6 +190,8 @@ with them off the bundle is resumable on the host that parked it.
 ```bash
 minerva pending --json
 minerva answer --run UUID --question QUESTION_ID --channel human --answer 'Use SQLite'
+minerva answer --run UUID --answers-file answers.json   # a batch: {"answers":[{"question_id":"q-2","answer":"..."}]}
+minerva questions --run UUID                            # the open set with each question's latest draft
 minerva edit --run UUID --question QUESTION_ID --channel human --path notes.md --file notes.md
 minerva submit --run UUID
 ```

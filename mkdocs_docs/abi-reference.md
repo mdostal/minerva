@@ -562,7 +562,7 @@ echo '{"method":"submitStaged","params":{"run_id":"<run_id>"}}' \
   | npx tsx bin/minerva.ts
 ```
 ```json
-{"result":{"run_id":"<run_id>","status":"waiting_on_human"}}
+{"result":{"run_id":"<run_id>","status":"waiting_on_human","resumed_from":"session"}}
 ```
 
 ## `resumeRun`

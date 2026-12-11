@@ -6,6 +6,16 @@ All notable changes to Minerva are documented in this file.
 
 ### Added
 
+- **`minerva-plan` parks onto its own Pantheon ticket and resumes from it** (PANT-705): with the
+  Pantheon adapter on (a core-api URL set and `GET /api/plugins/minerva` reporting the plugin
+  enabled, or `MINERVA_PANTHEON_ADAPTER=on`), an exit-2 park posts the pending questions to
+  `POST /api/feed/questions` on the `--ticket` with `run_ref {runner: "minerva-plan", run_id}`.
+  Running `minerva-plan --ticket` again reads the ticket: not submitted exits 2 without running,
+  submitted stages the answers and resumes the run once through `submitStaged` (in place for an
+  unpushed park, from the park bundle on another instance; `--park-bundle` names it), and an
+  already-resumed run is reported, not re-planned. The JSON report gains a `pantheon` object.
+  Standalone parking is unchanged.
+
 - **CLI and file contract for staging a whole answer set** (PANT-926): `minerva answer
   --answers-file <path>` stages a batch (`{"answers":[{question_id, answer}], "actor"}`) through
   `stageAnswers`, and `--actor` names who answered. `minerva questions --run <id> [--json]` lists

@@ -194,12 +194,14 @@ async function main(): Promise<void> {
     ? await resumeFromFeed({ ticketId: args.ticket!, ...(args.parkBundle ? { bundle: args.parkBundle } : {}) })
     : { action: "none" };
   if (feed.action === "waiting") {
-    const report = { run_id: feed.run_id, status: "waiting_on_human", pantheon: { ...feed } };
+    const pantheon = { adapter: true, reason: adapter!.reason, feed: feed.action, qids: feed.qids };
+    const report = { run_id: feed.run_id, status: "waiting_on_human", pantheon };
     emit(args, report, `Run ${feed.run_id} is still waiting on ${feed.qids.length} question(s) on ticket ${args.ticket}; nothing ran.`);
     process.exit(2);
   }
   if (feed.action === "already_resumed") {
-    const report = { run_id: feed.run_id, status: feed.status, pantheon: { ...feed } };
+    const pantheon = { adapter: true, reason: adapter!.reason, feed: feed.action };
+    const report = { run_id: feed.run_id, status: feed.status, pantheon };
     emit(args, report, `Run ${feed.run_id} was already resumed (status: ${feed.status}); nothing ran.`);
     return;
   }

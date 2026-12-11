@@ -163,6 +163,7 @@ Other methods: `getRunStatus`, `listRuns`, `abortRun`. Useful env vars:
 | `MINERVA_CLAUDE_CREDENTIAL_INJECT` | `off` skips the Claude credential inject (the test suite sets it) | unset |
 | `MINERVA_GIT_SIDE_EFFECTS` | The one switch for git network side effects. `off`: Minerva never clones, fetches, commits or pushes; `target_repo` must be a local path to an existing checkout, and the finished run reports the plan files it wrote and their branch (`plan_artifacts`) for the caller to commit and push. `on`: Minerva clones a slug/URL target on demand, commits the plan and pushes it. Any other value is an error | `off` when a Pantheon core-api URL is set (`PANTHEON_API_URL` and its overrides), otherwise `on` |
 | `MINERVA_RUN_EVENTS` | `off` stops the terminal-run event (PANT-2086). Otherwise, when a run completes or is aborted and a Pantheon core-api URL is set, Minerva makes one `POST /api/gods/minerva/run-events` (`schema_version: 1`: status, `duration_ms`, question and escalation counts, and `kpis` `turns`, `escalations`, `auto_resolutions`, `time_to_spec_ms`) with its caller token; core-api forwards it to Argus. One attempt, 5 s timeout, no retry; the outcome is kept on the run record as `run_event` and a failure is logged without changing the run. No core-api URL: nothing is sent (the test suite also sets `off`) | unset |
+| `MINERVA_PANTHEON_ADAPTER` | `on` or `off` overrides whether `minerva-plan --ticket` parks onto its Pantheon ticket (PANT-705). Unset: on only when a core-api URL is set and `GET /api/plugins/minerva` reports the plugin enabled; then an exit-2 park posts its questions to `POST /api/feed/questions` on the ticket, and a rerun resumes the run once the answers are submitted | unset |
 | `MINERVA_GIT_CLONE_PROTOCOL` | Clone protocol for a bare `owner/repo` `target_repo` slug: `https` or `ssh`. Explicit URLs are used as given. Only used when git side effects are on | `https` |
 | `MINERVA_REPO_CHECKOUT_BASE` | Where a slug/URL `target_repo` is cloned on demand (`<base>/<repo>`) when git side effects are on. Blank is treated as unset | `$MINERVA_HOME/repos` (`~/.minerva/repos`) |
 | `MINERVA_SEED_REPO` | Opt-in seed for greenfield runs: a local git repo that a run with no resolved target repo is cut from as a worktree. Unset, such a run starts from a fresh empty git repo (`git init`) in its own workspace. Set but missing: `startRun` fails with `VALIDATION_FAILED` | unset |
@@ -208,6 +209,30 @@ The destination needs access to the bundle's workspace remote and a compatible
 driver. Minerva tries the saved session and can reconstruct the prompt from the
 bundle when the session is missing. The JSON board feed lists waiting runs by
 default. Add `--all` for every run in the current `MINERVA_HOME`.
+
+### Park on a Pantheon ticket
+
+Under Pantheon, `minerva-plan --ticket ID` parks onto its own ticket instead of leaving the
+questions in a bundle for someone to find. When the plan exits 2, Minerva posts the pending
+questions to `POST /api/feed/questions` on that ticket, with `run_ref {runner: "minerva-plan",
+run_id}`. Answer and submit them from any answer surface, then run the same `minerva-plan --ticket
+ID` again. It reads the ticket, stages every answer on the run and resumes it once through `minerva
+submit`. Before the submit it exits 2 again without running anything; after the run has resumed it
+reports `already_resumed` and plans nothing new. The adapter calls only the plugin and feed routes,
+so an answer never opens a planning seed.
+
+The adapter is on when a core-api URL is set and `GET /api/plugins/minerva` reports the plugin
+enabled; Pantheon switches it with its plugin lifecycle (`POST /api/plugins/minerva/enable` /
+`disable`). No core-api URL, a 404, a disabled plugin or an unreachable core-api leave parking as
+described above. `MINERVA_PANTHEON_ADAPTER=on|off` overrides the lookup on one host.
+
+Where the resume runs:
+
+- On the host that parked, with the park unpushed (git side effects off, the Pantheon default), the
+  run resumes in place.
+- On any other instance, the park must have been pushed (`MINERVA_GIT_SIDE_EFFECTS=on` when it
+  parked) and the bundle must be readable there: `$MINERVA_HOME/parked/<run_id>`, or pass
+  `--park-bundle DIRECTORY`. The resuming host needs git side effects on to clone the workspace.
 
 ## See an instance's state: `minerva report`
 

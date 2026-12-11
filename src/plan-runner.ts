@@ -65,6 +65,12 @@ export async function runHeadlessPlan(req: PlanRequest): Promise<PlanResult> {
     await settleRunEvents();
   }
 
+  return planResultForRun(run_id);
+}
+
+// Where a run stands, in the shape runHeadlessPlan returns. Also used after a parked run is resumed
+// from Pantheon's feed (pantheon-adapter.ts), so a resumed plan goes through the same completion path.
+export function planResultForRun(run_id: string): PlanResult {
   const status = (getRunStatus({ run_id }) as { status: string }).status;
   const record = readRunRecord(run_id);
 

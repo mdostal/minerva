@@ -24,13 +24,20 @@
 // pushed so any instance can resume it later; the bundle location is printed (report.park.bundle_path with --json). A park that
 // fails (e.g. nothing to push to) is reported as report.park.error and on stderr; the exit code
 // stays 2.
+//
+// Under Pantheon (PANT-705, src/pantheon-adapter.ts), when Pantheon's plugin lifecycle has the
+// `minerva` plugin enabled and the run came from --ticket: a park also raises the pending questions
+// on that ticket (POST /api/feed/questions), and a later --ticket call on the same ticket resumes the
+// parked run from the ticket's submitted answers instead of planning again. Standalone parking is
+// unchanged.
 
 import { readFileSync } from "node:fs";
-import { runHeadlessPlan, resolveIdeaFromTicket, fileAllStoriesToMultica, promoteParkedStories } from "../src/plan-runner.ts";
+import { runHeadlessPlan, planResultForRun, resolveIdeaFromTicket, fileAllStoriesToMultica, promoteParkedStories, type PlanResult } from "../src/plan-runner.ts";
 import { resolveLocalCheckout, deriveRepoSlugFromWorkspace } from "../src/target-repo-signal.ts";
 import { parkRun } from "../src/park.ts";
 import { getOutput } from "../src/output-emitter.ts";
 import { GIT_SIDE_EFFECTS_VAR, gitSideEffects } from "../src/git-side-effects.ts";
+import { pantheonAdapterStatus, raiseParkedQuestions, resumeFromFeed, type AdapterStatus, type FeedResume } from "../src/pantheon-adapter.ts";
 import type { PlanDefaultsMode } from "../src/plan-defaults.ts";
 
 interface Args {
@@ -49,6 +56,7 @@ interface Args {
   json: boolean;
   parkOut?: string;
   parkPush: boolean;
+  parkBundle?: string;
 }
 
 function parseArgs(argv: string[]): Args {
@@ -76,6 +84,7 @@ function parseArgs(argv: string[]): Args {
       case "--json": a.json = true; break;
       case "--park-out": a.parkOut = next(); break;
       case "--no-park-push": a.parkPush = false; break;
+      case "--park-bundle": a.parkBundle = next(); break;
       case "-h": case "--help":
         process.stdout.write(HELP);
         process.exit(0);
@@ -106,6 +115,13 @@ const HELP = `minerva-plan — headless "plan this ticket/idea" entry (Auriga-in
                          default: $MINERVA_HOME/parked/<run_id>
   --no-park-push         write the park bundle without committing/pushing the workspace branch
                          (the bundle is then only resumable on this host)
+  --park-bundle <dir>    with --ticket under Pantheon: the park bundle of a run this host's
+                         MINERVA_HOME does not have (default: $MINERVA_HOME/parked/<run_id>)
+
+Pantheon (MINERVA_PANTHEON_ADAPTER=on|off overrides the lookup):
+  With a core-api URL set and Pantheon's \`minerva\` plugin enabled (GET /api/plugins/minerva), a
+  --ticket plan that parks raises its questions on that ticket via the feed, and the next --ticket
+  call on it resumes the parked run once the ticket's answers are submitted (exit 2 while waiting).
 
 Git side effects (MINERVA_GIT_SIDE_EFFECTS=on|off):
   off  Minerva does not clone, fetch, commit or push. --target-repo must be a local path to an
@@ -170,13 +186,32 @@ async function main(): Promise<void> {
   // lets TypeScript's excess-property check catch a stale/removed PlanRequest field at compile
   // time (this call site has drifted before); extracting it into a `const req = {...}` first
   // would silently defeat that check and let a stale field pass through unnoticed.
-  const result = await runHeadlessPlan({
-    idea,
-    ...(targetRepoPath ? { targetRepo: targetRepoPath } : {}),
-    ...(args.mode ? { mode: args.mode } : {}),
-    ...(args.defaultsFile ? { defaultsFile: args.defaultsFile } : {}),
-    ...(args.ticket ? { ticketId: args.ticket } : {}),
-  });
+  //
+  // Under Pantheon a ticket that already has a parked run's questions on it resumes that run
+  // instead (src/pantheon-adapter.ts): one feed read, no new run, no new seed.
+  const adapter: AdapterStatus | null = args.ticket ? await pantheonAdapterStatus() : null;
+  const feed: FeedResume = adapter?.enabled
+    ? await resumeFromFeed({ ticketId: args.ticket!, ...(args.parkBundle ? { bundle: args.parkBundle } : {}) })
+    : { action: "none" };
+  if (feed.action === "waiting") {
+    const report = { run_id: feed.run_id, status: "waiting_on_human", pantheon: { ...feed } };
+    emit(args, report, `Run ${feed.run_id} is still waiting on ${feed.qids.length} question(s) on ticket ${args.ticket}; nothing ran.`);
+    process.exit(2);
+  }
+  if (feed.action === "already_resumed") {
+    const report = { run_id: feed.run_id, status: feed.status, pantheon: { ...feed } };
+    emit(args, report, `Run ${feed.run_id} was already resumed (status: ${feed.status}); nothing ran.`);
+    return;
+  }
+  const result: PlanResult = feed.action === "none"
+    ? await runHeadlessPlan({
+      idea,
+      ...(targetRepoPath ? { targetRepo: targetRepoPath } : {}),
+      ...(args.mode ? { mode: args.mode } : {}),
+      ...(args.defaultsFile ? { defaultsFile: args.defaultsFile } : {}),
+      ...(args.ticket ? { ticketId: args.ticket } : {}),
+    })
+    : planResultForRun(feed.run_id);
 
   const totalStories = result.epics.reduce((n, e) => n + e.stories.length, 0);
   const report: Record<string, unknown> = {
@@ -188,6 +223,7 @@ async function main(): Promise<void> {
     epic_count: result.epics.length,
     story_count: totalStories, // total across all epics
   };
+  if (adapter) report.pantheon = { adapter: adapter.enabled, reason: adapter.reason, feed: feed.action };
 
   // Parked on a genuine gate with no pre-baked default -> surface for escalation, exit 2.
   if (result.status !== "complete" || result.epics.length === 0) {
@@ -222,6 +258,20 @@ async function main(): Promise<void> {
         report.park = { error: message };
         process.stderr.write(`minerva-plan: park failed: ${message}\n`);
         parkLine = `\nPark FAILED: ${message}`;
+      }
+    }
+    // Raise the questions on the run's own ticket. A failed raise is reported; the exit stays 2.
+    if (adapter?.enabled && result.status === "waiting_on_human" && result.pending_questions.length > 0) {
+      const pantheon = report.pantheon as Record<string, unknown>;
+      try {
+        const raised = await raiseParkedQuestions({ ticketId: args.ticket!, runId: result.run_id, questions: result.pending_questions });
+        pantheon.raised = raised;
+        parkLine += `\nQuestions raised on ticket ${raised.ticket_id} (${raised.qids.length})`;
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        pantheon.raise_error = message;
+        process.stderr.write(`minerva-plan: raising questions on ticket ${args.ticket} failed: ${message}\n`);
+        parkLine += `\nRaising questions on ticket ${args.ticket} FAILED: ${message}`;
       }
     }
     emit(args, report, `Plan did NOT complete (status: ${result.status}). Parked on ${result.pending_questions.length} gate(s) needing escalation.${parkLine}`);

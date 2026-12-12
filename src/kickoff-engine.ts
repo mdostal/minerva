@@ -217,10 +217,12 @@ function driverForRecord(record: Pick<RunRecord, "plan_runtime" | "plan_model">)
 
 // The DriverInput fields a run's tool descriptor contributes to every turn: where the tool
 // surfaces question envelopes. Omitted for the plugin-hive default's own dir and for tools whose
-// questions come from the turn response, so a default run's inputs are unchanged.
-function toolTurnInput(record: Pick<RunRecord, "tool" | "tool_id">): Pick<DriverInput, "questions_dir"> {
+// questions come from the turn response, so a default run's inputs are unchanged. Every turn also
+// carries the run's id (PANT-2120), the stable key a re-dispatched skill uses to skip phases this
+// run already finished.
+function toolTurnInput(record: Pick<RunRecord, "tool" | "tool_id" | "run_id">): Pick<DriverInput, "questions_dir" | "run_id"> {
   const dir = questionsDirOf(toolForRecord(record));
-  return dir && dir !== questionsDirOf(PLUGIN_HIVE_TOOL) ? { questions_dir: dir } : {};
+  return { ...(dir && dir !== questionsDirOf(PLUGIN_HIVE_TOOL) ? { questions_dir: dir } : {}), run_id: record.run_id };
 }
 
 // The forked driver reads questions ONLY from on-disk envelopes, so it cannot drive a tool whose

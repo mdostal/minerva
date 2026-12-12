@@ -42,6 +42,7 @@
 // parses (hive/references/question-envelope-schema.md).
 
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { dirname, isAbsolute, join } from "node:path";
 import { listEnvelopes, DEFAULT_QUESTIONS_DIR, type Envelope, type EnvelopeQuestion } from "./envelope-detection.ts";
 import { ForkedHiveDriver, writeAnswersOntoEnvelope } from "./driver.ts";
@@ -167,6 +168,12 @@ export interface BridgeBinding {
   questions_dir: string;
   /** The ORIGINAL skill-invocation prompt, re-issued verbatim on resume. */
   skill_prompt: string;
+  /**
+   * PANT-2120: the id every invocation of this skill run is given as HIVE_RUN_ID, so the skill
+   * can skip phases this run already finished. Minted when the skill starts; absent on bindings
+   * written before PANT-2120 (their resumes run without HIVE_RUN_ID, as before).
+   */
+  skill_run_id?: string;
   /** Increases by one each time this ticket parks on a new envelope. */
   park_epoch: number;
   /** The envelope this park waits on; null once the skill finished with nothing pending. */
@@ -274,7 +281,7 @@ export function toEnvelopeAnswer(question: EnvelopeQuestion | undefined, answer:
 
 /** The one driver capability the bridge needs: a stateless skill turn. ForkedHiveDriver has it. */
 export interface SkillInvoker {
-  invokeSkill(cwd: string, skillPrompt: string): Promise<unknown>;
+  invokeSkill(cwd: string, skillPrompt: string, runId?: string): Promise<unknown>;
 }
 
 export interface BridgeDeps {
@@ -311,7 +318,7 @@ function pendingEnvelope(cwd: string, questionsDir: string): Envelope | undefine
  * Idempotent: an envelope already raised for this ticket is not posted again.
  */
 export async function parkPendingEnvelope(
-  target: BridgeTarget & { skill_prompt: string },
+  target: BridgeTarget & { skill_prompt: string; skill_run_id?: string },
   deps: BridgeDeps,
 ): Promise<ParkOutcome> {
   const questionsDir = target.questions_dir ?? DEFAULT_QUESTIONS_DIR;
@@ -326,6 +333,7 @@ export async function parkPendingEnvelope(
       ticket_id: target.ticket_id,
       questions_dir: questionsDir,
       skill_prompt: target.skill_prompt,
+      ...(target.skill_run_id ? { skill_run_id: target.skill_run_id } : {}),
       park_epoch: epoch,
       envelope: null,
       qids: {},
@@ -363,6 +371,7 @@ export async function parkPendingEnvelope(
     ticket_id: target.ticket_id,
     questions_dir: questionsDir,
     skill_prompt: target.skill_prompt,
+    ...(target.skill_run_id ? { skill_run_id: target.skill_run_id } : {}),
     park_epoch: parkEpoch,
     envelope: { id: envelope.id, path: envelope.path, skill: envelope.skill, phase: envelope.phase },
     qids: Object.fromEntries(unanswered.map((q) => [feedQid(envelope.id, q.qid), q.qid])),
@@ -382,10 +391,17 @@ export async function startBridgedSkill(
     const prior = readBinding(target.cwd, target.ticket_id);
     if (prior?.envelope && prior.resumed?.park_epoch !== prior.park_epoch) {
       // Already parked on a question: starting again would run the skill past an unanswered park.
-      return parkPendingEnvelope({ ...target, questions_dir: target.questions_dir ?? prior.questions_dir }, deps);
+      return parkPendingEnvelope({
+        ...target,
+        questions_dir: target.questions_dir ?? prior.questions_dir,
+        ...(prior.skill_run_id ? { skill_run_id: prior.skill_run_id } : {}),
+      }, deps);
     }
-    await deps.invoker.invokeSkill(target.cwd, target.skill_prompt);
-    return parkPendingEnvelope(target, deps);
+    // A start is a new skill run: a fresh HIVE_RUN_ID, so a real re-kickoff is never mistaken for
+    // a continuation of an earlier one.
+    const skillRunId = randomUUID();
+    await deps.invoker.invokeSkill(target.cwd, target.skill_prompt, skillRunId);
+    return parkPendingEnvelope({ ...target, skill_run_id: skillRunId }, deps);
   });
   return result ?? { outcome: "claimed", ticket_id: target.ticket_id };
 }
@@ -447,8 +463,14 @@ export async function resumeBridgedSkill(target: BridgeTarget, deps: BridgeDeps)
       ...binding,
       resumed: { park_epoch: binding.park_epoch, submitted_at: state.submitted_at, at: (deps.now ?? (() => new Date()))().toISOString() },
     });
-    await deps.invoker.invokeSkill(target.cwd, binding.skill_prompt);
-    return parkPendingEnvelope({ cwd: target.cwd, ticket_id: binding.ticket_id, questions_dir: binding.questions_dir, skill_prompt: binding.skill_prompt }, deps);
+    await deps.invoker.invokeSkill(target.cwd, binding.skill_prompt, binding.skill_run_id);
+    return parkPendingEnvelope({
+      cwd: target.cwd,
+      ticket_id: binding.ticket_id,
+      questions_dir: binding.questions_dir,
+      skill_prompt: binding.skill_prompt,
+      ...(binding.skill_run_id ? { skill_run_id: binding.skill_run_id } : {}),
+    }, deps);
   });
   return result ?? { outcome: "claimed", ticket_id: target.ticket_id };
 }

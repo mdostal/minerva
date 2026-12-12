@@ -95,14 +95,14 @@ class FakeFeed implements FeedClient {
 
 /** A headless skill: each invocation runs the next scripted step against the workspace. */
 class FakeSkill implements SkillInvoker {
-  calls: { cwd: string; prompt: string; envelopes: unknown[] }[] = [];
+  calls: { cwd: string; prompt: string; runId?: string; envelopes: unknown[] }[] = [];
   constructor(private steps: (() => void)[]) {}
-  async invokeSkill(dir: string, prompt: string) {
+  async invokeSkill(dir: string, prompt: string, runId?: string) {
     const qdir = join(dir, ".pHive", "questions");
     const envelopes = existsSync(qdir)
       ? readdirSync(qdir).map((f) => parseYaml(readFileSync(join(qdir, f), "utf8")))
       : [];
-    this.calls.push({ cwd: dir, prompt, envelopes });
+    this.calls.push({ cwd: dir, prompt, runId, envelopes });
     const step = this.steps.shift();
     if (!step) throw new Error("skill invoked more times than scripted");
     step();
@@ -157,6 +157,9 @@ test("an answer writes onto the envelope and re-invokes the original prompt exac
   assert.equal(first.outcome, "complete");
   assert.equal(skill.calls.length, 2);
   assert.equal(skill.calls[1]!.prompt, PROMPT, "re-invoked with the ORIGINAL prompt, not a session resume");
+  // PANT-2120: the start mints one skill run id and the resume re-uses it as HIVE_RUN_ID.
+  assert.match(skill.calls[0]!.runId ?? "", /^[0-9a-f-]{36}$/);
+  assert.equal(skill.calls[1]!.runId, skill.calls[0]!.runId, "the resume continues the same skill run");
   const seen = skill.calls[1]!.envelopes[0] as { status: string; questions: { answer: unknown }[] };
   assert.equal(seen.status, "answered");
   assert.deepEqual(seen.questions.map((q) => q.answer), ["postgres", ["eu", "us"]]);

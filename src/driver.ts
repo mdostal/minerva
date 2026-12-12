@@ -359,6 +359,11 @@ export interface DriverInput {
   // descriptor's question_source). Absent => plugin-hive's .pHive/questions. Drivers without
   // envelope questions ignore it.
   questions_dir?: string;
+  // PANT-2120: the Minerva run this turn belongs to. ForkedHiveDriver exports it to the skill as
+  // HIVE_RUN_ID so a skill restarted from its original prompt after every closed envelope set can
+  // tell "this run already finished that phase" from "an earlier kickoff left it on disk". It
+  // must be the same value for every turn of one run. Other drivers ignore it.
+  run_id?: string;
 }
 
 export interface DriverResult {
@@ -889,6 +894,12 @@ interface EnvelopePointer {
   skillPrompt: string;
 }
 
+// PANT-2120: the env a headless skill turn runs with. HIVE_RUN_ID is set only when the caller
+// knows its run, so a skill without it keeps its pre-PANT-2120 behaviour.
+export function skillTurnEnv(runId?: string): NodeJS.ProcessEnv {
+  return runId ? { HIVE_HEADLESS: "1", HIVE_RUN_ID: runId } : { HIVE_HEADLESS: "1" };
+}
+
 const POINTER_PREFIX = "forked-hive-driver:";
 export const NO_PENDING_SENTINEL = "forked-hive-driver:no-pending-envelope";
 
@@ -972,23 +983,23 @@ export class ForkedHiveDriver implements Driver {
 
   private async dispatch(input: DriverInput): Promise<DriverResult> {
     if (input.sessionId === null) {
-      return this.dispatchFresh(input.cwd, input.prompt, input.questions_dir);
+      return this.dispatchFresh(input.cwd, input.prompt, input.questions_dir, input.run_id);
     }
     const pointer = decodeEnvelopePointer(input.sessionId);
     if (!pointer) {
       // No pending envelope from the prior turn (NO_PENDING_SENTINEL), or an unrecognized
       // session_id -- treat as a fresh dispatch rather than throwing, matching this epic's
       // "never guess, but degrade gracefully" discipline for an odd-but-not-catastrophic input.
-      return this.dispatchFresh(input.cwd, input.prompt, input.questions_dir);
+      return this.dispatchFresh(input.cwd, input.prompt, input.questions_dir, input.run_id);
     }
     // PANT-923: answer the question the caller actually answered. The pointer names only the
     // first question of the surfaced set; any sibling of that envelope may be the one answered.
     const target = input.qid ? { ...pointer, qid: input.qid } : pointer;
-    return this.answerAndContinue(input.cwd, target, input.envelope_answers ?? [{ qid: target.qid, answer: input.prompt }], input.questions_dir);
+    return this.answerAndContinue(input.cwd, target, input.envelope_answers ?? [{ qid: target.qid, answer: input.prompt }], input.questions_dir, input.run_id);
   }
 
-  protected async dispatchFresh(cwd: string, skillPrompt: string, questionsDir?: string): Promise<DriverResult> {
-    const route = await this.invokeSkill(cwd, skillPrompt);
+  protected async dispatchFresh(cwd: string, skillPrompt: string, questionsDir?: string, runId?: string): Promise<DriverResult> {
+    const route = await this.invokeSkill(cwd, skillPrompt, runId);
     return withRouteDecision(await this.surfaceNextQuestion(cwd, skillPrompt, questionsDir), route);
   }
 
@@ -997,7 +1008,7 @@ export class ForkedHiveDriver implements Driver {
   // pending envelope or finishes. Public so the envelope-to-feed bridge (hive-feed-bridge.ts,
   // PANT-1255) re-invokes a skill through exactly the mechanism this driver already uses, with no
   // per-question classification turn (the feed's answer surfaces are human, not routed).
-  async invokeSkill(cwd: string, skillPrompt: string): Promise<RuntimeRoute> {
+  async invokeSkill(cwd: string, skillPrompt: string, runId?: string): Promise<RuntimeRoute> {
     const route = await resolveRuntimeRoute();
     const adapter = getAdapter(route.cli);
     const args = adapter.formatTurnArgs(
@@ -1007,7 +1018,7 @@ export class ForkedHiveDriver implements Driver {
       pluginDirArgs(),
       cwd,
     );
-    await spawnRuntime(route, cwd, args, adapter.parseTurnResult.bind(adapter), { HIVE_HEADLESS: "1" });
+    await spawnRuntime(route, cwd, args, adapter.parseTurnResult.bind(adapter), skillTurnEnv(runId));
     return route;
   }
 
@@ -1016,6 +1027,7 @@ export class ForkedHiveDriver implements Driver {
     pointer: EnvelopePointer,
     answers: NonNullable<DriverInput["envelope_answers"]>,
     questionsDir?: string,
+    runId?: string,
   ): Promise<DriverResult> {
     const closureSatisfied = writeAnswersOntoEnvelope(pointer.envelopePath, answers);
     if (!closureSatisfied) {
@@ -1026,7 +1038,7 @@ export class ForkedHiveDriver implements Driver {
     // Every required question now has an answer -- re-dispatch the ORIGINAL skill-invocation
     // prompt (confirmed by the spike: re-issuing the same initial prompt, not a generic
     // "continue", is what makes the skill re-check its own on-disk state and progress).
-    return this.dispatchFresh(cwd, pointer.skillPrompt, questionsDir);
+    return this.dispatchFresh(cwd, pointer.skillPrompt, questionsDir, runId);
   }
 
   protected async surfaceNextQuestion(cwd: string, skillPrompt: string, questionsDir?: string): Promise<DriverResult> {

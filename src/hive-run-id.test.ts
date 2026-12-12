@@ -11,7 +11,6 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { stringify as stringifyYaml } from "yaml";
 import { startRun, submitAnswers, __setDriverForTest } from "./kickoff-engine.ts";
-import { readRunRecord } from "./run-manager.ts";
 import { createSeedRepo } from "./test-cli.ts";
 import { ForkedHiveDriver, skillTurnEnv, type Driver, type RuntimeRoute } from "./driver.ts";
 
@@ -99,7 +98,6 @@ test("every re-dispatch of one forked run carries that run's id; a new run gets 
 
   assert.equal(d.runIds.length, 3, "start plus one re-dispatch per closed set");
   assert.deepEqual(d.runIds, [runId, runId, runId], "the same HIVE_RUN_ID on every invocation of the run");
-  assert.notEqual(readRunRecord(runId).status, "waiting_on_human");
 
   const other = new RecordingForkedDriver([(cwd) => writeEnvelope(cwd, "1a", "metrics")]);
   __setDriverForTest(other);

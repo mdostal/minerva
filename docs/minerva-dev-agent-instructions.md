@@ -14,7 +14,7 @@ HOW TO PLAN AN ASSIGNED TICKET -- three steps, in this order. Minerva plans and 
 2. PLAN against that LOCAL PATH (non-interactive):
 
   export MINERVA_PLAN_DEFAULTS_MODE=auto
-  bin/minerva-plan --ticket <THE_ASSIGNED_ISSUE_ID> --target-repo <ABSOLUTE CHECKOUT PATH> --file-to-multica --json
+  with-claude-credential bin/minerva-plan --ticket <THE_ASSIGNED_ISSUE_ID> --target-repo <ABSOLUTE CHECKOUT PATH> --file-to-multica --json
 
   Always pass `--target-repo <path>` when the ticket declares a target repo. With git side effects off, a slug or URL target (including the one read from the ticket) is refused with an error, because Minerva would have to clone it.
 
@@ -45,4 +45,4 @@ VERIFY before marking done: the JSON result has status: "complete", a non-null e
 
 DURABILITY -- MANDATORY: a ticket is NOT complete until its planned output is on durable storage. For you that means: (1) the story sub-issues are filed to Multica (the durable queue for dev agents) via --file-to-multica, AND (2) when a target repo was used, the plan files from `plan_artifacts` are committed, merged into the ticket branch and pushed by you (step 3), and `git log origin/<ticket-branch>..HEAD` is empty. minerva-plan no longer pushes anything: `--commit` and `--push` are ignored. Never force-push, never push to main/dev of any repo. If you make any change inside the minerva checkout itself (you normally won't), commit it only on a ticket branch and push that -- never main/dev.
 
-RUNTIME NOTES: this is a Claude runtime, so `claude` + its auth are available; minerva-plan spawns its own `claude -p` subprocesses to drive kickoff+plan. Node/tsx run via npx. MINERVA_PLAN_DEFAULTS_MODE=auto is preset in your environment. The more-robust headless driver (MINERVA_DRIVER=forked, needs MINERVA_HIVE_PLUGIN_DIR pointing at a plugin-hive-fork checkout) is an optional upgrade once plugin-hive#341 ships -- the default spawn driver + auto defaults already completes without hanging.
+RUNTIME NOTES: this is a Claude runtime, but your own session's auth does NOT reach processes you start (PANT-1090): a bare `claude -p` from minerva-plan answers "Not logged in". minerva-plan spawns its own `claude -p` subprocesses to drive kickoff+plan, so always run it under the runtime's helper: `with-claude-credential bin/minerva-plan ...` (it injects the runtime's Claude credential for that command only; never export the token yourself). If the helper exits 1, report its message on the ticket as a failure. Node/tsx run via npx. MINERVA_PLAN_DEFAULTS_MODE=auto is preset in your environment. The more-robust headless driver (MINERVA_DRIVER=forked, needs MINERVA_HIVE_PLUGIN_DIR pointing at a plugin-hive-fork checkout) is an optional upgrade once plugin-hive#341 ships -- the default spawn driver + auto defaults already completes without hanging.

@@ -1,7 +1,7 @@
 // types.test.ts — lock-core-types story (swappable-driver epic)
 //
 // Fast, deterministic, live-API-free tests that pin the stable contract every Driver
-// implementation (SpawnDriver, SubagentDriver, and later ForkedHiveDriver) must satisfy. This
+// implementation (SpawnDriver and ForkedHiveDriver) must satisfy. This
 // is the FIXED POINT referenced by docs/minerva-next-tests-and-driver-paths.md: no test in this
 // file spawns a real `claude` process. Where a behavior is already covered by an existing
 // live-API integration test (e.g. escalation-classification.test.ts's malformed-JSON/clamp
@@ -15,12 +15,11 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { MinervaError, type ErrorCode } from "./errors.ts";
 import { dispatch } from "./dispatch.ts";
 import {
   allocateRun,
-  defaultSeedRepoPath,
   updateRunRecord,
   readRunRecord,
   normalizeQuestionKind,
@@ -178,11 +177,31 @@ test("allocateRun starts a run in_progress with no pending questions", () => {
   assert.deepEqual(record.questions, []);
 });
 
-test("defaultSeedRepoPath uses ~/repos/consus-seeds when MINERVA_SEED_REPO is unset", () => {
-  assert.equal(defaultSeedRepoPath(), join(homedir(), "repos", "consus-seeds"));
+test("allocateRun with no target_repo and MINERVA_SEED_REPO unset starts from a fresh empty git repo", () => {
+  const previousSeedRepo = process.env.MINERVA_SEED_REPO;
+  delete process.env.MINERVA_SEED_REPO;
+  try {
+    const { run_id: runId } = allocateRun("greenfield run", undefined);
+    const record = readRunRecord(runId);
+    assert.equal(record.workspace_kind, "fresh_init");
+    assert.equal(record.target_repo, undefined);
+    const git = (...args: string[]) =>
+      execFileSync("git", ["-C", record.workspace_path, ...args], { encoding: "utf8" }).trim();
+    // Its own repo (not a worktree of anything), on run/<id> cut from the base branch, one empty
+    // commit, no remote.
+    assert.equal(git("rev-parse", "--git-dir"), ".git");
+    assert.equal(git("rev-parse", "--abbrev-ref", "HEAD"), `run/${runId}`);
+    assert.equal(git("rev-list", "--count", "HEAD"), "1");
+    assert.equal(git("rev-parse", "--verify", record.base_branch as string), git("rev-parse", "HEAD"));
+    assert.equal(git("remote"), "");
+    assert.equal(git("ls-tree", "-r", "HEAD"), "");
+    assert.deepEqual(record.baseline_epic_ids, []);
+  } finally {
+    if (previousSeedRepo) process.env.MINERVA_SEED_REPO = previousSeedRepo;
+  }
 });
 
-test("allocateRun with no target_repo uses MINERVA_SEED_REPO as a worktree source", () => {
+test("allocateRun with no target_repo uses MINERVA_SEED_REPO (opt-in) as a worktree source", () => {
   const { run_id: runId } = allocateRun("seeded greenfield run", undefined);
   const record = readRunRecord(runId);
   assert.equal(record.workspace_kind, "worktree");
@@ -194,7 +213,7 @@ test("allocateRun with no target_repo uses MINERVA_SEED_REPO as a worktree sourc
   assert.match(worktrees, new RegExp(`branch refs/heads/run/${runId}`));
 });
 
-test("allocateRun with no target_repo fails with setup instructions when the seed repo is missing", () => {
+test("allocateRun with no target_repo fails when MINERVA_SEED_REPO is set but missing", () => {
   const previousSeedRepo = process.env.MINERVA_SEED_REPO;
   process.env.MINERVA_SEED_REPO = join(tmpdir(), `minerva-missing-seed-repo-${Date.now()}`);
   try {
@@ -205,7 +224,7 @@ test("allocateRun with no target_repo fails with setup instructions when the see
         e.code === "VALIDATION_FAILED" &&
         /Seed repo does not exist/.test(e.message) &&
         /MINERVA_SEED_REPO/.test(e.message) &&
-        /git clone/.test(e.message),
+        !/consus-seeds/.test(e.message),
     );
   } finally {
     if (previousSeedRepo) {
@@ -357,12 +376,12 @@ test("abortRun is idempotent on an already-terminal run -- no double ledger reco
 
 // --- Question/Answer type extension (forked-driver-integration epic) ----------------------
 // Additive fields for ForkedHiveDriver's structured envelope questions -- kind/options/qid are
-// all optional, so SpawnDriver/SubagentDriver's existing free-text-only Question construction
+// all optional, so SpawnDriver's existing free-text-only Question construction
 // (which never sets them) remains valid and unaffected. See
 // .pHive/epics/forked-driver-integration/stories/question-answer-type-extension.yaml.
 
 test("Question accepts the optional kind/options/qid fields without requiring them", () => {
-  // Existing free-text-only shape (SpawnDriver/SubagentDriver's actual usage) -- must still
+  // Existing free-text-only shape (SpawnDriver's actual usage) -- must still
   // compile and construct with none of the new fields present.
   const plain: Question = {
     id: "q-1",
@@ -445,13 +464,19 @@ test("submitAnswers' Answer type accepts a string[] answer (multi-select), not j
 
   // A string[] answer must pass the answers[]-shape check specifically -- confirmed by asserting
   // the rejection is NOT the shape-check's own error message, even though the call still fails
-  // downstream (no active drive session in this fast, live-API-free test) for an unrelated
-  // reason. This confirms the type extension is honored at the runtime validation layer, not
-  // just the TypeScript type declaration.
+  // downstream for an unrelated reason. The run has no session, so it would be rebuilt from its
+  // workspace (PANT-1249); removing the workspace stops that at the rebuild's own check, before
+  // any driver runs, keeping this test fast and live-API-free. This confirms the type extension
+  // is honored at the runtime validation layer, not just the TypeScript type declaration.
+  rmSync(readRunRecord(runId).workspace_path, { recursive: true, force: true });
   await assert.rejects(
     () => submitAnswers({ run_id: runId, channel: "human", answers: [{ question_id: "q-1", answer: ["apple", "mango"] }] }),
     (e) =>
       e instanceof MinervaError &&
+      /cannot be rebuilt/.test(e.message) &&
       !/non-empty answers array/.test(e.message),
   );
+  // The failed delivery left the question answerable and the run parked.
+  assert.equal(readRunRecord(runId).questions[0]!.status, "pending");
+  assert.equal(readRunRecord(runId).status, "waiting_on_human");
 });

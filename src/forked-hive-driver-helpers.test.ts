@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
 import { parse as parseYaml } from "yaml";
 import {
   ForkedHiveDriver,
@@ -149,6 +150,77 @@ test("writeAnswerOntoEnvelope flips status:answered only once EVERY required que
   assert.equal(written.status, "answered");
 });
 
+// PANT-2119: the `yaml` package writes YAML 1.2, where on/off/yes/no are plain strings, so it
+// left them unquoted. plugin-hive's gateway reads envelopes with PyYAML safe_load (YAML 1.1),
+// which resolves those words to booleans -- an answered "on" came back to the skill as True.
+// The writer must quote every string a YAML 1.1 reader would resolve to something else.
+const YAML_11_BOOLEAN_WORDS = ["on", "off", "yes", "no", "y", "n", "On", "OFF", "True", "false"];
+
+const ON_OFF_ENVELOPE = `id: kickoff-2b-ii.yaml
+skill: kickoff
+phase: 2b-ii
+status: pending
+questions:
+  - qid: collaborative_reviews
+    text: Collaborative reviews?
+    kind: single-select
+    options: ["on", "off"]
+    required: true
+    answer: null
+`;
+
+test("writeAnswerOntoEnvelope quotes YAML-1.1 boolean words so a YAML 1.1 reader gets the option string back", () => {
+  const dir = mkdtempSync(join(tmpdir(), "minerva-envelope-yaml11-"));
+  try {
+    for (const word of YAML_11_BOOLEAN_WORDS) {
+      const path = join(dir, `${word}.yaml`);
+      writeFileSync(path, ON_OFF_ENVELOPE);
+      writeAnswerOntoEnvelope(path, "collaborative_reviews", word);
+      // Read it the way plugin-hive's PyYAML safe_load does: YAML 1.1 core resolution.
+      const written = parseYaml(readFileSync(path, "utf8"), { version: "1.1" });
+      assert.equal(written.questions[0].answer, word, `answer ${JSON.stringify(word)} must stay a string`);
+      assert.deepEqual(written.questions[0].options, ["on", "off"]);
+      assert.equal(written.questions[0].required, true); // real booleans stay booleans
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// The real reader, when available: skip (not fail) on hosts without python3 + PyYAML.
+const pyYamlAvailable = spawnSync("python3", ["-c", "import yaml"], { stdio: "ignore" }).status === 0;
+
+test(
+  "writeAnswerOntoEnvelope output round-trips through PyYAML safe_load with on/off/yes/no answers intact",
+  { skip: pyYamlAvailable ? false : "python3 with PyYAML not available" },
+  () => {
+    const dir = mkdtempSync(join(tmpdir(), "minerva-envelope-pyyaml-"));
+    try {
+      const results: Record<string, unknown> = {};
+      for (const word of YAML_11_BOOLEAN_WORDS) {
+        const path = join(dir, `${word}.yaml`);
+        writeFileSync(path, ON_OFF_ENVELOPE);
+        writeAnswerOntoEnvelope(path, "collaborative_reviews", word);
+        const py = spawnSync(
+          "python3",
+          ["-c", "import json, sys, yaml; d = yaml.safe_load(open(sys.argv[1])); print(json.dumps(d['questions'][0]))", path],
+          { encoding: "utf8" },
+        );
+        assert.equal(py.status, 0, py.stderr);
+        results[word] = JSON.parse(py.stdout);
+      }
+      for (const word of YAML_11_BOOLEAN_WORDS) {
+        const q = results[word] as { answer: unknown; options: unknown; required: unknown };
+        assert.equal(q.answer, word);
+        assert.deepEqual(q.options, ["on", "off"]);
+        assert.equal(q.required, true);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
+
 test("writeAnswerOntoEnvelope throws a clear error for an unknown qid -- never silently no-ops", () => {
   const dir = mkdtempSync(join(tmpdir(), "minerva-envelope-write-badqid-"));
   const path = join(dir, "envelope.yaml");
@@ -156,4 +228,36 @@ test("writeAnswerOntoEnvelope throws a clear error for an unknown qid -- never s
 
   assert.throws(() => writeAnswerOntoEnvelope(path, "not_a_real_qid", "no"), /not_a_real_qid/);
   rmSync(dir, { recursive: true, force: true });
+});
+
+test("ForkedHiveDriver writes all staged answers before dispatching the skill once", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "minerva-envelope-batch-"));
+  try {
+    const path = join(dir, "kickoff-1b.yaml");
+    writeFileSync(path, MULTI_QUESTION_ENVELOPE);
+    let calls = 0;
+    class DriverProbe extends ForkedHiveDriver {
+      protected override async dispatchFresh(cwd: string, prompt: string) {
+        calls++;
+        assert.equal(cwd, dir);
+        assert.equal(prompt, "/plugin-hive:kickoff");
+        const envelope = parseYaml(readFileSync(path, "utf8"));
+        assert.equal(envelope.status, "answered");
+        assert.deepEqual(envelope.questions.map((q: { answer: unknown }) => q.answer), ["npm", "Publish from CI"]);
+        return { session_id: NO_PENDING_SENTINEL, raw_result: "done" };
+      }
+    }
+    await new DriverProbe().runTurn({
+      cwd: dir,
+      sessionId: encodeEnvelopePointer({ envelopePath: path, qid: "ship_kind", skillPrompt: "/plugin-hive:kickoff" }),
+      prompt: "combined answers",
+      envelope_answers: [
+        { qid: "ship_kind", answer: "npm" },
+        { qid: "ship_notes", answer: "Publish from CI" },
+      ],
+    });
+    assert.equal(calls, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -25,11 +25,18 @@
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { MinervaError } from "./errors.ts";
-import { finalizeRunMetrics, readRunRecord, updateRunRecord, type RunRecord } from "./run-manager.ts";
+import { finalizeRunMetrics, isTerminalStatus, mutateRunRecord, readRunRecord, type RunRecord } from "./run-manager.ts";
 import { recordCleanup } from "./cleanup-ledger.ts";
+import { PLUGIN_HIVE_TOOL, baseBranchForRecord, toolForRecord, type CompletionDetector } from "./tool-descriptor.ts";
+import { gitSideEffects, gitSideEffectsEnabled, gitSideEffectsOffReason, type GitSideEffects } from "./git-side-effects.ts";
+
+// The plugin-hive layout (.pHive/epics + .claude/worktrees) is the default detector; a run's own
+// tool descriptor (tool-descriptor.ts) can supply another.
+const DEFAULT_DETECTOR: CompletionDetector = PLUGIN_HIVE_TOOL.completion_detector;
+const DEFAULT_EPICS_DIR = DEFAULT_DETECTOR.epics_dir;
 
 export interface CompletedEpic {
   epic_id: string;
@@ -50,8 +57,8 @@ export interface CompletedEpic {
 // YAML so downstream `storyToIssueFields` can parse its `title:` exactly as it does a nested
 // story's own YAML file. Returns null if the file is unparseable or clearly not an epic (no
 // `stories:` and no `id:`/`title:`), so a stray non-epic .yaml never trips false completion.
-function parseFlatEpic(root: string, entryName: string, baselineIds: Set<string>): CompletedEpic | null {
-  const filePath = join(root, ".pHive", "epics", entryName);
+function parseFlatEpic(root: string, epicsRel: string, entryName: string, baselineIds: Set<string>): CompletedEpic | null {
+  const filePath = join(root, epicsRel, entryName);
   const epicYaml = readFileSync(filePath, "utf8");
   let parsed: any;
   try {
@@ -83,8 +90,8 @@ function parseFlatEpic(root: string, entryName: string, baselineIds: Set<string>
 }
 
 // Parse one NESTED epic dir (`.pHive/epics/<id>/epic.yaml` + `stories/*.yaml`) into a CompletedEpic.
-function parseNestedEpic(root: string, entryName: string): CompletedEpic | null {
-  const epicDir = join(root, ".pHive", "epics", entryName);
+function parseNestedEpic(root: string, epicsRel: string, entryName: string): CompletedEpic | null {
+  const epicDir = join(root, epicsRel, entryName);
   const epicYamlPath = join(epicDir, "epic.yaml");
   if (!existsSync(epicYamlPath)) return null;
 
@@ -113,8 +120,8 @@ function parseNestedEpic(root: string, entryName: string): CompletedEpic | null 
 //
 // Returns ALL of this run's own epics found directly under `root`, in readdirSync order (stable,
 // numeric-prefixed for flat plans). A single /plan run legitimately produces multiple epics.
-function findCompletedEpicsUnder(root: string, baselineIds: Set<string>): CompletedEpic[] {
-  const epicsDir = join(root, ".pHive", "epics");
+function findCompletedEpicsUnder(root: string, epicsRel: string, baselineIds: Set<string>): CompletedEpic[] {
+  const epicsDir = join(root, epicsRel);
   if (!existsSync(epicsDir)) return [];
 
   const found: CompletedEpic[] = [];
@@ -129,9 +136,9 @@ function findCompletedEpicsUnder(root: string, baselineIds: Set<string>): Comple
     }
     let epic: CompletedEpic | null = null;
     if (st.isFile() && /\.ya?ml$/i.test(entry)) {
-      epic = parseFlatEpic(root, entry, baselineIds); // FLAT: NN-name.yaml with embedded stories
+      epic = parseFlatEpic(root, epicsRel, entry, baselineIds); // FLAT: NN-name.yaml with embedded stories
     } else if (st.isDirectory()) {
-      epic = parseNestedEpic(root, entry); // NESTED: <id>/epic.yaml + stories/*.yaml
+      epic = parseNestedEpic(root, epicsRel, entry); // NESTED: <id>/epic.yaml + stories/*.yaml
     }
     if (epic) found.push(epic);
   }
@@ -140,22 +147,28 @@ function findCompletedEpicsUnder(root: string, baselineIds: Set<string>): Comple
 
 // Real finding (wire-driver-selection story): `claude --bg` auto-creates its own git worktree
 // under <workspacePath>/.claude/worktrees/<random-name>/ whenever workspacePath is inside a git
-// repo -- which every Minerva workspace always is (AD-3). SubagentDriver-driven turns therefore
-// write their epic artifacts there, not directly under workspacePath, unlike SpawnDriver's `-p`
+// repo -- which every Minerva workspace always is (AD-3). Turns driven that way (the retired SubagentDriver, PANT-2082) therefore
+// wrote their epic artifacts there, not directly under workspacePath, unlike SpawnDriver's `-p`
 // calls. Search both locations so completion detection is driver-agnostic: try workspacePath
 // directly first (SpawnDriver's case, and the common case), then any auto-created worktrees.
 //
 // Returns ALL of the run's own epics across both locations, de-duplicated by epic_id (an epic can
 // legitimately appear only once; dedup guards against the same worktree being scanned twice).
 // `baselineIds` defaults to an empty set (backward compatible for fresh_init workspaces).
-export function findCompletedEpics(workspacePath: string, baselineIds: Set<string> = new Set()): CompletedEpic[] {
-  const collected: CompletedEpic[] = [...findCompletedEpicsUnder(workspacePath, baselineIds)];
+// `detector` is the run's tool's completion detector (tool-descriptor.ts); the default is the
+// plugin-hive layout, where the epics dir is .pHive/epics and the worktree root .claude/worktrees.
+export function findCompletedEpics(
+  workspacePath: string,
+  baselineIds: Set<string> = new Set(),
+  detector: CompletionDetector = DEFAULT_DETECTOR,
+): CompletedEpic[] {
+  const collected: CompletedEpic[] = [...findCompletedEpicsUnder(workspacePath, detector.epics_dir, baselineIds)];
 
-
-  const worktreesDir = join(workspacePath, ".claude", "worktrees");
-  if (existsSync(worktreesDir)) {
+  for (const rootRel of detector.worktree_roots) {
+    const worktreesDir = join(workspacePath, rootRel);
+    if (!existsSync(worktreesDir)) continue;
     for (const worktreeName of readdirSync(worktreesDir).sort()) {
-      collected.push(...findCompletedEpicsUnder(join(worktreesDir, worktreeName), baselineIds));
+      collected.push(...findCompletedEpicsUnder(join(worktreesDir, worktreeName), detector.epics_dir, baselineIds));
     }
   }
 
@@ -193,8 +206,11 @@ export function ensureEpicNotGitIgnored(
   workspacePath: string,
   entryName: string,
   layout: "nested" | "flat" = "nested",
+  epicsRel: string = DEFAULT_EPICS_DIR,
 ): void {
-  const relPath = join(".pHive", "epics", entryName);
+  const relPath = join(epicsRel, entryName);
+  // gitignore patterns always use "/" separators.
+  const pattern = `${epicsRel.split("\\").join("/").replace(/\/+$/, "")}/${entryName}`;
   let ignored: boolean;
   try {
     execFileSync("git", ["-C", workspacePath, "check-ignore", "-q", relPath], { stdio: "pipe" });
@@ -210,9 +226,9 @@ export function ensureEpicNotGitIgnored(
 
   const gitignorePath = join(workspacePath, ".gitignore");
   const allowlistHeader =
-    layout === "flat" ? `!.pHive/epics/${entryName}` : `!.pHive/epics/${entryName}/`;
+    layout === "flat" ? `!${pattern}` : `!${pattern}/`;
   const allowlistLines =
-    layout === "flat" ? [allowlistHeader] : [allowlistHeader, `!.pHive/epics/${entryName}/**`];
+    layout === "flat" ? [allowlistHeader] : [allowlistHeader, `!${pattern}/**`];
   const existing = existsSync(gitignorePath) ? readFileSync(gitignorePath, "utf8") : "";
   if (existing.includes(allowlistHeader)) return; // already allowlisted somehow -- nothing to do
   const separator = existing.length > 0 && !existing.endsWith("\n") ? "\n" : "";
@@ -264,6 +280,9 @@ function currentBranch(cwd: string): string | null {
 // complete.
 //
 // Behavior + guardrails:
+//   - ONLY when git side effects are on (git-side-effects.ts, MINERVA_GIT_SIDE_EFFECTS). When they
+//     are off -- the default under Pantheon -- nothing is staged, committed or pushed: the runtime
+//     that runs Minerva commits and pushes the files listed in the run's `plan_artifacts`.
 //   - ONLY for worktree workspaces. A fresh_init scratch workspace is a throwaway local git-init
 //     with no `origin` remote -- there is nothing to push to, so this no-ops cleanly. (Post-PAN-6745
 //     resolution, greenfield seeds resolve to a real incubator repo and take the worktree path, so
@@ -274,20 +293,30 @@ function currentBranch(cwd: string): string | null {
 //     this ran before), it no-ops without an empty commit.
 //   - Commits with a fixed inline identity so it never depends on the run host's global git config.
 //   - Pushes the run-scoped branch (run/<run_id>, the branch the worktree path already cut off
-//     `dev`) to `origin`. NEVER force-pushes.
+//     the run's base branch, `dev` by default) to `origin`. NEVER force-pushes.
 //   - Never throws: any git failure is captured and reported in the result, so a push problem can
 //     never wedge completion detection or the run's terminal transition.
 export function commitAndPushPlan(
-  record: Pick<RunRecord, "run_id" | "workspace_path" | "workspace_kind">,
+  record: Pick<RunRecord, "run_id" | "workspace_path" | "workspace_kind" | "tool" | "tool_id" | "base_branch">,
   epics: CompletedEpic[],
 ): PlanPushResult {
+  const epicsRel = toolForRecord(record).completion_detector.epics_dir;
+  const baseBranch = baseBranchForRecord(record);
+  if (!gitSideEffectsEnabled()) {
+    return {
+      committed: false,
+      pushed: false,
+      branch: currentBranch(record.workspace_path),
+      reason: `git side effects are off (${gitSideEffectsOffReason()}) -- plan left uncommitted for the runtime to commit and push`,
+    };
+  }
   if (record.workspace_kind !== "worktree") {
     return { committed: false, pushed: false, branch: null, reason: "fresh_init workspace has no remote to push to -- skipped" };
   }
   const cwd = record.workspace_path;
 
   for (const epic of epics) {
-    gitCapture(cwd, ["add", "--", join(".pHive", "epics", epic.entry_name)]);
+    gitCapture(cwd, ["add", "--", join(epicsRel, epic.entry_name)]);
   }
   gitCapture(cwd, ["add", "--", ".gitignore"]); // best-effort; harmless if unchanged/absent
 
@@ -315,81 +344,71 @@ export function commitAndPushPlan(
   if (pushed.code !== 0) {
     return { committed: true, pushed: false, branch, reason: `committed, push failed: ${pushed.stderr.trim()}` };
   }
-  // Gate-2: also land the plan bundle on the target repo's `dev` branch, which is where the build
-  // lane checks out to find a committed .pHive/epics/<epic> plan. The run branch was cut from dev,
-  // so HEAD is dev + this one plan commit and fast-forwards cleanly. Best-effort + NEVER force: if
-  // dev moved on origin since the worktree was cut this is skipped and reported, and the plan is
-  // still durably pushed on the run branch above.
+  // Gate-2: also land the plan bundle on the target repo's base branch (`dev` by default -- see
+  // tool-descriptor.ts resolveBaseBranch), which is where the build lane checks out to find a
+  // committed plan. The run branch was cut from that base, so HEAD is base + this one plan commit
+  // and fast-forwards cleanly. Best-effort + NEVER force: if the base moved on origin since the
+  // worktree was cut this is skipped and reported, and the plan is still durably pushed on the run
+  // branch above.
   const devPush =
-    branch === "dev"
+    branch === baseBranch
       ? { code: 0, stdout: "", stderr: "" }
-      : gitCapture(cwd, ["push", "origin", "HEAD:refs/heads/dev"]);
+      : gitCapture(cwd, ["push", "origin", `HEAD:refs/heads/${baseBranch}`]);
   const devNote =
-    devPush.code === 0 ? "; plan landed on dev for the build lane" : `; dev fast-forward skipped: ${devPush.stderr.trim()}`;
+    devPush.code === 0
+      ? `; plan landed on ${baseBranch} for the build lane`
+      : `; ${baseBranch} fast-forward skipped: ${devPush.stderr.trim()}`;
   return { committed: true, pushed: true, branch, reason: `plan committed + pushed to origin/${branch}${devNote}` };
 }
 
 
-function epicRelPath(epicId: string): string {
-  return join(".pHive", "epics", epicId);
+// What a finished run wrote, for whoever commits it (PANT-2084). Paths are relative to
+// `workspace_path`; `branch` is the branch those files sit on. Persisted on the RunRecord
+// (`plan_artifacts`) and returned by getOutput and bin/minerva-plan.
+export interface PlanArtifacts {
+  workspace_path: string;
+  branch: string | null;
+  paths: string[];
+  committed: boolean;
+  pushed: boolean;
+  git_side_effects: GitSideEffects;
 }
 
-// A target repo may carry its own blanket ignore (e.g. `.pHive/epics/*`) predating Minerva's
-// auto-commit behavior. Appending a per-epic negation pattern re-includes just this epic's
-// directory without touching the target repo's other ignore rules.
-function ensureGitignoreAllowlist(root: string, epicId: string): void {
-  const gitignorePath = join(root, ".gitignore");
-  const allowLine = `!${epicRelPath(epicId)}/`;
-
-  const existing = existsSync(gitignorePath) ? readFileSync(gitignorePath, "utf8") : "";
-  if (existing.split("\n").some((line) => line.trim() === allowLine)) return; // already allowlisted
-
-  const needsNewline = existing.length > 0 && !existing.endsWith("\n");
-  writeFileSync(gitignorePath, existing + (needsNewline ? "\n" : "") + allowLine + "\n");
-}
-
-// Auto-commits a newly-detected epic plan into the workspace's own git history, so downstream
-// build agents (Auriga, Vulcan, etc.) can read the plan without a manual commit step (PAN-6745).
-// Idempotent: if the epic dir is already tracked and clean, this is a no-op -- safe to call on
-// every checkAndMarkComplete poll without producing duplicate commits.
-export function commitPlan(root: string, epicId: string): void {
-  const relPath = epicRelPath(epicId);
-  const status = execFileSync("git", ["-C", root, "status", "--porcelain", "--ignored", "--", relPath], {
-    encoding: "utf8",
-  });
-  if (status.trim().length === 0) return; // already committed; idempotent no-op
-
-  const isIgnored = status.split("\n").some((line) => line.startsWith("!!"));
-  if (isIgnored) {
-    ensureGitignoreAllowlist(root, epicId);
-    execFileSync("git", ["-C", root, "add", "--", ".gitignore"], { stdio: "pipe" });
-  }
-
-  execFileSync("git", ["-C", root, "add", "-f", "--", relPath], { stdio: "pipe" });
-  execFileSync("git", ["-C", root, "commit", "-q", "-m", `chore(plan): commit epic plan for ${epicId}`], {
-    stdio: "pipe",
-  });
-}
-
-// Pushes the run's `run/<runId>` branch to origin right after commitPlan finishes, so the
-// committed plan is immediately fetchable by downstream build agents (Auriga, Vulcan, etc.)
-// without a manual push step (PAN-6747). Deliberately non-blocking: the plan is already safely
-// committed locally by commitPlan, so a missing remote or a push failure (auth/network) is only
-// ever logged, never thrown -- it must not prevent the run from completing.
-export function pushPlan(root: string, runId: string): void {
+function filesUnder(root: string, abs: string): string[] {
+  let st: import("node:fs").Stats;
   try {
-    execFileSync("git", ["-C", root, "remote", "get-url", "origin"], { stdio: "pipe" });
+    st = statSync(abs);
   } catch {
-    console.warn(`pushPlan: no 'origin' remote configured for ${root}; skipping push`);
-    return;
+    return [];
   }
+  if (st.isFile()) return [relative(root, abs)];
+  if (!st.isDirectory()) return [];
+  return readdirSync(abs)
+    .sort()
+    .flatMap((name) => filesUnder(root, join(abs, name)));
+}
 
-  try {
-    execFileSync("git", ["-C", root, "push", "--set-upstream", "origin", `run/${runId}`], { stdio: "pipe" });
-  } catch (e) {
-    const stderr = e instanceof Error && "stderr" in e ? String((e as any).stderr) : String(e);
-    console.warn(`pushPlan: failed to push run/${runId} to origin: ${stderr.trim()}`);
-  }
+// Lists the plan files of `epics` in the run workspace, plus .gitignore when the workspace's copy
+// differs from HEAD (ensureEpicNotGitIgnored may have just allowlisted an epic there). Reads only:
+// local `git` queries, no network, no writes.
+export function describePlanArtifacts(
+  record: Pick<RunRecord, "workspace_path" | "tool" | "tool_id">,
+  epics: CompletedEpic[],
+  planPush: Pick<PlanPushResult, "committed" | "pushed">,
+): PlanArtifacts {
+  const root = record.workspace_path;
+  const epicsRel = toolForRecord(record).completion_detector.epics_dir;
+  const paths = epics.flatMap((epic) => filesUnder(root, join(root, epicsRel, epic.entry_name)));
+  const gitignore = gitCapture(root, ["status", "--porcelain", "--", ".gitignore"]);
+  if (gitignore.code === 0 && gitignore.stdout.trim().length > 0) paths.push(".gitignore");
+  return {
+    workspace_path: root,
+    branch: currentBranch(root),
+    paths,
+    committed: planPush.committed,
+    pushed: planPush.pushed,
+    git_side_effects: gitSideEffects(),
+  };
 }
 
 // Called by kickoff-engine.ts after every drive/resume call, before appending a new pending
@@ -398,29 +417,39 @@ export function pushPlan(root: string, runId: string): void {
 // completion output (multi-epic plans are the norm, not the exception).
 export function checkAndMarkComplete(runId: string): boolean {
   const record = readRunRecord(runId);
-  if (record.status === "complete") return true; // already marked; idempotent
+  // Already terminal (complete, or aborted by a concurrent abortRun): nothing left to record.
+  if (isTerminalStatus(record.status)) return true;
   const baselineIds = new Set(record.baseline_epic_ids ?? []);
-  const epics = findCompletedEpics(record.workspace_path, baselineIds);
+  const detector = toolForRecord(record).completion_detector;
+  const epics = findCompletedEpics(record.workspace_path, baselineIds, detector);
   if (epics.length === 0) return false;
   for (const epic of epics) {
-    ensureEpicNotGitIgnored(record.workspace_path, epic.entry_name, epic.layout);
+    ensureEpicNotGitIgnored(record.workspace_path, epic.entry_name, epic.layout, detector.epics_dir);
   }
-  // Auto-commit + push the plan into the target repo so downstream build agents can check it out
-  // (PAN-6745). Never throws -- a git failure is captured on the result and must not block the
+  // Commit + push the plan into the target repo when git side effects are on (PAN-6745); when
+  // they are off this only reports that it skipped. Never throws -- a git failure is captured on the result and must not block the
   // run's transition to complete.
+  // Listed before the commit cleans the tree, so a .gitignore repair shows up either way.
+  const written = describePlanArtifacts(record, epics, { committed: false, pushed: false });
   let planPush: PlanPushResult;
   try {
     planPush = commitAndPushPlan(record, epics);
   } catch (e) {
     planPush = { committed: false, pushed: false, branch: null, reason: `commit/push errored: ${e instanceof Error ? e.message : String(e)}` };
   }
+  const planArtifacts: PlanArtifacts = { ...written, committed: planPush.committed, pushed: planPush.pushed };
   const output: CompletionOutput = { epic: epics[0]!, epics }; // length checked non-empty above
-  updateRunRecord(runId, { status: "complete", output, plan_push: planPush });
+  // The transition is decided under the run lock: if an abort landed while we were committing,
+  // the run stays aborted and this is not a second terminal transition.
+  const { changed } = mutateRunRecord(runId, (current) =>
+    isTerminalStatus(current.status) ? null : { status: "complete", output, plan_push: planPush, plan_artifacts: planArtifacts },
+  );
+  if (!changed) return true;
   finalizeRunMetrics(runId);
 
   // AD-4: exactly one ledger record + one cleanup_needed event per run, at the moment it
-  // transitions to a terminal state. This branch only runs once per run (guarded by the
-  // status === "complete" early return above), so this call is not repeated on re-checks.
+  // transitions to a terminal state. Only the process whose locked write made the transition
+  // reaches this line, so this call is not repeated on re-checks.
   recordCleanup(runId, "complete");
   return true;
 }
@@ -455,5 +484,11 @@ export function getOutput(params: Record<string, unknown>): Record<string, unkno
     throw new MinervaError("NOT_READY", `Run ${runId} has not reached completion yet (status: ${record.status})`);
   }
   const { epic, epics } = normalizeOutput(record.output);
-  return { epic, epics, metrics: record.metrics ?? null };
+  return {
+    epic,
+    epics,
+    metrics: record.metrics ?? null,
+    plan_artifacts: record.plan_artifacts ?? null,
+    plan_push: record.plan_push ?? null,
+  };
 }

@@ -4,6 +4,239 @@ All notable changes to Minerva are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **`minerva-plan` parks onto its own Pantheon ticket and resumes from it** (PANT-705): with the
+  Pantheon adapter on (a core-api URL set and `GET /api/plugins/minerva` reporting the plugin
+  enabled, or `MINERVA_PANTHEON_ADAPTER=on`), an exit-2 park posts the pending questions to
+  `POST /api/feed/questions` on the `--ticket` with `run_ref {runner: "minerva-plan", run_id}`.
+  Running `minerva-plan --ticket` again reads the ticket: not submitted exits 2 without running,
+  submitted stages the answers and resumes the run once through `submitStaged` (in place for an
+  unpushed park, from the park bundle on another instance; `--park-bundle` names it), and an
+  already-resumed run is reported, not re-planned. The JSON report gains a `pantheon` object.
+  Standalone parking is unchanged.
+
+- **CLI and file contract for staging a whole answer set** (PANT-926): `minerva answer
+  --answers-file <path>` stages a batch (`{"answers":[{question_id, answer}], "actor"}`) through
+  `stageAnswers`, and `--actor` names who answered. `minerva questions --run <id> [--json]` lists
+  the open set with `set_id`, `required` and each question's `draft`; `minerva pending` shows the
+  same fields. `minerva submit` writes the new status to stderr, so a caller can tell `complete`
+  from a run parked on a new question set. `minerva-plan`'s exit-2 report carries `set_id`,
+  `required` and `draft` per pending question.
+
+- **Terminal-run KPI events to core-api** (PANT-2086): when a run completes or is aborted,
+  Minerva makes one `POST /api/gods/minerva/run-events` (pantheon-v2 PANT-2085, `schema_version:
+  1`) carrying the run's status, duration, question and escalation counts, and its per-run KPIs;
+  core-api forwards it to Argus. Fire-and-forget: one attempt with a 5 s timeout, the outcome is
+  recorded on the run as `run_event`, and a failure is logged and never changes the run. A no-op
+  without a core-api URL, or with `MINERVA_RUN_EVENTS=off`.
+
+### Removed
+
+- **`SubagentDriver` and `MINERVA_DRIVER=subagent`** (PANT-2082): the driver waited for a
+  `claude --bg` session on a timed loop over `claude agents --json`, and the claude CLI has no
+  command that blocks until a background session finishes. It is retired with its tests and
+  stub support; `MINERVA_DRIVER=subagent` now fails with `VALIDATION_FAILED` and names `spawn`
+  (the default) and `forked` as the choices.
+
+### Changed
+
+- **One explicit submit resumes a run once with its whole answer set** (PANT-925): the run
+  record's `draft` is the one store of staged answers. `stageAnswer` now records through the same
+  write as `stageAnswers` (draft plus `answer_log`, same validation, still returns
+  `{run_id, question_id}`), and `questions.yaml` shows each draft as the question's `answer`.
+  `submitStaged` submits the open question set with one driver call: a hand edit in
+  `questions.yaml` that differs from the draft wins and is logged with actor `file`; a required
+  question with no answer is rejected with `VALIDATION_FAILED` naming it and nothing changes; a
+  failed driver call returns every question to `pending` with its draft intact. `submitAnswers`
+  accepts several answers when all of them belong to the open set: it stages them and resumes
+  once if that completes the set (one answer behaves as before; `resumeRun` still takes one).
+  Plan defaults for a multi-question set are staged as drafts (actor `defaults`) and submitted
+  only when they complete the set; otherwise the run parks with the human questions pending.
+
+- **No operator-laptop path defaults** (PANT-2083): greenfield runs no longer default to
+  `~/repos/consus-seeds`. With `MINERVA_SEED_REPO` unset, a run with no resolved target repo
+  starts from a fresh empty git repo (`git init`, one empty commit, branch `run/<run_id>`) in its
+  own workspace; `MINERVA_SEED_REPO` still works as an opt-in seed, and a set-but-missing path
+  still fails `startRun` with `VALIDATION_FAILED`. `defaultSeedRepoPath()` is removed. The
+  non-Claude planner CLI is resolved from `HIVE_PLAN_AGNOSTIC_CLI`, then from the installed
+  plugin under `~/.claude/plugins/`; the `~/code/plugin-hive-fork*` dev-checkout candidates are
+  gone. When it can't be resolved, a `agnostic_plan_cli_unresolved` warning names the variable
+  and the run plans with the built-in Claude driver. `MINERVA_REPO_CHECKOUT_BASE` (where an on-demand clone of a
+  slug/URL target lands) now defaults to `$MINERVA_HOME/repos` instead of
+  `~/Documents/work/dostal/code`.
+- **MCP tool descriptions no longer tell callers to poll** (PANT-2082): `startRun` says it
+  returns once the run has parked or finished, and that a pending `human` question goes to the
+  host's park (under Pantheon: the answer raises a signal on the parked ticket and the caller
+  is woken). `getRunStatus` and `getQuestions` are described as one-shot reads. `docs/abi.md`,
+  the README, the MkDocs pages and the `minerva-plan` skill say the same, and the docs-contract
+  test keeps `poll` wording out of them.
+- **Minerva's narrow job: planning only; git network side effects are one switch** (PANT-2084):
+  `MINERVA_GIT_SIDE_EFFECTS=on|off` decides whether Minerva clones, fetches, commits and pushes.
+  Unset, it is `off` when a Pantheon core-api URL is configured and `on` otherwise, so standalone
+  use is unchanged. With it off, `target_repo` must be a local path to an existing checkout (a
+  slug or URL is refused), the run plans in a worktree cut from that checkout without fetching,
+  leaves the plan uncommitted, and reports `plan_artifacts` (`workspace_path`, `branch`, `paths`)
+  on the run record, `getOutput` and `minerva-plan --json` for the runtime to commit and push.
+  `parkRun` no longer pushes by default in that mode, and resuming a pushed bundle is refused.
+- **`minerva-plan --commit` / `--push` are ignored** (PANT-2084): the CLI's own commit and push
+  were a second copy of the completion push and are deleted; the flags print a deprecation note.
+  The dead `commitPlan` / `pushPlan` helpers are gone too.
+- **Harness setup is install-time only** (PANT-2084): `src/agent-setup.ts` is loaded only by
+  `minerva agent init|status`, through a dynamic import; a test guards that no run path reaches it.
+- **Minerva sends its own caller token, never the operator token** (Pantheon first-cut-trust 1c):
+  the token on core-api writes is now selected by `MINERVA_OPERATOR_TOKEN_TAGS`, default
+  `provider=pantheon,kind=caller-token,caller=runtime-agent` (the runtimes' agent token), injected
+  into `$PANTHEON_SECRETS_SHARED_DIR` and sent as `x-pantheon-operator-token`. The hard-coded
+  `provider=pantheon,kind=operator-token` selector is gone, with no fallback: a selector carrying
+  `kind=operator-token` is refused with a warning and nothing is injected. The inject file is now
+  `minerva-caller-token-<uuid>.env` (key `PANTHEON_CALLER_TOKEN`), and the degrade warning reads
+  `minerva: caller token unavailable (...)`.
+
+### Added
+
+- **Resume without an answer, and a fallback when the session is gone** (PANT-1249): runs record
+  an epoch-numbered park, and `getRunStatus` returns it as a `pantheon:park-record/v1`. The new
+  `resumeOnCause` method resumes a time- or signal-parked run with no answer and drives one turn;
+  its required `park_epoch` is the idempotency key.
+  Resumes are claim → turn → settle, so a duplicate returns `already_resumed` without a turn and
+  a crash mid-resume leaves the question answerable. When the drive session no longer resolves,
+  the turn is rebuilt from the run's worktree (`resumed_via: "state"`). `submitAnswers` now
+  returns `{result: {}, outcome, run_id, park_epoch, resumed_via?}` and refuses a multi-answer
+  set whole (stage a set with `stageAnswers` and send it with `submitStaged`).
+  Per PANT-1257 (a), a worktree run commits and pushes its branch `run/<id>` every time it parks,
+  and the park record's `state_ref` is `{kind: "git", repo, branch, sha}` with the sha on the
+  remote. Paths that don't push (a `fresh_init` workspace, the review lane, `MINERVA_PARK_PUSH=0`,
+  or a push that failed) record `{kind: "file", path, device_local: true, reason}`.
+- **`minerva report`** (PANT-1261, #103): one read-only, offline command showing an instance's
+  state: identity, runs by state, each parked run with its open questions and resume command,
+  stale `in_progress` runs flagged as `stuck` (with the reason), workspace disk use against the cleanup
+  ledger, and what still needs attention. `--output json` emits the same facts for callers;
+  `--html` prints a single self-contained file.
+- **Claude credential for spawned children** (PANT-1169, #99): when neither
+  `CLAUDE_CODE_OAUTH_TOKEN` nor `~/.zshrc` provides one, Minerva resolves the Claude credential
+  through Pantheon's `POST /api/secrets/inject` (`MINERVA_CLAUDE_TOKEN_TAGS`, default the runtime's
+  `MULTICA_RUNTIME_CLAUDE_TOKEN_TAGS`, else `provider=anthropic,project=ffevents`), deletes the file,
+  and hands the value to each spawned `claude` child (spawn, subagent, forked and agnostic drivers).
+  Inside the Multica runtime every planning run used to die on `Not logged in` before its first
+  turn. Standalone use is unchanged; `MINERVA_CLAUDE_CREDENTIAL_INJECT=off` skips it.
+- **Operator token on core-api writes** (PANT-1093): `POST /api/route/select` (driver and agnostic
+  planner) and plan-runner's `/api/backlog/issues` writes now send `x-pantheon-operator-token`, so
+  `PANTHEON_REQUIRE_OPERATOR_TOKEN=enforce` no longer 401s every headless plan run at route
+  selection. The token is fetched through core-api's `/api/secrets/inject` onto the shared secrets
+  volume, read, deleted and cached for 60s (`src/operator-token.ts`); a failed refresh keeps the
+  last working token, and an unresolvable one degrades to an unauthenticated request with the
+  reason logged once.
+- **ABI smoke harness and `docs/abi.md`** (PANT-995): `tests/e2e/abi-smoke.test.ts` drives the
+  whole public ABI end to end (`startRun` → `getQuestions` → `submitAnswers` → `getOutput`, plus
+  `getRunStatus`, `listRuns`, `abortRun`, `getMetrics` and the error envelopes) through real
+  `bin/minerva.ts` subprocesses, with a scripted stub planner (`tests/e2e/abi-smoke-planner.mjs`)
+  serving the driver turns. `docs/abi.md` is a one-table ABI summary, and the docs-contract test
+  now checks that its method table lists exactly the registered methods.
+- **Operator defaults file for headless planning** (PANT-996): `config/operator-defaults.yaml`
+  records the operator's standing answers (git flow, verification policy, CI is never a gate,
+  cross-god boundaries). A planning run takes it with `startRun` `params.defaults.file` or
+  `minerva-plan --defaults-file`, answers those questions without parking, and still parks on any
+  question the file doesn't cover. Plan-defaults also gained `select_strategy: park` (never pick
+  a select option for the operator) and list-valued `answers[].match`. The format is documented in
+  `mkdocs_docs/configuration.md`.
+- **MkDocs documentation site** (PANT-188): a full MkDocs Material reference site under
+  `mkdocs_docs/`, a custom landing page at `site/index.html`, and a two-zone GitHub Pages deploy
+  workflow that only ever writes the `/docs/` subdirectory of `gh-pages`.
+- **Docs-contract test** (PANT-907): `src/docs-contract.test.ts` fails if a method registered in
+  `dispatch.ts` is missing from `mkdocs_docs/abi-reference.md` (or the reverse), and if the
+  documented `submitAnswers` example no longer passes the handler's answer validation.
+- **`stub-claude` test harness**: `bin/stub-claude.ts` is a fake `claude` CLI (`-p`, `--bg`,
+  `agents --json`, `stop`). The test suite uses it by default (see PANT-905 below), replacing 35
+  skip guards so the full suite runs auth-free.
+- **`getMetrics` ABI method** (PANT-906): cross-run planning KPIs from local run records only
+  (no network), overall, by driver and by route lane: run count by status, completion rate, and
+  median/p90 turns, escalations, auto-resolutions and time-to-spec. Also exposed as an MCP tool
+  and as `minerva metrics`. Runs now record their route lane (`metrics.lane`: core-api's `chosen_lane` when the route came with a decision, else `"<cli>:<model>"`).
+- **Driver lifecycle telemetry for every driver**: `SpawnDriver` and `SubagentDriver` now emit
+  the same `driver_started`/`driver_succeeded`/`driver_failed` events as `ForkedHiveDriver`.
+  Events carry a `driver` field; `driver_succeeded` carries `lane`.
+
+### Changed
+
+- **A parked run records its whole open question set** (PANT-923): `ForkedHiveDriver` surfaces
+  every unanswered question of the pending envelope at once, and the run parks all of them with a
+  shared `set_id` and the envelope's `required` flags. Answers are written onto the answered
+  question's own `qid`. Optional questions left when the envelope closes become `superseded`.
+  Prose drivers still park one question per turn (`set_id` = its own id). Both fields are
+  optional, so older run records still load.
+- **Hermetic test suite; typecheck enforced in CI** (PANT-905): `npm test` always uses the stub
+  `claude` and never probes or calls the real CLI; set `MINERVA_TEST_REAL_CLAUDE=1` for live
+  integration. If the stub can't be installed the suite fails loudly instead of falling through
+  to a real `claude` on PATH. `npm run test:hermetic` runs the suite behind a tripwire `claude`
+  that fails if invoked. The plugin-hive-fork tests drop their hardcoded developer path and skip
+  with a reason unless `MINERVA_HIVE_PLUGIN_DIR` and `MINERVA_TEST_REAL_CLAUDE=1` are set. A new
+  `build` script (alias for `typecheck`) makes the shared CI workflow's `npm run build
+  --if-present` step enforce `tsc --noEmit`.
+- **Route selection accepts core-api's live `chosen_lane` shape** (PANT-901): `/api/route/select`
+  returns `{decision_id, chosen_lane, ...}` with no `cli`/`model`. The CLI now comes from the lane
+  id's runtime prefix (`claude@ffevents` → `claude`, `gemini` → `opencode`) and the model from the
+  response or `MINERVA_DRIVE_MODEL`. An unmapped lane still goes to the
+  `MINERVA_FALLBACK_CLI`/`MINERVA_FALLBACK_MODEL` fallback or fails with `HeimdallRouteError`. The
+  latest `decision_id`, `chosen_lane` and `experiment_arm` are recorded in `getRunStatus` metrics.
+- **Sibling-god calls go through Pantheon core-api** (PANT-255): `plan-runner.ts` no longer shells
+  out to the Multica CLI; it uses core-api's `/api/backlog/issues` endpoints via
+  `PANTHEON_CORE_API_URL`. `driver.ts` and `agnostic-plan-driver.ts` no longer call Heimdall over
+  HTTP; route selection is `POST /api/route/select` via `MINERVA_PANTHEON_ROUTE_SELECT_URL` or
+  `MINERVA_PANTHEON_CORE_API_URL`. The old `MINERVA_HEIMDALL_URL` and
+  `MINERVA_HEIMDALL_AVAILABLE_ROUTE_URL` variables are no longer read.
+
+### Fixed
+
+- **on/off/yes/no envelope answers reach plugin-hive as strings** (PANT-2119): the forked
+  driver now writes answered envelopes with the YAML 1.1 schema, so words such as `on`, `off`,
+  `yes` and `no` are quoted. plugin-hive's gateway reads envelopes with PyYAML `safe_load` (YAML
+  1.1), which turned the unquoted words into `True`/`False`; kickoff's `collaborative_reviews`
+  answered `on` was recorded as `false`.
+
+- **Filed stories name their dependencies by ticket identifier** (minerva#97, PANT-1160): every
+  story with a dependency now gets a `Depends on: FFE-111 (vt2-01-...)` line, the form Auriga's
+  dependency gate (auriga#260) reads, instead of a slug or prose it cannot resolve. Stories are
+  filed dependencies-first so each sibling's identifier is known when the line is written, and a
+  sibling id named only in prose ("Depends on wall-1") counts as a dependency too. The line comes
+  with a note telling the agent not to self-block, and to set `blocked_reason` to
+  `dependency:<ids>` if it must, so the ticket can be re-queued. A dependency with no identifier
+  yet goes on a comment line, never as a slug on the `Depends on:` line.
+
+- **Parked stories no longer run before their gate opens** (PANT-929): Multica runs any
+  agent-assigned issue regardless of status, so stories filed in `backlog` with an assignee ran
+  straight through the decision gate. `fileStoriesToMultica` never sends an assignee (now covered
+  by tests). A new `park` option (`--park` on `minerva-plan` and `minerva --resume`) files the
+  stories in `backlog`, and `promoteParkedStories` / `minerva-plan --promote <ids>` moves them to
+  `todo` once the gate opens, still unassigned. The minerva-dev agent instructions now say the same
+  for stories created by hand.
+
+- **Core-api URL under the Pantheon runtime** (PANT-900): Minerva now also reads
+  `PANTHEON_API_URL`, the variable the Pantheon runtime actually exports, so `minerva-plan` runs
+  under Pantheon find core-api. One resolver (`src/pantheon-core-api.ts`) serves route select and
+  backlog calls, with precedence `MINERVA_PANTHEON_CORE_API_URL` > `PANTHEON_CORE_API_URL` >
+  `PANTHEON_API_URL`. The `--ticket` help text no longer claims the ticket comes from the multica CLI.
+- **Target repos clone over https by default** (PANT-902): a bare `owner/repo` `target_repo` slug
+  is now cloned from `https://github.com/<slug>.git` instead of `git@github.com:<slug>.git`, which
+  failed with "Host key verification failed" in runner containers. Set
+  `MINERVA_GIT_CLONE_PROTOCOL=ssh` to keep ssh. Explicit URLs are used as given, and a clone failure
+  now names the URL and the variable.
+- **Run-record races** (PANT-904): `run.yaml` is written atomically (temp file in the same
+  directory, fsync, rename), every read-modify-write holds a per-run lockfile (`run.lock`,
+  broken after `MINERVA_RUN_LOCK_STALE_MS`, default 10s), and `complete`/`aborted` are sticky. An
+  `abortRun` that lands while a turn is in flight now stays `aborted`, and concurrent ABI calls
+  no longer lose each other's fields or metrics counts.
+- **Stale worktree base**: `startRun` now fetches and fast-forwards `origin/dev` in the target repo
+  before cutting the run's worktree (non-fatal if offline or diverged).
+- **Docs drift** (PANT-907): the ABI reference, quickstart, architecture page, README and VISION
+  now match the code. Covers the `submitAnswers` `question_id` field, the `capabilities` result,
+  the removed `startRun.constraints`, seed-repo workspace allocation, `getRunStatus.metrics`,
+  `getOutput.epics`, the `ForkedHiveDriver` status, the version and in-process auto-answering.
+- **Escalations no longer inflate on polling** (PANT-906): `metrics.escalations` counted every
+  `getQuestions(channel: "human")` call that returned questions, so polling a parked run counted
+  the same escalation many times. Each human-channel question now counts once, when it is parked
+  on the human queue (stamped `escalated_at`); `getQuestions` is read-only.
+
 ## [0.3.0] - 2026-08-20
 
 ### Added

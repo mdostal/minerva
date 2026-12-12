@@ -5,13 +5,14 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { writeFileSync, mkdtempSync } from "node:fs";
+import { writeFileSync, mkdtempSync, mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import {
   AgnosticPlanDriver,
   agnosticPlanCliPath,
   agnosticPlanDriverFromRecord,
+  resolveAgnosticPlanCli,
   resolveAgnosticPlanDriver,
   resolvePlanningRoute,
   type PlanningRoute,
@@ -95,24 +96,15 @@ test("resolveAgnosticPlanDriver returns null when feature is off", async () => {
   }
 });
 
-test("agnosticPlanCliPath logs exactly one structured WARN line to stderr when all five candidates are absent, and still returns null", () => {
-  // Point homedir() at a freshly-created, empty temp dir: none of the five hardcoded
-  // candidates (all rooted at homedir()) can possibly exist under it, and no override env var
-  // short-circuits the search -- so this deterministically exercises the "all candidates
-  // absent" path regardless of what's actually installed on the host running this test.
+// Run `fn` with HOME pointed at a fresh empty temp dir (so nothing installed on the host can be
+// found) and HIVE_PLAN_AGNOSTIC_CLI set/unset, capturing stderr.
+function withCliEnv<T>(override: string | undefined, fn: (fakeHome: string) => T): { result: T; stderr: string; fakeHome: string } {
   const previousHome = process.env.HOME;
   const previousOverride = process.env.HIVE_PLAN_AGNOSTIC_CLI;
   const fakeHome = mkdtempSync(join(tmpdir(), "agnostic-cli-no-home-"));
   process.env.HOME = fakeHome;
-  delete process.env.HIVE_PLAN_AGNOSTIC_CLI;
-
-  const expectedCandidates = [
-    join(fakeHome, "code", "plugin-hive-fork-dev", "hive", "agnostic", "plan-agnostic.mjs"),
-    join(fakeHome, "Code", "plugin-hive-fork-dev", "hive", "agnostic", "plan-agnostic.mjs"),
-    join(fakeHome, "code", "plugin-hive-fork", "hive", "agnostic", "plan-agnostic.mjs"),
-    join(fakeHome, "Code", "plugin-hive-fork", "hive", "agnostic", "plan-agnostic.mjs"),
-    join(fakeHome, ".claude", "plugins", "plugin-hive", "hive", "agnostic", "plan-agnostic.mjs"),
-  ];
+  if (override === undefined) delete process.env.HIVE_PLAN_AGNOSTIC_CLI;
+  else process.env.HIVE_PLAN_AGNOSTIC_CLI = override;
 
   const originalWrite = process.stderr.write.bind(process.stderr);
   const chunks: string[] = [];
@@ -120,10 +112,8 @@ test("agnosticPlanCliPath logs exactly one structured WARN line to stderr when a
     chunks.push(typeof chunk === "string" ? chunk : String(chunk));
     return true;
   }) as typeof process.stderr.write;
-
-  let result: string | null;
   try {
-    result = agnosticPlanCliPath();
+    return { result: fn(fakeHome), stderr: chunks.join(""), fakeHome };
   } finally {
     process.stderr.write = originalWrite;
     if (previousHome === undefined) delete process.env.HOME;
@@ -131,18 +121,73 @@ test("agnosticPlanCliPath logs exactly one structured WARN line to stderr when a
     if (previousOverride === undefined) delete process.env.HIVE_PLAN_AGNOSTIC_CLI;
     else process.env.HIVE_PLAN_AGNOSTIC_CLI = previousOverride;
   }
+}
 
-  // Fallback behavior unchanged: still returns null.
+function writeInstalledCli(dir: string): string {
+  const cliDir = join(dir, "hive", "agnostic");
+  mkdirSync(cliDir, { recursive: true });
+  const cli = join(cliDir, "plan-agnostic.mjs");
+  writeFileSync(cli, "// fake\n");
+  return realpathSync(cli);
+}
+
+test("agnosticPlanCliPath: unresolved -> null plus exactly one structured WARN line that names HIVE_PLAN_AGNOSTIC_CLI and the installed-plugin path checked", () => {
+  const { result, stderr, fakeHome } = withCliEnv(undefined, () => agnosticPlanCliPath());
   assert.equal(result, null);
 
-  // Exactly one structured (JSON) WARN line on stderr, naming the checked candidates.
-  const lines = chunks.join("").split("\n").filter((l) => l.trim().length > 0);
+  const lines = stderr.split("\n").filter((l) => l.trim().length > 0);
   assert.equal(lines.length, 1, `expected exactly one stderr line, got: ${JSON.stringify(lines)}`);
-
   const parsed = JSON.parse(lines[0] as string);
   assert.equal(String(parsed.level).toLowerCase(), "warn");
-  const serialized = JSON.stringify(parsed);
-  for (const candidate of expectedCandidates) {
-    assert.ok(serialized.includes(candidate), `expected log line to name checked candidate ${candidate}`);
-  }
+  assert.equal(parsed.event, "agnostic_plan_cli_unresolved");
+  assert.match(parsed.message, /HIVE_PLAN_AGNOSTIC_CLI/);
+  assert.deepEqual(parsed.checked_paths, [
+    join(fakeHome, ".claude", "plugins", "plugin-hive", "hive", "agnostic", "plan-agnostic.mjs"),
+  ]);
+});
+
+test("resolveAgnosticPlanCli never searches a developer checkout (PANT-2083)", () => {
+  // A CLI sitting in the old laptop locations must NOT be picked up.
+  const { result } = withCliEnv(undefined, (fakeHome) => {
+    for (const dir of ["code", "Code"]) {
+      for (const repo of ["plugin-hive-fork-dev", "plugin-hive-fork"]) writeInstalledCli(join(fakeHome, dir, repo));
+    }
+    return resolveAgnosticPlanCli();
+  });
+  assert.equal(result.path, null);
+  assert.ok(result.path === null && !result.checked_paths.some((p) => /plugin-hive-fork/.test(p)));
+});
+
+test("resolveAgnosticPlanCli: HIVE_PLAN_AGNOSTIC_CLI wins over an installed plugin", () => {
+  const { cliPath } = writeFakeCli();
+  const { result } = withCliEnv(cliPath, (fakeHome) => {
+    writeInstalledCli(join(fakeHome, ".claude", "plugins", "plugin-hive"));
+    return resolveAgnosticPlanCli();
+  });
+  assert.deepEqual(result, { path: realpathSync(cliPath), source: "env" });
+});
+
+test("resolveAgnosticPlanCli: a set HIVE_PLAN_AGNOSTIC_CLI that does not exist fails by name, without falling through to the installed plugin", () => {
+  const { result } = withCliEnv("/does/not/exist/plan-agnostic.mjs", (fakeHome) => {
+    writeInstalledCli(join(fakeHome, ".claude", "plugins", "plugin-hive"));
+    return resolveAgnosticPlanCli();
+  });
+  assert.equal(result.path, null);
+  assert.ok(result.path === null && /HIVE_PLAN_AGNOSTIC_CLI=\/does\/not\/exist\/plan-agnostic\.mjs does not exist/.test(result.message));
+});
+
+test("resolveAgnosticPlanCli: finds the installed plugin dir, else the newest versioned plugin cache", () => {
+  const installed = withCliEnv(undefined, (fakeHome) => {
+    const expected = writeInstalledCli(join(fakeHome, ".claude", "plugins", "plugin-hive"));
+    return { expected, resolved: resolveAgnosticPlanCli() };
+  }).result;
+  assert.deepEqual(installed.resolved, { path: installed.expected, source: "installed-plugin" });
+
+  const cached = withCliEnv(undefined, (fakeHome) => {
+    const cache = join(fakeHome, ".claude", "plugins", "cache", "plugin-hive", "plugin-hive");
+    writeInstalledCli(join(cache, "2.9.0"));
+    const expected = writeInstalledCli(join(cache, "2.15.0"));
+    return { expected, resolved: resolveAgnosticPlanCli() };
+  }).result;
+  assert.deepEqual(cached.resolved, { path: cached.expected, source: "installed-plugin" });
 });

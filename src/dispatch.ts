@@ -2,9 +2,13 @@ import { MinervaError, type ErrorCode } from "./errors.ts";
 import { HeimdallRouteError } from "./driver.ts";
 import { capabilities } from "./capabilities.ts";
 import { getRunStatus, listRuns, isUuidShaped } from "./run-manager.ts";
-import { startRun, getQuestions, submitAnswers } from "./kickoff-engine.ts";
+import { startRun, getQuestions, submitAnswers, stageAnswer, stageAnswers, stageEdit, submitStaged, resumeRun, resumeOnCause } from "./kickoff-engine.ts";
+import { listPending, parkRun } from "./park.ts";
 import { getOutput } from "./output-emitter.ts";
 import { abortRun } from "./cleanup-ledger.ts";
+import { getMetrics } from "./metrics-summary.ts";
+import { startHiveBridge, resumeHiveBridge } from "./hive-feed-bridge.ts";
+import { settleRunEvents } from "./run-events.ts";
 
 export interface Envelope {
   method: string;
@@ -28,15 +32,32 @@ const handlers: Record<string, Handler> = {
   listRuns,
   getQuestions,
   submitAnswers,
+  parkRun: (params) => ({ ...parkRun(params) }),
+  stageAnswer,
+  stageAnswers,
+  stageEdit,
+  submitStaged,
+  resumeRun,
+  resumeOnCause,
+  listPending,
   getOutput,
   abortRun,
+  getMetrics,
+  startHiveBridge: (params) => startHiveBridge(params),
+  resumeHiveBridge: (params) => resumeHiveBridge(params),
 };
+
+// The registered method names, for docs-contract.test.ts (every one must be documented in
+// mkdocs_docs/abi-reference.md, and nothing else may be).
+export function registeredMethods(): string[] {
+  return Object.keys(handlers);
+}
 
 // validate-run-id-uuid-shape story: the methods whose params carry a run_id that eventually
 // reaches run-manager.ts's runDir()/runRecordPath() path-join. Every one of these is guarded
 // here, at the ABI boundary, BEFORE the handler (and therefore run-manager.ts) is ever reached --
 // never inside run-manager.ts itself (see run-manager.ts's isUuidShaped doc comment for why).
-const RUN_ID_METHODS = new Set(["getRunStatus", "getQuestions", "submitAnswers", "getOutput", "abortRun"]);
+const RUN_ID_METHODS = new Set(["getRunStatus", "getQuestions", "submitAnswers", "resumeOnCause", "getOutput", "abortRun", "parkRun", "stageAnswer", "stageAnswers", "stageEdit"]);
 
 function isValidEnvelope(req: unknown): req is Envelope {
   return (
@@ -57,8 +78,7 @@ export async function dispatch(req: unknown): Promise<Response> {
     };
   }
 
-  const handler = handlers[req.method];
-  if (!handler) {
+  if (!Object.hasOwn(handlers, req.method)) {
     return {
       error: {
         code: "UNKNOWN_METHOD",
@@ -68,7 +88,9 @@ export async function dispatch(req: unknown): Promise<Response> {
     };
   }
 
-  if (RUN_ID_METHODS.has(req.method) && !isUuidShaped((req.params ?? {}).run_id)) {
+  const params = req.params ?? {};
+  const targetsBundle = req.method === "resumeRun" || req.method === "submitStaged";
+  if ((RUN_ID_METHODS.has(req.method) || (targetsBundle && params.bundle === undefined)) && !isUuidShaped(params.run_id)) {
     return {
       error: {
         code: "VALIDATION_FAILED",
@@ -79,7 +101,7 @@ export async function dispatch(req: unknown): Promise<Response> {
   }
 
   try {
-    const result = await handler(req.params ?? {});
+    const result = await handlers[req.method]!(params);
     return { result };
   } catch (e) {
     if (e instanceof MinervaError) {
@@ -100,5 +122,9 @@ export async function dispatch(req: unknown): Promise<Response> {
         retry_after_ms: null,
       },
     };
+  } finally {
+    // A terminal transition in this call may have started a run event POST (run-events.ts). The CLI
+    // exits as soon as this returns, so let it finish first; bounded by its timeout, never throws.
+    await settleRunEvents();
   }
 }

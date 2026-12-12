@@ -12,26 +12,15 @@
 // SIGINT/SIGTERM hardening is achievable; it keeps the same claude -p arguments and mechanism
 // otherwise (still a standalone child_process spawn, not --bg).
 //
-// SubagentDriver (claude --bg + poll + stop + resume-extract) drives each turn as a genuinely
-// independent background service (`claude --bg`), tracked via `claude agents`/`claude stop`,
-// that survives its launching process being SIGKILL'd -- confirmed empirically, twice, in this
-// epic's own research (a --bg session dispatched, then the launching process itself killed,
-// left the background session running and independently trackable). Since --bg is incompatible
-// with -p/--output-format json/--json-schema, the turn is dispatched via --bg (natural
-// conversation, no schema), polled via `claude agents --json` until state is done or blocked
-// (both terminal-for-extraction: "produced a response, stopped"), released via `claude stop`,
-// then a `claude -p --resume <session_id> --json-schema` call extracts the same
-// {question, suggested_channel, confidence, reason} shape via escalation-classification.ts's
-// existing schema/parser, reusing SpawnDriver's own async spawnClaude() for that final call.
-//
-// Real property, confirmed twice: `--bg --resume <old_id>` returns a DIFFERENT session_id than
-// the one resumed, even though conversation context is correctly retained -- this is exactly
-// why the Driver contract (above) requires every runTurn() call to return a fresh session_id
-// that the caller re-persists every time, not just at start.
+// SubagentDriver (claude --bg, tracked through a timed `claude agents --json` loop) was retired
+// in PANT-2082: the operator rule is no repeated polling by anyone, and the claude CLI has no
+// command that blocks until a background session finishes. One property it found still shapes
+// the contract: a resumed session can come back under a DIFFERENT session_id, so every
+// runTurn() call returns a fresh session_id that the caller re-persists every time.
 //
 // ForkedHiveDriver lands in this same file in a later story of this epic.
 
-import { spawn, execFileSync, type ChildProcess } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
@@ -40,9 +29,11 @@ import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { classificationSchemaArgs, classificationOnlySchemaArgs, extractClassification } from "./escalation-classification.ts";
 import { listEnvelopes } from "./envelope-detection.ts";
 import { emitTelemetryEvent } from "./telemetry.ts";
+import { resolvePantheonCoreApiUrl, PANTHEON_CORE_API_URL_MISSING } from "./pantheon-core-api.ts";
+import { withOperatorToken } from "./operator-token.ts";
+import { MinervaError } from "./errors.ts";
+import { CLAUDE_OAUTH_TOKEN_ENV, injectedClaudeToken, primeClaudeCredential } from "./claude-credential.ts";
 
-const CLAUDE_OAUTH_TOKEN_ENV = "CLAUDE_CODE_OAUTH_TOKEN";
-const DEFAULT_HEIMDALL_URL = "http://127.0.0.1:4870";
 const DEFAULT_ROUTE_TIMEOUT_MS = 10_000;
 // Heimdall routes by runtime/provider; Minerva needs the spawnable CLI.
 const RUNTIME_CLI: Record<string, string> = {
@@ -53,9 +44,16 @@ const RUNTIME_CLI: Record<string, string> = {
   opencode: "opencode",
 };
 
+// Model used when the route response names a lane but no model -- core-api's live
+// /api/route/select shape ({decision_id, chosen_lane, ...}) never carries one (PANT-901).
+const DEFAULT_DRIVE_MODEL = "claude-haiku-4-5-20251001";
+function resolveDriveModel(): string {
+  return process.env.MINERVA_DRIVE_MODEL?.trim() || DEFAULT_DRIVE_MODEL;
+}
+
 // Production finding (2026-07-26): a real kickoff->planning transition turn legitimately runs
-// past the old hardcoded 120s ceiling, causing SubagentDriver's poll to time out short of
-// planning ("did not reach done/blocked within 120000ms"). MINERVA_TURN_TIMEOUT_MS makes this
+// past the old hardcoded 120s ceiling, so the turn timed out short of
+// planning. MINERVA_TURN_TIMEOUT_MS makes this
 // configurable, with a much higher default -- fails loudly (not silently) on an invalid value,
 // consistent with this epic's "never guess" discipline (see MINERVA_DRIVER's selectDriver() in
 // kickoff-engine.ts for the same pattern).
@@ -92,7 +90,7 @@ export class TurnTimeoutError extends Error {
 
 // fix-heimdall-route-fail-fast-with-fallback: resolveRuntimeRoute() used to throw a plain,
 // untyped Error on any Heimdall failure (unreachable, non-2xx, malformed body), and every one
-// of its call sites (SpawnDriver/SubagentDriver/ForkedHiveDriver.dispatchFresh/
+// of its call sites (SpawnDriver/ForkedHiveDriver.dispatchFresh/
 // ForkedHiveDriver.classify, plus submitAnswers via driverForRecord()'s default fallback) called
 // it with zero try/catch -- two real startRun invocations against dev both failed before a
 // single question was ever surfaced. HeimdallRouteError is the distinguishable, catchable type
@@ -110,14 +108,59 @@ export class HeimdallRouteError extends Error {
   }
 }
 
+// PANT-1249 (p2-02): the run's provider session no longer resolves -- the runtime refused the
+// --resume/--session id (expired, pruned, or written on another host). Not a turn failure: the
+// run's state is still on disk, so kickoff-engine rebuilds the turn from state_ref instead of
+// erroring. A driver may throw this directly; spawnRuntime's plain non-zero-exit Error is
+// recognised by its stderr (isSessionGoneError).
+export class SessionGoneError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SessionGoneError";
+  }
+}
+
+// What each runtime prints when it cannot resume a session id: claude ("No conversation found
+// with session ID"), opencode ("Session not found"), codex ("No session found"). Matched only on
+// an Error's message; timeouts and routing failures are never session-gone.
+const SESSION_GONE_PATTERNS = [
+  /no conversation found/i,
+  /no session found/i,
+  /\bsession\b[^\n]*\b(?:not found|expired|does not exist)\b/i,
+  /could not resume/i,
+  /unknown session/i,
+  // Folded in from the bundle-resume replay check (PANT-1931): codex threads and rollouts.
+  /no session file found/i,
+  /\b(?:thread|conversation)\b[^\n]{0,180}\b(?:not found|does not exist)\b/i,
+  /could not find (?:a |the )?(?:session|thread)/i,
+  /no rollout found/i,
+  /SessionNotFoundError/,
+];
+
+export function isSessionGoneError(err: unknown): boolean {
+  if (err instanceof SessionGoneError) return true;
+  if (!(err instanceof Error) || err instanceof TurnTimeoutError || err instanceof HeimdallRouteError) return false;
+  if (err instanceof MinervaError) return false;
+  return SESSION_GONE_PATTERNS.some((re) => re.test(err.message));
+}
+
+// Core-api's routing-decision identifiers, carried back to the run record so a decision can be
+// tied to the run's outcome. Present only when the route/select response included them.
+export interface RouteDecision {
+  decision_id: string;
+  chosen_lane: string | null;
+  experiment_arm: string | null;
+}
+
 export interface RuntimeRoute {
   cli: string;
   model: string;
+  decision?: RouteDecision;
 }
 
 type RouteFetch = (
   input: string,
-  init: { method: "GET"; signal: AbortSignal },
+  init: { method: "POST"; headers: Record<string, string>; body: string; signal: AbortSignal },
 ) => Promise<{
   ok: boolean;
   status: number;
@@ -137,20 +180,17 @@ function resolveRouteTimeoutMs(): number {
   return parsed;
 }
 
-// Heimdall's /available-route only accepts task-type=planning|build|review (a closed enum --
-// see heimdall/src/core/task-type.ts's TASK_TYPES); "kickoff" was never a valid value and Heimdall
-// rejects it with HTTP 400 invalid_task_type. This driver's turns (SpawnDriver/SubagentDriver/
-// ForkedHiveDriver) exclusively serve startRun, which drives plugin-hive's kickoff+plan skills to
-// completion (research, design discussion, story decomposition -- see src/plan-runner.ts) and
-// never touches code implementation or code review. That makes "planning" the correct task type
-// here, corroborated by src/agnostic-plan-driver.ts's resolvePlanningRoute(), which already calls
-// Heimdall with task-type=planning for Minerva's own planning-flavored turns and is confirmed
-// working against a live Heimdall instance.
-function availableRouteUrl(): string {
-  const exact = process.env.MINERVA_HEIMDALL_AVAILABLE_ROUTE_URL;
+// Route selection goes through Pantheon's core-api facade (POST /api/route/select) — Minerva
+// never calls Heimdall directly. The task_type is always "planning": this driver's turns
+// (SpawnDriver/ForkedHiveDriver) exclusively serve startRun, which drives
+// plugin-hive's kickoff+plan skills (research, design, story decomposition) and never touches
+// code implementation or review.
+function getPantheonRouteSelectUrl(): string {
+  const exact = process.env.MINERVA_PANTHEON_ROUTE_SELECT_URL;
   if (exact) return exact;
-  const base = process.env.MINERVA_HEIMDALL_URL ?? process.env.HEIMDALL_URL ?? DEFAULT_HEIMDALL_URL;
-  return new URL("/available-route?task-type=planning", base.endsWith("/") ? base : `${base}/`).toString();
+  const base = resolvePantheonCoreApiUrl();
+  if (!base) throw new Error(PANTHEON_CORE_API_URL_MISSING);
+  return `${base.replace(/\/+$/, "")}/api/route/select`;
 }
 
 // getAdapter()'s own known/distinguished CLI set (opencode, codex; anything else -- including
@@ -211,58 +251,93 @@ export function parseAvailableRoutePayload(payload: unknown): RuntimeRoute {
 
   const rawCli = route?.cli ?? route?.command ?? route?.executable ?? route?.cli_command ?? route?.tool;
   const runtimeName = route?.runtime ?? route?.provider;
+  const rawModel = route?.model ?? route?.model_name ?? route?.modelName;
+  const chosenLane = typeof root?.chosen_lane === "string" && root.chosen_lane.trim() ? root.chosen_lane.trim() : null;
+  const decision = parseRouteDecision(root, chosenLane);
+
+  // Live core-api shape: {decision_id, chosen_lane: "claude@ffevents", ...} with no cli/model.
+  // The lane id's prefix before "@" names the runtime; an unmapped lane throws, which
+  // resolveRuntimeRoute turns into the operator fallback (or a HeimdallRouteError).
+  if (!(typeof rawCli === "string" && rawCli.trim()) && !(typeof runtimeName === "string" && runtimeName.trim()) && chosenLane) {
+    const cli = RUNTIME_CLI[chosenLane.split("@")[0]!.trim().toLowerCase()];
+    if (!cli) {
+      throw new Error(`Pantheon /api/route/select chose lane "${chosenLane}", which maps to no known CLI`);
+    }
+    const model = typeof rawModel === "string" && rawModel.trim() ? rawModel.trim() : resolveDriveModel();
+    return { cli, model, ...(decision ? { decision } : {}) };
+  }
+
   const cli = typeof rawCli === "string" && rawCli.trim()
     ? rawCli.trim()
     : typeof runtimeName === "string" && runtimeName.trim()
       ? RUNTIME_CLI[runtimeName.trim().toLowerCase()] ?? runtimeName.trim()
       : undefined;
-  const model = route?.model ?? route?.model_name ?? route?.modelName;
-  if (typeof cli !== "string" || cli.trim() === "" || typeof model !== "string" || model.trim() === "") {
-    throw new Error(`Heimdall /available-route response must include non-empty cli and model strings`);
+  if (typeof cli !== "string" || cli.trim() === "" || typeof rawModel !== "string" || rawModel.trim() === "") {
+    throw new Error(`Pantheon /api/route/select response must include non-empty cli and model strings`);
   }
-  return { cli: cli.trim(), model: model.trim() };
+  return { cli: cli.trim(), model: rawModel.trim(), ...(decision ? { decision } : {}) };
 }
 
-export async function resolveRuntimeRoute(fetchImpl: RouteFetch = globalThis.fetch): Promise<RuntimeRoute> {
+function parseRouteDecision(root: Record<string, unknown> | null, chosenLane: string | null): RouteDecision | undefined {
+  const decisionId = root?.decision_id;
+  const arm = root?.experiment_arm;
+  if (typeof decisionId !== "string" || !decisionId.trim()) return undefined;
+  return {
+    decision_id: decisionId.trim(),
+    chosen_lane: chosenLane,
+    experiment_arm: typeof arm === "string" && arm.trim() ? arm.trim() : null,
+  };
+}
+
+export async function resolveRuntimeRoute(fetchImpl: RouteFetch = globalThis.fetch as unknown as RouteFetch): Promise<RuntimeRoute> {
   // Read + validate the operator fallback config FIRST, unconditionally -- malformed config
-  // (partial pair, unrecognized CLI) fails loudly here regardless of whether Heimdall is even
-  // reachable. This intentionally throws a plain Error (matching this file's other
+  // (partial pair, unrecognized CLI) fails loudly here regardless of whether Pantheon core-api
+  // is reachable. This intentionally throws a plain Error (matching this file's other
   // invalid-env-var precedents), not HeimdallRouteError: it's an operator config mistake, not a
-  // Heimdall routing failure.
+  // routing failure.
   const fallback = resolveFallbackRoute();
 
-  const endpoint = availableRouteUrl();
+  // Resolve the URL and build the request inside the try block so a misconfigured or missing
+  // core-api URL falls through to the fallback path (same as an unreachable service)
+  // rather than propagating a plain uncaught Error.
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), resolveRouteTimeoutMs());
   try {
-    const res = await fetchImpl(endpoint, { method: "GET", signal: controller.signal });
+    const endpoint = getPantheonRouteSelectUrl();
+    const reqBody = JSON.stringify({ task_id: randomUUID(), task_type: "planning" });
+    const res = await fetchImpl(endpoint, {
+      method: "POST",
+      headers: await withOperatorToken({ "content-type": "application/json" }),
+      body: reqBody,
+      signal: controller.signal,
+    });
     const body = await res.text();
     if (!res.ok) {
-      throw new Error(`Heimdall /available-route failed with HTTP ${res.status} ${res.statusText}: ${body}`);
+      throw new Error(`Pantheon /api/route/select failed with HTTP ${res.status} ${res.statusText}: ${body}`);
     }
     let parsed: unknown;
     try {
       parsed = JSON.parse(body);
     } catch (e) {
-      throw new Error(`Heimdall /available-route returned non-JSON output: ${e instanceof Error ? e.message : String(e)}`);
+      throw new Error(`Pantheon /api/route/select returned non-JSON output: ${e instanceof Error ? e.message : String(e)}`);
     }
     return parseAvailableRoutePayload(parsed);
   } catch (e) {
-    // Heimdall failed (unreachable, non-2xx, malformed/timed-out body). If the operator declared
-    // an explicit fallback pair, honor it verbatim -- no inference, exactly what they configured.
-    // Otherwise fail fast with a distinguishable, typed error (not a plain Error) rather than the
-    // untyped throw this story fixes: every call site (SpawnDriver/SubagentDriver/
-    // ForkedHiveDriver.dispatchFresh/.classify, plus submitAnswers) inherits this automatically,
-    // since none of them wrap this call in their own try/catch.
+    // Route selection failed (unreachable, non-2xx, malformed/timed-out body). If the operator
+    // declared an explicit fallback pair, honor it verbatim -- no inference, exactly what they
+    // configured. Otherwise fail fast with a distinguishable, typed error (not a plain Error):
+    // every call site (SpawnDriver/ForkedHiveDriver.dispatchFresh/.classify, plus
+    // submitAnswers) inherits this automatically, since none of them wrap this call in their own
+    // try/catch.
     if (fallback) return fallback;
     const reason =
       e instanceof Error && e.name === "AbortError"
-        ? `Heimdall /available-route timed out after ${resolveRouteTimeoutMs()}ms`
+        ? `Pantheon /api/route/select timed out after ${resolveRouteTimeoutMs()}ms`
         : e instanceof Error
           ? e.message
           : String(e);
     throw new HeimdallRouteError(
-      `Heimdall routing failed and no MINERVA_FALLBACK_CLI/MINERVA_FALLBACK_MODEL fallback is configured: ${reason}`,
+      `Route selection failed and no MINERVA_FALLBACK_CLI/MINERVA_FALLBACK_MODEL fallback is configured: ${reason}`,
       e,
     );
   } finally {
@@ -274,18 +349,64 @@ export interface DriverInput {
   cwd: string;
   sessionId: string | null;
   prompt: string;
+  // PANT-923: the envelope qid of the question this prompt answers, when the run record has one.
+  // A parked envelope set can hold several pending questions, so the answer must be written onto
+  // the one actually answered rather than the one the session pointer happens to name. Drivers
+  // without envelope questions ignore it.
+  qid?: string;
+  envelope_answers?: { qid: string; answer: string | string[] }[];
+  // PANT-1248: the workspace-relative dir the run's tool surfaces question envelopes in (its
+  // descriptor's question_source). Absent => plugin-hive's .pHive/questions. Drivers without
+  // envelope questions ignore it.
+  questions_dir?: string;
 }
 
 export interface DriverResult {
   session_id: string;
   raw_result: string;
+  // The core-api routing decision that picked this turn's runtime, when there was one.
+  route_decision?: RouteDecision;
+  // The route this turn's real work ran on, when the driver resolved one. Optional so scripted
+  // test drivers and turns that made no live dispatch (e.g. ForkedHiveDriver surfacing a sibling
+  // question from an already-written envelope) can omit it. Recorded into RunMetrics.lane.
+  route?: RuntimeRoute;
+}
+
+// Attach the route a turn ran on, plus its core-api decision when there was one.
+function withRouteDecision(result: DriverResult, route: RuntimeRoute): DriverResult {
+  return { ...result, route, ...(route.decision ? { route_decision: route.decision } : {}) };
+}
+
+// Route-lane label used to group runs in getMetrics: core-api's chosen_lane (the Heimdall lane,
+// e.g. "claude@ffevents") when the route came with a decision, otherwise "<cli>:<model>". A colon,
+// not a slash, because opencode-style model ids already contain slashes ("anthropic/claude-...").
+export function laneOf(route: RuntimeRoute | undefined): string | undefined {
+  if (!route) return undefined;
+  return route.decision?.chosen_lane ?? `${route.cli}:${route.model}`;
+}
+
+// driver-lifecycle-telemetry: every Driver wraps its whole runTurn() in the same
+// driver_started/driver_succeeded/driver_failed events (payload carries which driver), so the
+// flat event log covers spawn and forked runs alike. Never swallows or alters the
+// turn's own control flow: on failure the original error is rethrown unchanged (same object,
+// same type, same message).
+async function withLifecycleTelemetry(driver: string, turn: () => Promise<DriverResult>): Promise<DriverResult> {
+  emitTelemetryEvent("driver_started", { driver });
+  try {
+    const result = await turn();
+    emitTelemetryEvent("driver_succeeded", { driver, ...(result.route ? { lane: laneOf(result.route) } : {}) });
+    return result;
+  } catch (err) {
+    emitTelemetryEvent("driver_failed", { driver, message: err instanceof Error ? err.message : String(err) });
+    throw err;
+  }
 }
 
 // One constrained turn -> structured result. session_id is always returned fresh, every turn
 // -- callers must persist it after EVERY runTurn() call, not just the first. (Real property:
-// SubagentDriver's tracked session_id changes on every --bg --resume call even though
-// conversation context is correctly retained; baking "always re-persist" into this contract now
-// keeps both implementations honest.)
+// a resumed session can come back under a different session_id even though conversation
+// context is retained; baking "always re-persist" into this contract keeps every
+// implementation honest.)
 export interface Driver {
   runTurn(input: DriverInput): Promise<DriverResult>;
 }
@@ -309,8 +430,8 @@ function killInFlightChild(): void {
 }
 
 // Registered once, at module load. Closes the graceful-interrupt orphaning case (SIGKILL of
-// the parent cannot be caught by any process-level handler -- that case is what SubagentDriver
-// solves architecturally, not this hardening).
+// the parent cannot be caught by any process-level handler -- ForkedHiveDriver avoids that case
+// by keeping no live process across a question wait, not this hardening).
 process.on("SIGINT", () => {
   killInFlightChild();
   process.exit(130);
@@ -333,19 +454,47 @@ function readClaudeOauthTokenFromZshrc(): string | undefined {
   }
 }
 
+// The env every runtime child spawns with. Credential precedence: CLAUDE_CODE_OAUTH_TOKEN already in
+// the env, then ~/.zshrc, then the token resolved through Pantheon's secrets facade
+// (claude-credential.ts, PANT-1169). Synchronous: the facade lookup itself happens in
+// primeSpawnCredential(), awaited before a turn spawns anything.
 export function resolveClaudeSpawnEnv(extraEnv?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const env = { ...process.env, ...(extraEnv ?? {}) };
   if (!env[CLAUDE_OAUTH_TOKEN_ENV]) {
-    const token = readClaudeOauthTokenFromZshrc();
+    const token = readClaudeOauthTokenFromZshrc() ?? injectedClaudeToken();
     if (token) env[CLAUDE_OAUTH_TOKEN_ENV] = token;
   }
   return env;
 }
 
-function spawnRuntime(route: RuntimeRoute, cwd: string, args: string[], parseOutput: (stdout: string) => TurnResult, extraEnv?: NodeJS.ProcessEnv): Promise<TurnResult> {
+// Resolves the facade credential when a claude child would otherwise spawn with none. Never
+// throws; non-claude runtimes never ask for an Anthropic secret.
+export async function primeSpawnCredential(route: RuntimeRoute, extraEnv?: NodeJS.ProcessEnv): Promise<void> {
+  if (route.cli !== RUNTIME_CLI.claude) return;
+  const env = { ...process.env, ...(extraEnv ?? {}) };
+  await primeClaudeCredential(Boolean(env[CLAUDE_OAUTH_TOKEN_ENV]) || Boolean(readClaudeOauthTokenFromZshrc()));
+}
+
+// Codex reports command failures on its JSON event stream. Claude can similarly
+// return an error result on stdout, leaving stderr without the provider diagnostic.
+function runtimeErrorOutput(stdout: string): string {
+  for (const event of parseJsonLines(stdout).reverse()) {
+    if (typeof event !== "object" || event === null) continue;
+    const result = event as Record<string, unknown>;
+    if (result.type === "error" && typeof result.message === "string") return result.message;
+    if (result.is_error === true) {
+      if (Array.isArray(result.errors)) return result.errors.filter((value) => typeof value === "string").join("; ");
+      if (typeof result.result === "string") return result.result;
+    }
+  }
+  return "";
+}
+
+async function spawnRuntime(route: RuntimeRoute, cwd: string, args: string[], parseOutput: (stdout: string) => TurnResult, extraEnv?: NodeJS.ProcessEnv): Promise<TurnResult> {
+  await primeSpawnCredential(route, extraEnv);
   return new Promise((resolve, reject) => {
     const env = resolveClaudeSpawnEnv(extraEnv);
-    const child = spawn(route.cli, args, { cwd, stdio: ["ignore", "pipe", "pipe"], env });
+    const child = spawn(route.cli, args, { cwd, stdio: ["ignore", "pipe", "pipe"], env: { ...env, PWD: cwd } });
     inFlightChild = child;
 
     let stdout = "";
@@ -390,11 +539,13 @@ function spawnRuntime(route: RuntimeRoute, cwd: string, args: string[], parseOut
         return;
       }
       if (code !== 0) {
-        reject(new Error(`${route.cli} exited with code ${code}: ${stderr}`));
+        reject(new Error(`${route.cli} exited with code ${code}: ${stderr}${runtimeErrorOutput(stdout)}`));
         return;
       }
       try {
-        resolve(parseOutput(stdout));
+        const result = parseOutput(stdout);
+        if (result.is_error) return reject(new Error(runtimeErrorOutput(stdout) || "Runtime returned an error result"));
+        resolve(result);
       } catch (e) {
         reject(new Error(`Failed to parse output from ${route.cli}: ${e instanceof Error ? e.message : String(e)}`));
       }
@@ -404,13 +555,8 @@ function spawnRuntime(route: RuntimeRoute, cwd: string, args: string[], parseOut
 
 
 export interface RuntimeAdapter {
-  formatTurnArgs(model: string, sessionId: string | null, prompt: string, extraArgs?: string[]): string[];
+  formatTurnArgs(model: string, sessionId: string | null, prompt: string, extraArgs?: string[], cwd?: string): string[];
   parseTurnResult(stdout: string): TurnResult;
-  formatBackgroundArgs(model: string, sessionId: string | null, prompt: string): string[];
-  parseBackgroundDispatch(stdout: string): string;
-  formatListAgentsArgs(): string[];
-  parseListAgents(stdout: string): BackgroundAgentEntry[];
-  formatStopAgentArgs(shortId: string): string[];
 }
 
 export class ClaudeAdapter implements RuntimeAdapter {
@@ -436,38 +582,6 @@ export class ClaudeAdapter implements RuntimeAdapter {
     } catch (e) {
       throw new Error(`Claude produced non-JSON output: ${e instanceof Error ? e.message : String(e)}`);
     }
-  }
-
-  formatBackgroundArgs(model: string, sessionId: string | null, prompt: string): string[] {
-    return [
-      "--bg",
-      "--model",
-      model,
-      "--permission-mode",
-      "bypassPermissions",
-      ...(sessionId ? ["--resume", sessionId] : []),
-      prompt,
-    ];
-  }
-
-  parseBackgroundDispatch(stdout: string): string {
-    const match = stdout.match(/backgrounded\s*[·:]\s*(\S+)/);
-    if (!match || !match[1]) {
-      throw new Error(`could not parse a background session id from Claude --bg output: ${stdout}`);
-    }
-    return match[1];
-  }
-
-  formatListAgentsArgs(): string[] {
-    return ["agents", "--json"];
-  }
-
-  parseListAgents(stdout: string): BackgroundAgentEntry[] {
-    return JSON.parse(stdout) as BackgroundAgentEntry[];
-  }
-
-  formatStopAgentArgs(shortId: string): string[] {
-    return ["stop", shortId];
   }
 }
 
@@ -527,6 +641,10 @@ function findAssistantText(value: unknown): string | undefined {
   const record = value as Record<string, unknown>;
   const role = record.role;
   const type = typeof record.type === "string" ? record.type : "";
+  if (type === "text" && record.part && typeof record.part === "object") {
+    const part = record.part as Record<string, unknown>;
+    if (part.type === "text" && typeof part.text === "string") return part.text;
+  }
   const looksAssistant =
     role === "assistant" ||
     type.includes("assistant") ||
@@ -593,7 +711,7 @@ function parseJsonEventTurnResult(stdout: string, fallbackSessionId = randomUUID
 }
 
 export class OpencodeAdapter implements RuntimeAdapter {
-  formatTurnArgs(model: string, sessionId: string | null, prompt: string, extraArgs: string[] = []): string[] {
+  formatTurnArgs(model: string, sessionId: string | null, prompt: string, extraArgs: string[] = [], cwd?: string): string[] {
     const sessionArgs = sessionId ? ["--session", sessionId] : [];
     return [
       "run",
@@ -602,6 +720,7 @@ export class OpencodeAdapter implements RuntimeAdapter {
       "--format",
       "json",
       "--auto",
+      ...(cwd ? ["--dir", cwd] : []),
       ...sessionArgs,
       schemaPrompt(prompt, extraArgs),
     ];
@@ -610,30 +729,10 @@ export class OpencodeAdapter implements RuntimeAdapter {
   parseTurnResult(stdout: string): TurnResult {
     return parseJsonEventTurnResult(stdout);
   }
-
-  formatBackgroundArgs(model: string, sessionId: string | null, prompt: string): string[] {
-    throw new Error("Background agents not supported");
-  }
-
-  parseBackgroundDispatch(stdout: string): string {
-    throw new Error("Background agents not supported");
-  }
-
-  formatListAgentsArgs(): string[] {
-    throw new Error("Background agents not supported");
-  }
-
-  parseListAgents(stdout: string): BackgroundAgentEntry[] {
-    throw new Error("Background agents not supported");
-  }
-
-  formatStopAgentArgs(shortId: string): string[] {
-    throw new Error("Background agents not supported");
-  }
 }
 
 export class CodexAdapter implements RuntimeAdapter {
-  formatTurnArgs(model: string, sessionId: string | null, prompt: string, extraArgs: string[] = []): string[] {
+  formatTurnArgs(model: string, sessionId: string | null, prompt: string, extraArgs: string[] = [], cwd?: string): string[] {
     const commonArgs = [
       "--json",
       "--model",
@@ -643,33 +742,23 @@ export class CodexAdapter implements RuntimeAdapter {
     ];
     const finalPrompt = schemaPrompt(prompt, extraArgs);
     if (sessionId) {
-      return ["exec", "resume", ...commonArgs, sessionId, finalPrompt];
+      // Codex otherwise restores the session's saved cwd, even when the child is
+      // spawned in a different checkout. --cd is an option of exec, before resume.
+      return ["exec", ...(cwd ? ["--cd", cwd] : []), "resume", ...commonArgs, sessionId, finalPrompt];
     }
     return ["exec", ...commonArgs, finalPrompt];
   }
 
   parseTurnResult(stdout: string): TurnResult {
-    return parseJsonEventTurnResult(stdout);
-  }
-
-  formatBackgroundArgs(model: string, sessionId: string | null, prompt: string): string[] {
-    throw new Error("Background agents not supported");
-  }
-
-  parseBackgroundDispatch(stdout: string): string {
-    throw new Error("Background agents not supported");
-  }
-
-  formatListAgentsArgs(): string[] {
-    throw new Error("Background agents not supported");
-  }
-
-  parseListAgents(stdout: string): BackgroundAgentEntry[] {
-    throw new Error("Background agents not supported");
-  }
-
-  formatStopAgentArgs(shortId: string): string[] {
-    throw new Error("Background agents not supported");
+    const result = parseJsonEventTurnResult(stdout);
+    for (const event of parseJsonLines(stdout).reverse()) {
+      const completed = event as { type?: string; item?: { type?: string; text?: string } } | null;
+      if (completed?.type === "item.completed" && completed.item?.type === "agent_message" &&
+          typeof completed.item.text === "string" && completed.item.text.trim()) {
+        return { ...result, result: completed.item.text };
+      }
+    }
+    return result;
   }
 }
 
@@ -684,114 +773,22 @@ export function getAdapter(cli: string): RuntimeAdapter {
 }
 
 export class SpawnDriver implements Driver {
-  async runTurn(input: DriverInput): Promise<DriverResult> {
+  runTurn(input: DriverInput): Promise<DriverResult> {
+    return withLifecycleTelemetry("spawn", () => this.turn(input));
+  }
+
+  private async turn(input: DriverInput): Promise<DriverResult> {
     const route = await resolveRuntimeRoute();
     const adapter = getAdapter(route.cli);
-    const args = adapter.formatTurnArgs(route.model, input.sessionId, input.prompt, classificationSchemaArgs());
+    const args = adapter.formatTurnArgs(route.model, input.sessionId, input.prompt, classificationSchemaArgs(), input.cwd);
     const result = await spawnRuntime(route, input.cwd, args, adapter.parseTurnResult.bind(adapter));
-    return { session_id: result.session_id, raw_result: result.result };
-  }
-}
-
-const POLL_INTERVAL_MS = 2_000;
-const POLL_CEILING_MS = CLAUDE_TIMEOUT_MS; // same budget as SpawnDriver's own turn timeout
-const UTILITY_CMD_TIMEOUT_MS = 15_000; // --bg dispatch / agents --json / stop are fast, bounded ops
-const EXTRACTION_INSTRUCTION = "Structure your prior question into the required schema.";
-
-export interface BackgroundAgentEntry {
-  id?: string;
-  sessionId?: string;
-  kind?: string;
-  state?: string;
-}
-
-function runRuntimeUtility(route: RuntimeRoute, args: string[], cwd?: string): string {
-  return execFileSync(route.cli, args, {
-    encoding: "utf8",
-    timeout: UTILITY_CMD_TIMEOUT_MS,
-    cwd,
-    env: resolveClaudeSpawnEnv(),
-  });
-}
-
-function dispatchBackground(route: RuntimeRoute, adapter: RuntimeAdapter, cwd: string, sessionId: string | null, prompt: string): string {
-  const args = adapter.formatBackgroundArgs(route.model, sessionId, prompt);
-  const out = runRuntimeUtility(route, args, cwd);
-  return adapter.parseBackgroundDispatch(out);
-}
-
-function listBackgroundAgents(route: RuntimeRoute, adapter: RuntimeAdapter): BackgroundAgentEntry[] {
-  const out = runRuntimeUtility(route, adapter.formatListAgentsArgs());
-  return adapter.parseListAgents(out).filter((a) => a.kind === "background");
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-// Polls until the dispatched session's state is done OR blocked -- both represent "the turn
-// produced a response and stopped" from Minerva's perspective (confirmed empirically: a --bg
-// session that asks a question and waits for input shows state: blocked, not done).
-async function pollUntilTerminal(route: RuntimeRoute, adapter: RuntimeAdapter, shortId: string): Promise<BackgroundAgentEntry> {
-  const deadline = Date.now() + POLL_CEILING_MS;
-  while (Date.now() < deadline) {
-    const entry = listBackgroundAgents(route, adapter).find((a) => a.id === shortId);
-    if (entry && (entry.state === "done" || entry.state === "blocked")) {
-      return entry;
-    }
-    await sleep(POLL_INTERVAL_MS);
-  }
-  throw new Error(`background session ${shortId} did not reach done/blocked within ${POLL_CEILING_MS}ms`);
-}
-
-function stopBackground(route: RuntimeRoute, adapter: RuntimeAdapter, shortId: string): void {
-  runRuntimeUtility(route, adapter.formatStopAgentArgs(shortId));
-}
-
-// Best-effort reap used on failure paths -- a failure to stop an already-gone/already-stopped
-// session must not mask the original error being propagated up to the caller.
-function reapBackground(route: RuntimeRoute, adapter: RuntimeAdapter, shortId: string): void {
-  try {
-    stopBackground(route, adapter, shortId);
-  } catch {
-    // already stopped/finished/gone -- fine, this is best-effort cleanup on a failure path
-  }
-}
-
-export class SubagentDriver implements Driver {
-  async runTurn(input: DriverInput): Promise<DriverResult> {
-    const route = await resolveRuntimeRoute();
-    const adapter = getAdapter(route.cli);
-    const shortId = dispatchBackground(route, adapter, input.cwd, input.sessionId, input.prompt);
-
-    let entry: BackgroundAgentEntry;
-    try {
-      entry = await pollUntilTerminal(route, adapter, shortId);
-    } catch (e) {
-      // Production finding (2026-07-26): a poll timeout previously left the underlying --bg
-      // session running and untracked -- never stopped, accumulating and burning tokens until
-      // manually reaped. Reap it here even though we're giving up on this turn; the original
-      // timeout error still propagates to the caller.
-      reapBackground(route, adapter, shortId);
-      throw e;
-    }
-
-    const fullSessionId = entry.sessionId;
-    if (!fullSessionId) {
-      reapBackground(route, adapter, shortId);
-      throw new Error(`background session ${shortId} reached a terminal state with no sessionId`);
-    }
-    stopBackground(route, adapter, shortId);
-
-    const args = adapter.formatTurnArgs(route.model, fullSessionId, EXTRACTION_INSTRUCTION, classificationSchemaArgs());
-    const result = await spawnRuntime(route, input.cwd, args, adapter.parseTurnResult.bind(adapter));
-    return { session_id: result.session_id, raw_result: result.result };
+    return withRouteDecision({ session_id: result.session_id, raw_result: result.result }, route);
   }
 }
 
 // ForkedHiveDriver (forked-driver-integration epic) -- drives the real headless-question-
 // protocol shipped in firefly-events/plugin-hive#341 (branch feat/headless-question-protocol).
-// Unlike SpawnDriver/SubagentDriver, this driver does NOT keep a live session across the
+// Unlike SpawnDriver, this driver does NOT keep a live session across the
 // question-wait boundary at all -- there is no process running while a question sits
 // unanswered, because the protocol hands off via a FILE (.pHive/questions/*.yaml), not a
 // tracked background job or a resumed conversation. This is the actual fix for the orphaning
@@ -895,6 +892,12 @@ interface EnvelopePointer {
 const POINTER_PREFIX = "forked-hive-driver:";
 export const NO_PENDING_SENTINEL = "forked-hive-driver:no-pending-envelope";
 
+// Whether a run's session_id is ForkedHiveDriver's on-disk handle (an envelope pointer or the
+// no-pending sentinel) rather than a provider session: such a run always resumes from state.
+export function isEnvelopeHandle(sessionId: string): boolean {
+  return sessionId.startsWith(POINTER_PREFIX);
+}
+
 export function encodeEnvelopePointer(pointer: EnvelopePointer): string {
   return `${POINTER_PREFIX}${JSON.stringify(pointer)}`;
 }
@@ -926,87 +929,108 @@ export function decodeEnvelopePointer(sessionId: string): EnvelopePointer | null
 // now fully consumable (closure invariant satisfied), so the caller knows whether to re-dispatch
 // the skill or just surface the next question with no new live call.
 export function writeAnswerOntoEnvelope(envelopePath: string, qid: string, answer: string): boolean {
+  return writeAnswersOntoEnvelope(envelopePath, [{ qid, answer }]);
+}
+
+export function writeAnswersOntoEnvelope(
+  envelopePath: string,
+  answers: NonNullable<DriverInput["envelope_answers"]>,
+): boolean {
   const raw = readFileSync(envelopePath, "utf8");
   const parsed = parseYaml(raw) as any;
   if (!parsed || !Array.isArray(parsed.questions)) {
-    throw new Error(`Envelope at ${envelopePath} is malformed -- cannot write answer for qid ${qid}`);
+    throw new Error(`Envelope at ${envelopePath} is malformed -- cannot write answers`);
   }
-  const question = parsed.questions.find((q: any) => q && q.qid === qid);
-  if (!question) {
-    throw new Error(`Envelope at ${envelopePath} has no question with qid ${qid}`);
+  for (const { qid, answer } of answers) {
+    const question = parsed.questions.find((q: any) => q && q.qid === qid);
+    if (!question) {
+      throw new Error(`Envelope at ${envelopePath} has no question with qid ${qid}`);
+    }
+    question.answer = answer;
   }
-  question.answer = answer;
 
   const closureSatisfied = parsed.questions.every((q: any) => !q.required || (q.answer !== null && q.answer !== undefined));
   if (closureSatisfied) {
     parsed.status = "answered";
   }
-  writeFileSync(envelopePath, stringifyYaml(parsed));
+  // PANT-2119: plugin-hive reads envelopes with PyYAML safe_load, which follows YAML 1.1 and
+  // resolves unquoted on/off/yes/no (and friends) to booleans. The default 1.2 writer leaves
+  // those words unquoted, so an "on" answer reached the skill as True. Writing with the 1.1
+  // schema quotes every string a 1.1 reader would otherwise resolve to a non-string.
+  writeFileSync(envelopePath, stringifyYaml(parsed, { version: "1.1" }));
   return closureSatisfied;
 }
 
 export class ForkedHiveDriver implements Driver {
-  // driver-lifecycle-telemetry: driver_started/driver_succeeded/driver_failed events wrap the
-  // whole turn (whichever branch below ends up calling spawnRuntime()), not just a single
-  // spawnRuntime() call site -- this method has three (dispatchFresh, answerAndContinue's own
-  // dispatchFresh re-entry, and classify), and the telemetry contract is about the outcome of
-  // runTurn() as a whole. Telemetry must never swallow or alter runTurn's existing control
-  // flow/error behavior: on failure the original error is rethrown completely unchanged (same
-  // object, same type, same message).
-  async runTurn(input: DriverInput): Promise<DriverResult> {
-    emitTelemetryEvent("driver_started");
-    try {
-      const result = await this.dispatch(input);
-      emitTelemetryEvent("driver_succeeded");
-      return result;
-    } catch (err) {
-      emitTelemetryEvent("driver_failed", { message: err instanceof Error ? err.message : String(err) });
-      throw err;
-    }
+  // driver-lifecycle-telemetry: the events wrap the whole turn (whichever branch below ends up
+  // calling spawnRuntime()), not a single spawnRuntime() call site -- this driver has three
+  // (dispatchFresh, answerAndContinue's own dispatchFresh re-entry, and classify), and the
+  // telemetry contract is about the outcome of runTurn() as a whole.
+  runTurn(input: DriverInput): Promise<DriverResult> {
+    return withLifecycleTelemetry("forked", () => this.dispatch(input));
   }
 
   private async dispatch(input: DriverInput): Promise<DriverResult> {
     if (input.sessionId === null) {
-      return this.dispatchFresh(input.cwd, input.prompt);
+      return this.dispatchFresh(input.cwd, input.prompt, input.questions_dir);
     }
     const pointer = decodeEnvelopePointer(input.sessionId);
     if (!pointer) {
       // No pending envelope from the prior turn (NO_PENDING_SENTINEL), or an unrecognized
       // session_id -- treat as a fresh dispatch rather than throwing, matching this epic's
       // "never guess, but degrade gracefully" discipline for an odd-but-not-catastrophic input.
-      return this.dispatchFresh(input.cwd, input.prompt);
+      return this.dispatchFresh(input.cwd, input.prompt, input.questions_dir);
     }
-    return this.answerAndContinue(input.cwd, pointer, input.prompt);
+    // PANT-923: answer the question the caller actually answered. The pointer names only the
+    // first question of the surfaced set; any sibling of that envelope may be the one answered.
+    const target = input.qid ? { ...pointer, qid: input.qid } : pointer;
+    return this.answerAndContinue(input.cwd, target, input.envelope_answers ?? [{ qid: target.qid, answer: input.prompt }], input.questions_dir);
   }
 
-  private async dispatchFresh(cwd: string, skillPrompt: string): Promise<DriverResult> {
+  protected async dispatchFresh(cwd: string, skillPrompt: string, questionsDir?: string): Promise<DriverResult> {
+    const route = await this.invokeSkill(cwd, skillPrompt);
+    return withRouteDecision(await this.surfaceNextQuestion(cwd, skillPrompt, questionsDir), route);
+  }
+
+  // One stateless skill turn: the ORIGINAL skill prompt plus EXPLICIT_STOP_INSTRUCTION, headless,
+  // no provider session. The skill re-reads its own on-disk state and either writes the next
+  // pending envelope or finishes. Public so the envelope-to-feed bridge (hive-feed-bridge.ts,
+  // PANT-1255) re-invokes a skill through exactly the mechanism this driver already uses, with no
+  // per-question classification turn (the feed's answer surfaces are human, not routed).
+  async invokeSkill(cwd: string, skillPrompt: string): Promise<RuntimeRoute> {
     const route = await resolveRuntimeRoute();
     const adapter = getAdapter(route.cli);
     const args = adapter.formatTurnArgs(
       route.model,
       null,
       skillPrompt + EXPLICIT_STOP_INSTRUCTION,
-      pluginDirArgs()
+      pluginDirArgs(),
+      cwd,
     );
     await spawnRuntime(route, cwd, args, adapter.parseTurnResult.bind(adapter), { HIVE_HEADLESS: "1" });
-    return this.surfaceNextQuestion(cwd, skillPrompt);
+    return route;
   }
 
-  private async answerAndContinue(cwd: string, pointer: EnvelopePointer, answerText: string): Promise<DriverResult> {
-    const closureSatisfied = writeAnswerOntoEnvelope(pointer.envelopePath, pointer.qid, answerText);
+  private async answerAndContinue(
+    cwd: string,
+    pointer: EnvelopePointer,
+    answers: NonNullable<DriverInput["envelope_answers"]>,
+    questionsDir?: string,
+  ): Promise<DriverResult> {
+    const closureSatisfied = writeAnswersOntoEnvelope(pointer.envelopePath, answers);
     if (!closureSatisfied) {
       // A required sibling question in the SAME envelope is still unanswered -- surface it with
       // no new live dispatch at all.
-      return this.surfaceNextQuestion(cwd, pointer.skillPrompt);
+      return this.surfaceNextQuestion(cwd, pointer.skillPrompt, questionsDir);
     }
     // Every required question now has an answer -- re-dispatch the ORIGINAL skill-invocation
     // prompt (confirmed by the spike: re-issuing the same initial prompt, not a generic
     // "continue", is what makes the skill re-check its own on-disk state and progress).
-    return this.dispatchFresh(cwd, pointer.skillPrompt);
+    return this.dispatchFresh(cwd, pointer.skillPrompt, questionsDir);
   }
 
-  private async surfaceNextQuestion(cwd: string, skillPrompt: string): Promise<DriverResult> {
-    const pending = listEnvelopes(cwd).find((e) => e.status === "pending");
+  protected async surfaceNextQuestion(cwd: string, skillPrompt: string, questionsDir?: string): Promise<DriverResult> {
+    const pending = listEnvelopes(cwd, questionsDir).find((e) => e.status === "pending");
     if (!pending) {
       // Zero-envelopes observability: this placeholder fires both when a run legitimately
       // completed AND when no envelope was ever written because MINERVA_HIVE_PLUGIN_DIR is
@@ -1038,11 +1062,12 @@ export class ForkedHiveDriver implements Driver {
       };
     }
 
-    // Surface the next unanswered question in encounter order -- required or optional. Only
-    // required questions gate the closure invariant, but any unanswered question (including an
-    // optional one encountered before all required ones are done) is still surfaced rather than
-    // silently skipped, so no information the skill asked for is ever lost.
-    const next = pending.questions.find((q) => q.answer === null || q.answer === undefined);
+    // Surface every unanswered question in encounter order -- required or optional -- as one
+    // open question set (PANT-923). Only required questions gate the closure invariant, but any
+    // unanswered question is still surfaced rather than silently skipped, so no information the
+    // skill asked for is ever lost. All of them are knowable now with no new dispatch.
+    const unanswered = pending.questions.filter((q) => q.answer === null || q.answer === undefined);
+    const next = unanswered[0];
     if (!next) {
       // Defensive: every question already has an answer, yet the envelope is still `pending`.
       // Should not happen if writeAnswerOntoEnvelope's own closure check is correct, but this
@@ -1059,28 +1084,48 @@ export class ForkedHiveDriver implements Driver {
       };
     }
 
-    const classification = await this.classify(cwd, next.text);
+    const questions = [];
+    for (const q of unanswered) {
+      const classification = await this.classify(cwd, q.text);
+      questions.push({
+        text: q.text,
+        kind: q.kind,
+        options: q.options,
+        qid: q.qid,
+        required: q.required,
+        suggested_channel: classification.suggested_channel,
+        confidence: classification.confidence,
+        reason: classification.reason,
+      });
+    }
+    const first = questions[0]!;
+    // The pointer names the first question; the engine passes DriverInput.qid when a sibling is
+    // the one answered. The top-level question/qid fields mirror the first entry so a parser that
+    // predates `questions` still reads one well-formed question.
     const pointer: EnvelopePointer = { envelopePath: pending.path, qid: next.qid, skillPrompt };
     const rawResult = JSON.stringify({
-      question: next.text,
-      suggested_channel: classification.suggested_channel,
-      confidence: classification.confidence,
-      reason: classification.reason,
-      kind: next.kind,
-      options: next.options,
-      qid: next.qid,
+      question: first.text,
+      suggested_channel: first.suggested_channel,
+      confidence: first.confidence,
+      reason: first.reason,
+      kind: first.kind,
+      options: first.options,
+      qid: first.qid,
+      set_id: pending.id,
+      questions,
     });
     return { session_id: encodeEnvelopePointer(pointer), raw_result: rawResult };
   }
 
-  private async classify(cwd: string, questionText: string) {
+  protected async classify(cwd: string, questionText: string) {
     const route = await resolveRuntimeRoute();
     const adapter = getAdapter(route.cli);
     const args = adapter.formatTurnArgs(
       route.model,
       null,
       `Classify this question, which will be asked on Minerva's behalf: ${questionText}`,
-      classificationOnlySchemaArgs()
+      classificationOnlySchemaArgs(),
+      cwd,
     );
     const result = await spawnRuntime(route, cwd, args, adapter.parseTurnResult.bind(adapter));
     return extractClassification(result.result);

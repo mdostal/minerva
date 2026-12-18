@@ -8,7 +8,14 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extractClassifiedQuestion, extractClassification, classificationOnlySchemaArgs } from "./escalation-classification.ts";
+import {
+  extractClassifiedQuestion,
+  extractClassification,
+  classificationOnlySchemaArgs,
+  classificationSchemaArgs,
+  isSafeDefaultClassification,
+} from "./escalation-classification.ts";
+import { FALSE_PARK_TEXTS } from "../tests/fixtures/pant-2968-false-park-texts.ts";
 
 test("parses a well-formed classified question with all four fields", () => {
   const raw = JSON.stringify({
@@ -140,4 +147,71 @@ test("extractClassification's result never carries a `text`/`question` field -- 
   const result = extractClassification(raw);
   assert.equal("text" in result, false);
   assert.equal("question" in result, false);
+});
+
+// --- PANT-2968: a turn that produced no question -------------------------------------------
+test("PANT-2968: a parsed question is marked extraction 'parsed', outcome 'question'", () => {
+  const result = extractClassifiedQuestion(
+    JSON.stringify({ turn_outcome: "question", question: "Which database?", suggested_channel: "human", confidence: 0.8, reason: "strategic" }),
+  );
+  assert.equal(result.extraction, "parsed");
+  assert.equal(result.outcome, "question");
+});
+
+test("PANT-2968: a result written before turn_outcome existed still reads as a parsed question", () => {
+  const result = extractClassifiedQuestion(
+    JSON.stringify({ question: "Which database?", suggested_channel: "human", confidence: 0.8, reason: "strategic" }),
+  );
+  assert.equal(result.extraction, "parsed");
+  assert.equal(result.outcome, "question");
+});
+
+for (const text of FALSE_PARK_TEXTS) {
+  test(`PANT-2968: raw prose is a passthrough, told apart from a parsed question: ${text}`, () => {
+    const result = extractClassifiedQuestion(text);
+    assert.equal(result.extraction, "passthrough");
+    // Never guess: an unparseable turn is not declared question-free, it stays answerable.
+    assert.equal(result.outcome, "question");
+    assert.equal(result.text, text);
+    assert.equal(result.suggested_channel, "human");
+    assert.equal(result.confidence, 0);
+  });
+
+  test(`PANT-2968: a no_question verdict carries the turn's closing text, not a question: ${text}`, () => {
+    const result = extractClassifiedQuestion(
+      JSON.stringify({ turn_outcome: "no_question", question: text, suggested_channel: "human", confidence: 0.9, reason: "status report, nothing asked" }),
+    );
+    assert.equal(result.outcome, "no_question");
+    assert.equal(result.extraction, "parsed");
+    assert.equal(result.text, text);
+  });
+}
+
+test("PANT-2968: JSON without a question field is a passthrough, and never a no_question verdict", () => {
+  const noField = extractClassifiedQuestion(JSON.stringify({ suggested_channel: "human", confidence: 0.9, reason: "x" }));
+  assert.equal(noField.extraction, "passthrough");
+  const verdictOnly = extractClassifiedQuestion(JSON.stringify({ turn_outcome: "no_question" }));
+  assert.equal(verdictOnly.extraction, "passthrough");
+  assert.equal(verdictOnly.outcome, "question");
+});
+
+test("PANT-2968: an unknown turn_outcome value is read as a question (escalate when uncertain)", () => {
+  const result = extractClassifiedQuestion(
+    JSON.stringify({ turn_outcome: "maybe", question: "Which database?", suggested_channel: "human", confidence: 0.8, reason: "r" }),
+  );
+  assert.equal(result.outcome, "question");
+});
+
+test("PANT-2968: the combined schema asks for a required turn_outcome verdict", () => {
+  const args = classificationSchemaArgs();
+  const schema = JSON.parse(args[1]!);
+  assert.deepEqual(schema.properties.turn_outcome.enum, ["question", "no_question"]);
+  assert.ok(schema.required.includes("turn_outcome"));
+});
+
+test("PANT-2968: isSafeDefaultClassification spots the zero-confidence fallback on old records", () => {
+  const fallback = extractClassifiedQuestion("Idle, no new task — ready whenever you have one.");
+  assert.equal(isSafeDefaultClassification(fallback), true);
+  assert.equal(isSafeDefaultClassification({ confidence: 0, reason: "the model really was this unsure" }), false);
+  assert.equal(isSafeDefaultClassification({ confidence: 0.9, reason: fallback.reason }), false);
 });

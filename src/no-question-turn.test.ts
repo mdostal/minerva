@@ -10,7 +10,9 @@ import { randomUUID } from "node:crypto";
 import { getRunStatus, readRunRecord, type Question, type RunRecord } from "./run-manager.ts";
 import { getQuestions, recordTurn, retractQuestion, submitAnswers } from "./kickoff-engine.ts";
 import { MinervaError } from "./errors.ts";
+import { dispatch } from "./dispatch.ts";
 import { FALSE_PARK_TEXTS } from "../tests/fixtures/pant-2968-false-park-texts.ts";
+import { SAFE_DEFAULT_REASON } from "./escalation-classification.ts";
 
 let minervaHome: string;
 let prevHome: string | undefined;
@@ -181,4 +183,29 @@ test("retractQuestion refuses without a reason, on an unknown question, on an an
   });
   assert.equal(code(() => retractQuestion({ run_id: done, question_id: "q-1", reason: "x" })), "NOT_READY");
   assert.equal(readRunRecord(runId).status, "waiting_on_human");
+});
+
+// The path for the runs already parked: a record written before `extraction` existed, parked on
+// one of the five texts, is withdrawn through the ABI and can then be closed.
+for (const text of FALSE_PARK_TEXTS) {
+  test(`an already-parked run is re-classified through the ABI and closed: ${text}`, async () => {
+    const runId = seedRun({
+      status: "waiting_on_human",
+      questions: [{ id: "q-1", text, suggested_channel: "human", confidence: 0, reason: SAFE_DEFAULT_REASON, channel: "human", status: "pending" }],
+    });
+    const retracted = await dispatch({ method: "retractQuestion", params: { run_id: runId, question_id: "q-1", reason: "not a question", actor: "test" } });
+    assert.ok("result" in retracted, JSON.stringify(retracted));
+    assert.equal(retracted.result.status, "stalled");
+    assert.deepEqual(retracted.result.pending_questions, []);
+    assert.equal((getRunStatus({ run_id: runId }) as { status: string }).status, "stalled");
+    const aborted = await dispatch({ method: "abortRun", params: { run_id: runId } });
+    assert.ok("result" in aborted, JSON.stringify(aborted));
+    assert.equal(readRunRecord(runId).status, "aborted");
+  });
+}
+
+test("retractQuestion rejects a run_id that is not a UUID at the ABI boundary", async () => {
+  const response = await dispatch({ method: "retractQuestion", params: { run_id: "../x", question_id: "q-1", reason: "r" } });
+  assert.ok("error" in response);
+  assert.equal(response.error.code, "VALIDATION_FAILED");
 });

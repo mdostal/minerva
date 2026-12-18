@@ -5,7 +5,7 @@
 
 import { readAllRunRecords, type RunRecord, type RunStatus } from "./run-manager.ts";
 
-const STATUSES: RunStatus[] = ["in_progress", "waiting_on_human", "complete", "aborted"];
+const STATUSES: RunStatus[] = ["in_progress", "waiting_on_human", "stalled", "complete", "aborted"];
 
 // Group key for records that predate a field (no metrics at all, or no captured lane).
 export const UNKNOWN_GROUP = "unknown";

@@ -81,7 +81,7 @@ export interface ClassifiedQuestion {
   outcome: TurnOutcome;
 }
 
-const SAFE_DEFAULT_REASON =
+export const SAFE_DEFAULT_REASON =
   "classification unavailable (unparseable or missing fields) -- defaulted to human per " +
   "the 'when uncertain, escalate' principle";
 

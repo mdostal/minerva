@@ -33,7 +33,7 @@ export interface PlanRequest {
 
 export interface PlanResult {
   run_id: string;
-  status: string; // "complete" | "waiting_on_human" | ...
+  status: string; // "complete" | "waiting_on_human" | "stalled" | ...
   epic: CompletedEpic | null; // first epic (backward compat); present iff status === "complete"
   epics: CompletedEpic[]; // ALL of the run's own epics -- a single /plan run routinely produces many
   pending_questions: Question[]; // present (non-empty) iff the plan parked on a genuine gate

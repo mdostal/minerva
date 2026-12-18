@@ -44,6 +44,10 @@ PAGES: list[tuple[str, str]] = [
         f"{ARTIFACTS}/decisions/002-pr341-production-dependency.md",
     ),
     (
+        "docs/decisions/003-docs-site-generator.md",
+        f"{ARTIFACTS}/decisions/003-docs-site-generator.md",
+    ),
+    (
         "docs/spike-plugin-hive-drivability-findings.md",
         f"{ARTIFACTS}/spike-plugin-hive-drivability.md",
     ),
@@ -123,6 +127,19 @@ def rewrite_links(text: str, src: str, dest: str, mapping: dict[str, str], repo_
     return "\n".join(out)
 
 
+_HOME = re.compile(r"/(?:Users|home)/[^/\s`\"')]+")
+
+
+def scrub_local_paths(text: str) -> str:
+    """Replace a contributor's home directory with `~`.
+
+    Planning documents quote absolute paths from the machine they were written
+    on. The path under the home directory is the useful part; the account name
+    is not, and it should not be on a public site.
+    """
+    return _HOME.sub("~", text)
+
+
 def add_provenance(text: str, src: str) -> str:
     """Insert a note under the first heading saying where the page comes from."""
     note = (
@@ -148,13 +165,13 @@ def parse_epic(text: str) -> dict[str, object]:
     stories = 0
     in_stories = False
     for line in text.split("\n"):
-        if re.match(r"^\S", line):
+        if in_stories and re.match(r"^\s{0,4}-\s+id:", line):
+            stories += 1
+        elif re.match(r"^[A-Za-z_]", line):
             in_stories = line.startswith("stories:")
             m = re.match(r"^title:\s*(.+?)\s*$", line)
             if m and not title:
                 title = m.group(1).strip("\"'")
-        elif in_stories and re.match(r"^\s{0,4}-\s+id:", line):
-            stories += 1
     return {"title": title, "stories": stories}
 
 
@@ -211,7 +228,8 @@ def sync(repo_root: Path) -> list[str]:
         if not source.is_file():
             raise FileNotFoundError(f"docs_sync: curated source is missing: {src}")
         text = source.read_text(encoding="utf-8")
-        text = add_provenance(rewrite_links(text, src, dest, mapping, repo_root), src)
+        text = scrub_local_paths(rewrite_links(text, src, dest, mapping, repo_root))
+        text = add_provenance(text, src)
         out = docs / dest
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(text, encoding="utf-8")

@@ -86,6 +86,7 @@ nav:
           - Kickoff review: process/artifacts/decisions/kickoff-review.md
           - Drivability spike: process/artifacts/spike-plugin-hive-drivability.md
           - "002: forked driver dependency": process/artifacts/decisions/002-pr341-production-dependency.md
+          - "003: docs site generator": process/artifacts/decisions/003-docs-site-generator.md
           - Forked driver scope: process/artifacts/scope-forked-driver-integration.md
       - Epics: process/artifacts/epics.md
       - Brand system: process/brand-system.md

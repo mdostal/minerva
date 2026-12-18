@@ -34,6 +34,8 @@ assumption was tested with real runs first.
 
 - [002: the forked driver depends on an unmerged PR](artifacts/decisions/002-pr341-production-dependency.md):
   an open dependency and the operating stance accepted while it stays open.
+- [003: docs site generator](artifacts/decisions/003-docs-site-generator.md): why this site stays
+  on MkDocs Material for now, and what would change that.
 - [Forked driver integration scope](artifacts/scope-forked-driver-integration.md): the seed
   document for wiring the forked driver to the real headless question protocol.
 

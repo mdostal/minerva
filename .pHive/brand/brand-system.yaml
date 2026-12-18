@@ -1,0 +1,39 @@
+product: Minerva
+personality:
+  statement: "A watchful planning partner that keeps your place until you decide."
+  tone: "Calm, precise, editorial"
+  voice_principles:
+    - Lead with the question that needs a human.
+    - Separate what happened from what the operator can do.
+    - Use the exact CLI vocabulary alongside plain language.
+colors:
+  primary: {name: Midnight, hex: "#1E2A4A", rgb: "rgb(30,42,74)", cmyk: "cmyk(59,43,0,71)", pms: unassigned, usage: "Owl badge ground; text on light"}
+  secondary: {name: Laurel, hex: "#C99A46", rgb: "rgb(201,154,70)", cmyk: "cmyk(0,23,65,21)", pms: unassigned, usage: "Beak and pupils in the mark. Decorative on light; text uses Accent."}
+  neutral: {name: Ivory, hex: "#F4E9D8", rgb: "rgb(244,233,216)", cmyk: "cmyk(0,5,11,4)", pms: unassigned, usage: "Owl body; page ground on light; text on dark"}
+  surface: {name: Ink, hex: "#12162A", rgb: "rgb(18,22,42)", cmyk: "cmyk(57,48,0,84)", pms: unassigned, usage: "Page ground on dark"}
+  accent_text: {name: Laurel ink, hex: "#6E5220", usage: "Gold-family text on light (6.0:1 on Ivory); on dark use #E3BC72"}
+typography:
+  heading_font: "Georgia (local serif; the landing page upgrades to Fraunces)"
+  body_font: system-ui
+  mono_font: ui-monospace
+  scale: [12, 14, 16, 20, 24, 32, 40]
+  weights:
+    - {weight: 400, name: Regular, usage: "Prose"}
+    - {weight: 700, name: Bold, usage: "Headings, badges and actions"}
+  usage_guidance: "Local fonts only in the report (it is an offline file). Serif headings, system sans for questions, monospace for commands and ids."
+spacing: {base: 4, scale: [4, 8, 12, 16, 24, 32, 48, 64]}
+radius: {small: 4, medium: 8, large: 16, full: 9999}
+status_language:
+  waiting_on_human: {tone: amber, icon: question, word: "Waiting for you"}
+  stuck: {tone: red, icon: warning, word: "Stuck"}
+  in_progress: {tone: blue, icon: dots, word: "Running"}
+  complete: {tone: green, icon: check, word: "Complete"}
+  aborted: {tone: grey, icon: cross, word: "Aborted"}
+assumptions:
+  - "The existing indigo owl badge (assets/icon.svg) is the logo and is kept unchanged; it is the 0.2.1 release mark."
+  - "Minerva has no UI of its own. The only app surface is the offline `minerva report --html` file, plus the Pages landing page and MkDocs reference."
+  - "Operators open the report on laptops and phones, often offline, so it uses local fonts and no scripts."
+  - "Status is never colour alone: every state pairs a colour with an icon and a word."
+  - "Gold on ivory fails contrast, so light-theme gold text uses Laurel ink (#6E5220); dark theme uses #E3BC72."
+  - "Tokens live in design-tokens.json and are checked against the report stylesheet by src/brand-tokens.test.ts."
+concept_directions: [Angular owl with an M brow, Owl formed by an open book, Owl shield with a pause symbol]

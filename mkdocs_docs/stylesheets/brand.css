@@ -1,0 +1,21 @@
+/* Minerva brand tokens for MkDocs Material. Values mirror .pHive/brand/design-tokens.json. */
+:root,[data-md-color-scheme="default"]{
+  --md-primary-fg-color:#1E2A4A;
+  --md-primary-fg-color--light:#26355C;
+  --md-primary-fg-color--dark:#12162A;
+  --md-accent-fg-color:#6E5220;
+  --md-default-bg-color:#FFFDF7;
+  --md-typeset-a-color:#6E5220;
+  --md-code-bg-color:#FBF3E3;
+}
+[data-md-color-scheme="slate"]{
+  --md-hue:230;
+  --md-primary-fg-color:#1E2A4A;
+  --md-primary-fg-color--light:#26355C;
+  --md-primary-fg-color--dark:#12162A;
+  --md-accent-fg-color:#E3BC72;
+  --md-default-bg-color:#12162A;
+  --md-typeset-a-color:#E3BC72;
+  --md-code-bg-color:#1E2A4A;
+}
+.md-typeset h1,.md-typeset h2,.md-typeset h3{font-family:Georgia,"Iowan Old Style",ui-serif,serif}

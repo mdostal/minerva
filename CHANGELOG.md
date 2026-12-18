@@ -31,6 +31,22 @@ All notable changes to Minerva are documented in this file.
   recorded on the run as `run_event`, and a failure is logged and never changes the run. A no-op
   without a core-api URL, or with `MINERVA_RUN_EVENTS=off`.
 
+### Changed
+
+- **`minerva report --html` redesigned** (Tools UI overhaul): the file now opens with a verdict
+  ("2 runs waiting for your answer, 1 stuck") and what needs you, puts parked and stuck runs before
+  instance metadata, shows each parked run as a card with its question and a click-to-select resume
+  command, adds a runs-by-state bar, relative ages, a glossary, landmarks, section navigation, a
+  stacked layout under 640px, and light and dark themes built from `.pHive/brand/design-tokens.json`
+  (`src/brand-tokens.test.ts` keeps them in sync and checks WCAG AA). Still one self-contained,
+  offline file with no scripts. Plain `<a href>` links to the docs are the only URLs in it.
+- **Pages landing page** (`site/index.html`) rewritten: hero, an interactive park-and-resume preview,
+  capabilities, how it works, a tabbed quickstart (agent, MCP, CLI) and a note on what the installer
+  changes. It uses local fonts only, has no layout-shifting motion and respects reduced motion. The
+  gh-pages root is hand-published, so copy `site/index.html` there when releasing.
+- **MkDocs brand theme** (`mkdocs_docs/stylesheets/brand.css`) and a brand guide, design tokens and
+  logo exploration under `.pHive/brand/`. The existing owl mark is kept.
+
 ### Removed
 
 - **`SubagentDriver` and `MINERVA_DRIVER=subagent`** (PANT-2082): the driver waited for a

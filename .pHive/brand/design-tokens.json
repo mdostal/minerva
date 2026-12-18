@@ -1,0 +1,258 @@
+{
+  "$description": "Minerva design tokens (W3C Design Tokens format). Source of truth for the `minerva report --html` stylesheet (src/report.ts) and the Pages landing page (site/index.html); src/brand-tokens.test.ts fails if they drift or if a text pair drops below WCAG AA (4.5:1).",
+  "color": {
+    "$type": "color",
+    "brand": {
+      "midnight": {
+        "$value": "#1E2A4A",
+        "$description": "Owl badge ground and primary text on light."
+      },
+      "ink": {
+        "$value": "#12162A",
+        "$description": "Page ground on dark."
+      },
+      "ivory": {
+        "$value": "#F4E9D8",
+        "$description": "Owl body, page ground on light, text on dark."
+      },
+      "laurel": {
+        "$value": "#C99A46",
+        "$description": "Beak and pupils. Decorative only on light; text uses accent."
+      }
+    },
+    "light": {
+      "bg": {
+        "$value": "#F4E9D8"
+      },
+      "surface": {
+        "$value": "#FFFDF7"
+      },
+      "surface-2": {
+        "$value": "#FBF3E3"
+      },
+      "text": {
+        "$value": "#1E2A4A"
+      },
+      "muted": {
+        "$value": "#4A5470"
+      },
+      "accent": {
+        "$value": "#6E5220"
+      },
+      "line": {
+        "$value": "#D8CBB2"
+      },
+      "line-strong": {
+        "$value": "#7D7360"
+      },
+      "needs-fg": {
+        "$value": "#6E5220"
+      },
+      "needs-bg": {
+        "$value": "#F6E2B0"
+      },
+      "stuck-fg": {
+        "$value": "#8A2A1E"
+      },
+      "stuck-bg": {
+        "$value": "#F8D9D2"
+      },
+      "ok-fg": {
+        "$value": "#1F6B43"
+      },
+      "ok-bg": {
+        "$value": "#D6EBDD"
+      },
+      "progress-fg": {
+        "$value": "#2B4A9A"
+      },
+      "progress-bg": {
+        "$value": "#DDE5F8"
+      },
+      "off-fg": {
+        "$value": "#4A5470"
+      },
+      "off-bg": {
+        "$value": "#E6DFCF"
+      },
+      "card-line": {
+        "$value": "#8F8268",
+        "$description": "Card and panel outlines on the Pages site (3:1 against bg).",
+        "$extensions": {
+          "minerva": {
+            "surface": "site"
+          }
+        }
+      }
+    },
+    "dark": {
+      "bg": {
+        "$value": "#12162A"
+      },
+      "surface": {
+        "$value": "#1E2A4A"
+      },
+      "surface-2": {
+        "$value": "#26355C"
+      },
+      "text": {
+        "$value": "#F4E9D8"
+      },
+      "muted": {
+        "$value": "#B8B6C8"
+      },
+      "accent": {
+        "$value": "#E3BC72"
+      },
+      "line": {
+        "$value": "#34416A"
+      },
+      "line-strong": {
+        "$value": "#7782A8"
+      },
+      "needs-fg": {
+        "$value": "#F5C46B"
+      },
+      "needs-bg": {
+        "$value": "#3D3317"
+      },
+      "stuck-fg": {
+        "$value": "#FFB4A8"
+      },
+      "stuck-bg": {
+        "$value": "#4D2220"
+      },
+      "ok-fg": {
+        "$value": "#8FD6A6"
+      },
+      "ok-bg": {
+        "$value": "#173A2B"
+      },
+      "progress-fg": {
+        "$value": "#B4C6FF"
+      },
+      "progress-bg": {
+        "$value": "#223570"
+      },
+      "off-fg": {
+        "$value": "#B8B6C8"
+      },
+      "off-bg": {
+        "$value": "#2D3350"
+      },
+      "card-line": {
+        "$value": "#5E6C96",
+        "$description": "Card and panel outlines on the Pages site (3:1 against bg).",
+        "$extensions": {
+          "minerva": {
+            "surface": "site"
+          }
+        }
+      }
+    }
+  },
+  "font": {
+    "$type": "fontFamily",
+    "display": {
+      "$value": [
+        "Georgia",
+        "Iowan Old Style",
+        "ui-serif",
+        "serif"
+      ],
+      "$description": "Headings. Local serif, no download. The landing page upgrades to Fraunces when it can."
+    },
+    "body": {
+      "$value": [
+        "system-ui",
+        "-apple-system",
+        "Segoe UI",
+        "sans-serif"
+      ]
+    },
+    "mono": {
+      "$value": [
+        "ui-monospace",
+        "SFMono-Regular",
+        "Menlo",
+        "Consolas",
+        "monospace"
+      ]
+    }
+  },
+  "space": {
+    "$type": "dimension",
+    "1": {
+      "$value": "4px"
+    },
+    "2": {
+      "$value": "8px"
+    },
+    "3": {
+      "$value": "12px"
+    },
+    "4": {
+      "$value": "16px"
+    },
+    "5": {
+      "$value": "24px"
+    },
+    "6": {
+      "$value": "32px"
+    },
+    "7": {
+      "$value": "48px"
+    },
+    "8": {
+      "$value": "64px"
+    }
+  },
+  "radius": {
+    "$type": "dimension",
+    "sm": {
+      "$value": "4px"
+    },
+    "md": {
+      "$value": "8px"
+    },
+    "lg": {
+      "$value": "16px"
+    },
+    "full": {
+      "$value": "9999px"
+    }
+  },
+  "motion": {
+    "duration": {
+      "$type": "duration",
+      "fast": {
+        "$value": "120ms"
+      },
+      "base": {
+        "$value": "220ms"
+      },
+      "slow": {
+        "$value": "480ms"
+      }
+    },
+    "easing": {
+      "$type": "cubicBezier",
+      "standard": {
+        "$value": [
+          0.2,
+          0,
+          0,
+          1
+        ]
+      },
+      "emphasized": {
+        "$value": [
+          0.3,
+          0,
+          0,
+          1.2
+        ]
+      }
+    }
+  }
+}

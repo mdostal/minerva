@@ -90,7 +90,9 @@ test("retrying a turn that never stops timing out is bounded -- it eventually gi
     const env = {
       MINERVA_HOME: minervaHome,
       MINERVA_SEED_REPO: seedRepo,
-      MINERVA_TURN_TIMEOUT_MS: "300",
+      // Long enough for the harness to start and count itself on a busy machine: at 300ms it
+      // was killed before it wrote the counter, so the test saw 1 attempt instead of 2.
+      MINERVA_TURN_TIMEOUT_MS: "2500",
       MINERVA_TURN_RETRY_LIMIT: "1", // 1 initial attempt + 1 retry = 2 total, both time out
       MINERVA_PANTHEON_ROUTE_SELECT_URL: testHeimdallRouteUrl("unused-model", HARNESS),
       HARNESS_COUNTER_FILE: counterFile,

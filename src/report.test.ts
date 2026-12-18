@@ -347,7 +347,7 @@ test("HTML report: leads with a verdict, puts what needs a person first and expl
     assert.match(html, /prefers-reduced-motion:reduce/);
     // Status is never colour alone: the word is next to the icon.
     assert.match(html, /<svg[^>]*aria-hidden="true"[^>]*>[^]*?<\/svg>Waiting for you/);
-    assert.ok(html.includes("Click the command once to select all of it"));
+    assert.ok(html.includes("click the command to select all of it"));
     assert.ok(html.includes(PARKED_Q.text));
   } finally {
     rmSync(home, { recursive: true, force: true });

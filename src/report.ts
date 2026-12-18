@@ -529,19 +529,21 @@ h1,h2{font-family:Georgia,"Iowan Old Style",ui-serif,serif;font-weight:700;line-
 .brand svg{width:44px;height:44px;flex:none;border-radius:11px}
 .brand h1{font-size:clamp(26px,5vw,34px)}
 .brand .kind{font:600 12px/1 ui-monospace,Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--mn-muted)}
-.meta{margin:10px 0 0;color:var(--mn-muted);font-size:14px}
+.what{margin:12px 0 0;max-width:68ch;font-size:17px}
+.meta{margin:8px 0 0;color:var(--mn-muted);font-size:14px}
 .meta b{color:var(--mn-text);font-weight:600}
 section.verdict{margin:20px 0 0;padding:20px 22px;background:var(--mn-surface);border:1px solid var(--mn-line-strong);border-left-width:6px;border-radius:12px;box-shadow:0 6px 24px var(--mn-shadow)}
 section.verdict.v-needs{border-left-color:var(--mn-needs-fg)}section.verdict.v-stuck{border-left-color:var(--mn-stuck-fg)}section.verdict.v-ok{border-left-color:var(--mn-ok-fg)}
 .verdict h2{font-size:clamp(20px,3.6vw,26px)}
 .verdict p{margin:6px 0 0;color:var(--mn-muted)}
 .flags{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
-.flags li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.flags li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.flags a{display:inline-block;padding:8px 0}
 .badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:9999px;font-size:13px;font-weight:700;line-height:1.4;white-space:nowrap}
 .badge svg{width:14px;height:14px;flex:none}
 .t-needs{background:var(--mn-needs-bg);color:var(--mn-needs-fg)}.t-stuck{background:var(--mn-stuck-bg);color:var(--mn-stuck-fg)}.t-ok{background:var(--mn-ok-bg);color:var(--mn-ok-fg)}.t-progress{background:var(--mn-progress-bg);color:var(--mn-progress-fg)}.t-off{background:var(--mn-off-bg);color:var(--mn-off-fg)}
-.sections{display:flex;flex-wrap:wrap;gap:4px 6px;margin:18px 0 0;padding:10px 0;border-block:1px solid var(--mn-line);position:sticky;top:0;background:var(--mn-bg);z-index:5}
-.sections a{padding:6px 12px;border-radius:9999px;text-decoration:none;color:var(--mn-text);font-size:14px;font-weight:600;transition:background-color .15s ease}
+.sections{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:4px 6px;margin:18px 0 0;padding:10px 0;border-block:1px solid var(--mn-line);position:sticky;top:0;background:var(--mn-bg);z-index:5}
+.sections a{flex:none;padding:10px 14px;min-height:44px;display:inline-flex;align-items:center;gap:6px;border-radius:9999px;text-decoration:none;color:var(--mn-text);font-size:14px;font-weight:600;transition:background-color .15s ease}
 .sections a:hover{background:var(--mn-surface-2)}
 .sections a span{color:var(--mn-muted);font-weight:500}
 section{padding:32px 0 4px;scroll-margin-top:64px}
@@ -552,17 +554,20 @@ h2.h{font-size:clamp(21px,3.4vw,26px);margin-bottom:6px}
 .card{background:var(--mn-surface);border:1px solid var(--mn-line-strong);border-radius:12px;padding:16px 18px;transition:box-shadow .2s ease,transform .2s ease}
 .card:hover{box-shadow:0 8px 22px var(--mn-shadow)}
 .card-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.repo{font-size:18px}
+.age{margin-left:auto;color:var(--mn-muted);font-size:14px;font-variant-numeric:tabular-nums}
 .sel{user-select:all;-webkit-user-select:all}
-.id{font-size:13px;color:var(--mn-text);background:var(--mn-surface-2);border:1px solid var(--mn-line);border-radius:6px;padding:2px 8px;white-space:nowrap;max-width:100%;overflow-x:auto}
+.id{font-size:12.5px;color:var(--mn-text);background:var(--mn-surface-2);border:1px solid var(--mn-line);border-radius:6px;padding:2px 6px;white-space:nowrap;max-width:100%;overflow-x:auto}
 .facts{margin:8px 0 0;color:var(--mn-muted);font-size:14px}
 .q{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:8px}
-.q li{padding-left:14px;border-left:3px solid var(--mn-needs-fg);font-size:17px;font-family:Georgia,"Iowan Old Style",ui-serif,serif}
+.q li{padding-left:14px;border-left:4px solid var(--mn-needs-fg);font-size:21px;line-height:1.35;font-family:Georgia,"Iowan Old Style",ui-serif,serif}
 .q .qid{display:block;font:600 12px/1.6 ui-monospace,Menlo,monospace;color:var(--mn-muted);letter-spacing:.04em}
 .why{margin:12px 0 0}
-.cmd-label{display:block;margin:14px 0 6px;font:700 12px/1 ui-monospace,Menlo,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--mn-muted)}
+.cmd-label{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:14px 0 6px;font:700 12px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--mn-muted)}
+.cmd-label small{font:500 13px/1.4 system-ui,sans-serif;letter-spacing:0;text-transform:none}
 .cmd{margin:0;padding:12px 14px;background:var(--mn-bg);border:1px solid var(--mn-line-strong);border-radius:8px;font-size:13.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;cursor:copy}
 .cmd:hover{border-color:var(--mn-text)}
-.hint{margin:6px 0 0;font-size:13px;color:var(--mn-muted)}
+.hint{margin:8px 0 0;font-size:14px;color:var(--mn-muted)}
 table{width:100%;border-collapse:collapse;background:var(--mn-surface);border:1px solid var(--mn-line-strong);border-radius:12px;overflow:hidden}
 caption{text-align:left;padding:0 0 8px;font-weight:600;color:var(--mn-muted);font-size:14px;caption-side:top}
 th,td{padding:11px 14px;text-align:left;vertical-align:top;border-bottom:1px solid var(--mn-line)}
@@ -574,6 +579,11 @@ td.n{font-weight:700;font-size:18px}
 th.plain{font-weight:400}th.name{font-weight:600}
 .bar{display:flex;height:12px;margin:0 0 16px;border-radius:9999px;overflow:hidden;background:var(--mn-off-bg);border:1px solid var(--mn-line-strong)}
 .bar i{display:block;height:100%}.bar .b-ok{background:var(--mn-ok-fg)}.bar .b-needs{background:var(--mn-needs-fg)}.bar .b-stuck{background:var(--mn-stuck-fg)}.bar .b-progress{background:var(--mn-progress-fg)}.bar .b-off{background:var(--mn-off-fg)}
+p.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 8px;font-size:14px;color:var(--mn-muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}.legend b{color:var(--mn-text);font-variant-numeric:tabular-nums}
+.legend i.sw{width:14px;height:14px;border-radius:4px;border:1px solid var(--mn-line-strong)}
+.legend i.b-ok{background:var(--mn-ok-fg)}.legend i.b-needs{background:repeating-linear-gradient(135deg,var(--mn-needs-fg) 0 3px,var(--mn-needs-bg) 3px 6px)}.legend i.b-stuck{background:repeating-linear-gradient(45deg,var(--mn-stuck-fg) 0 3px,var(--mn-stuck-bg) 3px 6px)}.legend i.b-progress{background:radial-gradient(var(--mn-progress-fg) 35%,var(--mn-progress-bg) 40%) 0 0/6px 6px}.legend i.b-off{background:var(--mn-off-fg)}
+.bar .b-needs{background:repeating-linear-gradient(135deg,var(--mn-needs-fg) 0 3px,var(--mn-needs-bg) 3px 6px)}.bar .b-stuck{background:repeating-linear-gradient(45deg,var(--mn-stuck-fg) 0 3px,var(--mn-stuck-bg) 3px 6px)}.bar .b-progress{background:radial-gradient(var(--mn-progress-fg) 35%,var(--mn-progress-bg) 40%) 0 0/6px 6px}
 dl.kv{display:grid;grid-template-columns:minmax(120px,200px) 1fr;margin:0;background:var(--mn-surface);border:1px solid var(--mn-line-strong);border-radius:12px;overflow:hidden}
 dl.kv dt,dl.kv dd{margin:0;padding:10px 14px;border-bottom:1px solid var(--mn-line)}
 dl.kv dt{color:var(--mn-muted);font-weight:600;background:var(--mn-surface-2)}
@@ -587,12 +597,13 @@ dl.terms dt{font-family:ui-monospace,Menlo,monospace;font-size:14px;color:var(--
  .sections{position:static}
  .sections a{padding:8px 12px}
  thead{position:absolute;left:-9999px}
- table,tbody,tr,td,th{display:block}
- tr{padding:10px 14px;border-bottom:1px solid var(--mn-line)}tbody tr:last-child{border-bottom:0}
- th,td{border:0;padding:2px 0}
- td.n{text-align:left}
- td[data-label]::before{content:attr(data-label) ": ";font-weight:600;color:var(--mn-muted);font-size:13px}
- dl.kv{grid-template-columns:1fr}dl.kv dt{border-bottom:0;padding-bottom:0;background:var(--mn-surface)}
+ table,tbody{display:block}
+ tbody tr{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--mn-line)}tbody tr:last-child{border-bottom:0}
+ th,td{display:block;border:0;padding:0}
+ td.n{text-align:right;font-size:20px}
+ td:last-child{grid-column:1/-1;color:var(--mn-muted);font-size:14px}
+ .card-head .age{margin-left:0;flex-basis:100%}
+ dl.kv{grid-template-columns:minmax(92px,120px) 1fr}dl.kv dt,dl.kv dd{padding:8px 12px}
 }
 @media (prefers-reduced-motion:no-preference){
  @keyframes mn-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -663,13 +674,13 @@ export function renderHtml(r: MinervaReport): string {
 
   const flagList = flags.length === 0 ? "" : `<ul class="flags">${flags.map((f) => `<li>${badge(f.tone, f.label)}<a href="${f.href}">${esc(f.text)}</a></li>`).join("")}</ul>`;
 
-  const runCard = (run: ReportRun, body: string, tone: Tone, label: string) =>
-    `<li class="card" id="run-${esc(run.run_id)}"><div class="card-head">${badge(tone, label)}<code class="id sel">${esc(run.run_id)}</code></div>${body}</li>`;
-  const facts = (run: ReportRun, ageLabel: string, ageValue: string) =>
-    `<p class="facts">${run.target_repo ? `${esc(run.target_repo)} · ` : ""}${ageLabel} ${esc(ageValue)} · driver ${esc(run.driver ?? "unknown")}${run.lane ? ` · lane ${esc(run.lane)}` : ""}</p>`;
+  const runCard = (run: ReportRun, body: string, tone: Tone, label: string, ageLabel: string, ageValue: string) =>
+    `<li class="card" id="run-${esc(run.run_id)}"><div class="card-head">${badge(tone, label)}<strong class="repo">${esc(run.target_repo ?? "no target repo")}</strong><span class="age">${ageLabel} ${esc(ageValue)}</span></div>${body}</li>`;
+  const facts = (run: ReportRun) =>
+    `<p class="facts">run <code class="id sel">${esc(run.run_id)}</code> · driver ${esc(run.driver ?? "unknown")}${run.lane ? ` · lane ${esc(run.lane)}` : ""}</p>`;
   const command = (label: string, cmd: string | null, none: string) =>
     cmd
-      ? `<span class="cmd-label">${label}</span><pre class="cmd sel"><code>${esc(cmd)}</code></pre><p class="hint">Click the command once to select all of it, then copy.</p>`
+      ? `<span class="cmd-label">${label}<small>click the command to select all of it, then copy</small></span><pre class="cmd sel"><code>${esc(cmd)}</code></pre>`
       : `<p class="why"><strong>${label}:</strong> ${esc(none)}</p>`;
 
   const parkedCards =
@@ -679,12 +690,13 @@ export function renderHtml(r: MinervaReport): string {
           .map((run) =>
             runCard(
               run,
-              `${facts(run, "waiting", formatAge(run.age_hours))}
-${run.open_questions.length === 0 ? `<p class="why">No open question is recorded for this run.</p>` : `<ul class="q">${run.open_questions.map((q) => `<li><span class="qid">${esc(q.id)} · ${esc(q.channel)}${q.required === false ? " · optional" : ""}</span>${esc(q.text)}</li>`).join("")}</ul>`}
+              `${run.open_questions.length === 0 ? `<p class="why">No open question is recorded for this run.</p>` : `<ul class="q">${run.open_questions.map((q) => `<li><span class="qid">${esc(q.id)} · ${esc(q.channel)}${q.required === false ? " · optional" : ""}</span>${esc(q.text)}</li>`).join("")}</ul>`}
 ${command("To resume", run.resume.command, "nothing can resume this run (no session and no transcript)")}
-<p class="hint">Continues from ${RESUMES_FROM[run.resume.continues_from]}.</p>`,
+${facts(run)}<p class="hint">Continues from ${RESUMES_FROM[run.resume.continues_from]}.</p>`,
               "needs",
               "Waiting for you",
+              "waiting",
+              formatAge(run.age_hours),
             ),
           )
           .join("\n")}</ol>`;
@@ -696,12 +708,14 @@ ${command("To resume", run.resume.command, "nothing can resume this run (no sess
           .map((run) =>
             runCard(
               run,
-              `${facts(run, "idle", formatAge(run.idle_hours))}
-<p class="why">${esc(run.stuck_reason)}</p>
-<p class="hint">Last touched ${esc(utcStamp(run.last_touched_at))}.</p>
-${command("To give up on it", run.resume.command, "no command applies")}`,
+              `<p class="why">${esc(run.stuck_reason)}</p>
+${command("To give up on it", run.resume.command, "no command applies")}
+<p class="hint"><strong>What this does:</strong> marks the run aborted and records a cleanup entry. The workspace stays on disk; Minerva never deletes it. Aborting cannot be undone.</p>
+${facts(run)}<p class="hint">Last touched ${esc(utcStamp(run.last_touched_at))}.</p>`,
               "stuck",
               "Stuck",
+              "idle",
+              formatAge(run.idle_hours),
             ),
           )
           .join("\n")}</ol>`;
@@ -715,8 +729,9 @@ ${command("To give up on it", run.resume.command, "no command applies")}`,
   ];
   const barClass: Record<Tone, string> = { needs: "b-needs", stuck: "b-stuck", progress: "b-progress", ok: "b-ok", off: "b-off" };
   const total = Math.max(1, r.runs.total);
+  const legend = r.runs.total === 0 ? "" : `<p class="legend">${statusRows.filter((s) => s.count > 0).map((s) => `<span><i class="sw ${barClass[s.tone]}"></i><b>${s.count}</b> ${esc(s.label.toLowerCase())}</span>`).join("")}</p>`;
   const bar = r.runs.total === 0 ? "" : `<div class="bar" role="img" aria-label="${esc(`${plural(r.runs.total, "run")}: ${statusRows.map((s) => `${s.count} ${s.label.toLowerCase()}`).join(", ")}`)}">${statusRows.filter((s) => s.count > 0).map((s) => `<i class="${barClass[s.tone]}" style="width:${((s.count / total) * 100).toFixed(2)}%"></i>`).join("")}</div>`;
-  const unreadableRows = r.runs.unreadable.map((u) => `<tr><td data-label="Status">${badge("stuck", "Unreadable")}</td><td class="n" data-label="Runs">1</td><td data-label="Meaning"><code>${esc(u.run_id)}</code>: ${esc(oneLine(u.error, 120))}</td></tr>`).join("");
+  const unreadableRows = r.runs.unreadable.map((u) => `<tr><td>${badge("stuck", "Unreadable")}</td><td class="n">1</td><td><code>${esc(u.run_id)}</code>: ${esc(oneLine(u.error, 120))}</td></tr>`).join("");
 
   const diskRows: { name: string; value: string; means: string; flag?: boolean }[] = [
     { name: "Workspaces on disk", value: `${r.disk.workspaces_on_disk} of ${r.runs.total}`, means: "One folder per run, holding its git worktree." },
@@ -737,7 +752,8 @@ ${command("To give up on it", run.resume.command, "no command applies")}`,
 <a class="skip" href="#main">Skip to the report</a>
 <header class="wrap top">
 <div class="brand"><svg viewBox="0 0 64 64" role="img" aria-label="Minerva owl mark">${OWL_BADGE}</svg><div><div class="kind">Instance report</div><h1>Minerva report</h1></div></div>
-<p class="meta">Snapshot of <b>${esc(r.instance.host)}</b> · generated <time datetime="${esc(r.generated_at)}">${esc(utcStamp(r.generated_at))}</time> · Minerva ${esc(r.instance.cli_version ?? "version unknown")}. This is a snapshot: run <code>minerva report --html</code> again for fresh data.</p>
+<p class="what">Minerva turns an idea into a spec and a plan, headless. It parks a run on disk when it needs an answer. This report shows which runs are waiting on you. <a href="https://mdostal.github.io/minerva/docs/">What is Minerva?</a> · <a href="#terms">Terms</a></p>
+<p class="meta">Snapshot of <b>${esc(r.instance.host)}</b> · generated <time datetime="${esc(r.generated_at)}">${esc(utcStamp(r.generated_at))}</time> · Minerva ${esc(r.instance.cli_version ?? "version unknown")}. Run <code>minerva report --html</code> again for fresh data.</p>
 </header>
 <div class="wrap">
 <section class="verdict v-${vTone}" aria-labelledby="h-verdict"><h2 id="h-verdict">${esc(verdictTitle)}</h2><p>${esc(verdictLede)}</p>${flagList}</section>
@@ -748,12 +764,12 @@ ${parkedCards}</section>
 <section id="stuck" aria-labelledby="h-stuck"><h2 class="h" id="h-stuck">Stuck (${r.stuck.length})</h2><p class="lede">Runs that claim to be working but have gone quiet.</p>
 ${stuckCards}</section>
 <section id="runs" aria-labelledby="h-runs"><h2 class="h" id="h-runs">Runs (${r.runs.total})</h2><p class="lede">Every run on this instance by state${r.runs.newest_created_at ? `; newest started ${esc(utcStamp(r.runs.newest_created_at))}` : ""}.</p>
-${bar}<table><caption class="sr-only">Runs by state</caption><thead><tr><th scope="col">State</th><th scope="col" class="n">Runs</th><th scope="col">What it means</th></tr></thead><tbody>
-${statusRows.map((s) => `<tr><th scope="row" data-label="State" class="plain">${badge(s.tone, s.label)}</th><td class="n" data-label="Runs">${s.count}</td><td data-label="Meaning">${esc(s.means)}</td></tr>`).join("\n")}${unreadableRows}
+${legend}${bar}<table><caption class="sr-only">Runs by state</caption><thead><tr><th scope="col">State</th><th scope="col" class="n">Runs</th><th scope="col">What it means</th></tr></thead><tbody>
+${statusRows.map((s) => `<tr><th scope="row" class="plain">${badge(s.tone, s.label)}</th><td class="n">${s.count}</td><td>${esc(s.means)}</td></tr>`).join("\n")}${unreadableRows}
 </tbody></table></section>
 <section id="disk" aria-labelledby="h-disk"><h2 class="h" id="h-disk">Disk</h2><p class="lede">Minerva never deletes a workspace (design rule AD-4). It records a cleanup entry and leaves deleting to an external system.</p>
 <table><caption class="sr-only">Workspace disk use</caption><thead><tr><th scope="col">Measure</th><th scope="col" class="n">Value</th><th scope="col">What it means</th></tr></thead><tbody>
-${diskRows.map((d) => `<tr><th scope="row" data-label="Measure" class="name">${esc(d.name)}${d.flag ? ` ${badge("off", "Check")}` : ""}</th><td class="n" data-label="Value">${esc(d.value)}</td><td data-label="Meaning">${esc(d.means)}</td></tr>`).join("\n")}
+${diskRows.map((d) => `<tr><th scope="row" class="name">${esc(d.name)}${d.flag ? ` ${badge("off", "Check")}` : ""}</th><td class="n">${esc(d.value)}</td><td>${esc(d.means)}</td></tr>`).join("\n")}
 </tbody></table></section>
 <section id="instance" aria-labelledby="h-instance"><h2 class="h" id="h-instance">Instance</h2><p class="lede">Where this snapshot came from.</p>
 <dl class="kv">${[

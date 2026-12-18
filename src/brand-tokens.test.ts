@@ -11,8 +11,9 @@ import { REPORT_CSS } from "./report.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const tokens = JSON.parse(readFileSync(join(root, ".pHive/brand/design-tokens.json"), "utf8")) as {
-  color: Record<"light" | "dark" | "brand", Record<string, { $value: string }>>;
+  color: Record<"light" | "dark" | "brand", Record<string, { $value: string; $extensions?: { minerva?: { surface?: string } } }>>;
 };
+const siteOnly = (name: "light" | "dark", key: string) => tokens.color[name][key]?.$extensions?.minerva?.surface === "site";
 const theme = (name: "light" | "dark" | "brand") => Object.fromEntries(Object.entries(tokens.color[name]).map(([k, v]) => [k, v.$value]));
 
 function luminance(hex: string): number {
@@ -31,6 +32,7 @@ const cssFor = { light: REPORT_CSS.slice(0, darkStart), dark: REPORT_CSS.slice(d
 for (const name of ["light", "dark"] as const) {
   test(`report stylesheet carries every ${name} colour token`, () => {
     for (const [key, value] of Object.entries(theme(name))) {
+      if (siteOnly(name, key)) continue;
       assert.ok(cssFor[name].includes(`--mn-${key}:${value}`), `${name} --mn-${key} should be ${value}`);
     }
   });
@@ -47,6 +49,19 @@ for (const name of ["light", "dark"] as const) {
     for (const bg of ["bg", "surface"]) assert.ok(contrast(c["line-strong"]!, c[bg]!) >= 3, `${name} component border on ${bg} (3:1)`);
   });
 }
+
+test("the Pages landing page carries the site tokens", () => {
+  const html = readFileSync(join(root, "site/index.html"), "utf8").toLowerCase();
+  const split = html.indexOf("@media (prefers-color-scheme:light)");
+  const part = { dark: html.slice(0, split), light: html.slice(split, html.indexOf("</style>")) };
+  for (const name of ["light", "dark"] as const) {
+    const c = theme(name);
+    for (const key of ["bg", "surface", "surface-2", "text", "muted", "accent", "line-strong", "card-line", "needs-fg", "needs-bg", "ok-fg", "ok-bg"]) {
+      assert.ok(part[name].includes(`--${key}:${c[key]!.toLowerCase()}`), `${name} --${key} should be ${c[key]} in site/index.html`);
+    }
+    assert.ok(contrast(c["card-line"]!, c.bg!) >= 3, `${name} card-line on bg`);
+  }
+});
 
 test("the shipped logo is the design system's mark", () => {
   const svg = readFileSync(join(root, "assets/icon.svg"), "utf8");

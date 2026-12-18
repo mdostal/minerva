@@ -21,6 +21,10 @@ contract still assumes a run ends in a plan and parks only on questions. See
 [Integrations](mkdocs_docs/integrations.md) for the contract, a worked non-plugin-hive example, and what Minerva
 deliberately does not do.
 
+**Documentation:** <https://mdostal.github.io/minerva/docs/> has the quickstart, the CLI and MCP
+reference, and [Process & Design](https://mdostal.github.io/minerva/docs/process/), the brief, PRD,
+decisions and epics Minerva was built from. The site is rebuilt on every push to `main`.
+
 Minerva is named for the Roman goddess of wisdom and strategic planning. Inside the Pantheon it is
 the planner: questions go to the decision surface, and the approved epic is handed to **Auriga**
 (routing) and **Vulcan** (provisioning). None of them is needed to run it.

@@ -33,7 +33,10 @@
     "test:contract": "bash scripts/test-contract.sh",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck",
-    "ci": "npm test && npm run typecheck && npm run test:contract"
+    "ci": "npm test && npm run typecheck && npm run test:contract",
+    "docs:build": "bash scripts/build-docs.sh",
+    "docs:serve": "bash scripts/build-docs.sh serve",
+    "docs:test": "python3 -m unittest discover -s scripts -p 'test_*.py'"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

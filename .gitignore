@@ -15,8 +15,6 @@ node_modules/
 
 graphify-out/
 
-# MkDocs built output — deployed to gh-pages /docs/ by the docs deploy workflow
-site/
 
 # Staged by scripts/docs_sync.py before every docs build (sources live in docs/, .pHive/, assets/)
 mkdocs_docs/process/artifacts/

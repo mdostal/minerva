@@ -1,513 +1,448 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Minerva — Turns an idea into a spec and a plan, headless.</title>
-  <meta name="description" content="Minerva turns a raw idea into an approved, planned spec — an epic with dependency-tracked stories — autonomously and headlessly. Free & open source.">
-  <link rel="icon" href="/minerva/assets/favicon.ico" sizes="any">
-  <link rel="icon" href="/minerva/assets/favicon-32.png" type="image/png" sizes="32x32">
-  <link rel="icon" href="/minerva/assets/favicon-16.png" type="image/png" sizes="16x16">
-  <link rel="apple-touch-icon" href="/minerva/assets/apple-touch-icon.png">
-  <style>
-    :root {
-      --bg:        #0d1117;
-      --bg-card:   #161b22;
-      --bg-code:   #1a2233;
-      --border:    #30363d;
-      --text:      #e6edf3;
-      --muted:     #8b949e;
-      --accent:    #C99A46;
-      --accent-dim:#8a6b2e;
-      --indigo:    #1E2A4A;
-      --ivory:     #F4E9D8;
-      --link:      #58a6ff;
-      --radius:    8px;
-    }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Minerva — turns an idea into a spec and a plan, headless</title>
+<meta name="description" content="Minerva drives an interactive planning tool one turn at a time, parks the run on disk when it needs an answer, and resumes when the answer arrives. It ends in an epic with dependency-tracked stories. Free and open source.">
+<meta property="og:title" content="Minerva — idea in, approved plan out">
+<meta property="og:description" content="A headless engine that parks on disk when it needs a human and resumes days later. CLI, JSON ABI and MCP server.">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="assets/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<style>
+/* Tokens mirror .pHive/brand/design-tokens.json (dark is the default, light follows the system). */
+:root{
+  --bg:#12162A;--surface:#1E2A4A;--surface-2:#26355C;--text:#F4E9D8;--muted:#B8B6C8;--accent:#E3BC72;--gold:#C99A46;
+  --line:#34416A;--line-strong:#7782A8;--shadow:rgba(0,0,0,.35);
+  --needs-fg:#F5C46B;--needs-bg:#3D3317;--ok-fg:#8FD6A6;--ok-bg:#173A2B;
+  --display:Georgia,"Iowan Old Style",ui-serif,serif;--body:system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.2,0,0,1);
+  color-scheme:dark light;
+}
+@media (prefers-color-scheme:light){:root{
+  --bg:#F4E9D8;--surface:#FFFDF7;--surface-2:#FBF3E3;--text:#1E2A4A;--muted:#4A5470;--accent:#6E5220;--gold:#8C6A28;
+  --line:#D8CBB2;--line-strong:#7D7360;--shadow:rgba(30,42,74,.12);
+  --needs-fg:#6E5220;--needs-bg:#F6E2B0;--ok-fg:#1F6B43;--ok-bg:#D6EBDD;
+}}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 var(--body);-webkit-font-smoothing:antialiased}
+img,svg{max-width:100%}
+a{color:var(--accent);text-underline-offset:3px;text-decoration-color:var(--line-strong)}
+a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:4px}
+h1,h2,h3{font-family:var(--display);margin:0;line-height:1.15;text-wrap:balance}
+code,pre,kbd{font-family:var(--mono)}
+p{margin:0}
+.wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--text);color:var(--bg);padding:8px 14px;border-radius:6px;z-index:50}
+.skip:focus{left:12px}
 
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+/* top bar */
+.bar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;font:700 20px var(--display)}
+.brand img{width:34px;height:34px;border-radius:9px}
+.nav{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.nav a{padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text);font-size:15px;font-weight:600;transition:background-color .15s var(--ease)}
+.nav a:hover{background:var(--surface-2)}
+.nav a.cta{background:var(--accent);color:var(--bg)}
+.nav a.cta:hover{filter:brightness(1.08)}
 
-    html { scroll-behavior: smooth; }
+/* hero */
+.hero{position:relative;overflow:hidden;padding:84px 0 72px}
+.watermark{position:absolute;right:-90px;top:50%;width:520px;height:520px;transform:translateY(-50%) rotate(-6deg);color:var(--text);opacity:.05;pointer-events:none}
+.eyebrow{font:600 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:22px}
+h1{font-size:clamp(36px,6vw,60px);letter-spacing:-.01em;max-width:16ch}
+h1 em{font-style:italic;color:var(--accent)}
+.dek{margin-top:22px;max-width:56ch;font-size:19px;color:var(--muted)}
+.dek strong{color:var(--text);font-weight:600}
+.install{margin-top:34px;max-width:680px}
+.label{font:600 12px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.term{display:flex;align-items:flex-start;gap:12px;background:var(--surface);border:1px solid var(--line-strong);border-radius:12px;padding:14px 16px;box-shadow:0 14px 36px var(--shadow)}
+.term code{flex:1;min-width:0;font-size:14.5px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;padding-top:5px}
+.term .p{color:var(--accent);user-select:none}
+.btn{font:600 14px var(--body);border-radius:8px;border:1px solid var(--line-strong);background:transparent;color:var(--text);padding:8px 14px;cursor:pointer;min-height:40px;transition:background-color .15s var(--ease),border-color .15s var(--ease),transform .1s var(--ease)}
+.btn:hover{background:var(--surface-2);border-color:var(--accent)}
+.btn:active{transform:scale(.97)}
+.btn.is-done{background:var(--ok-bg);color:var(--ok-fg);border-color:var(--ok-fg)}
+.note{margin-top:12px;font-size:15px;color:var(--muted);max-width:62ch}
+.note a{color:inherit}
+.links{margin-top:26px;display:flex;flex-wrap:wrap;gap:12px}
+.links a{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line-strong);text-decoration:none;color:var(--text);font-weight:600;transition:background-color .15s var(--ease)}
+.links a:hover{background:var(--surface-2)}
+.links a.primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.facts{margin:34px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:10px 22px;color:var(--muted);font-size:15px}
+.facts li::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--gold);margin-right:9px;vertical-align:1px}
 
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-      font-size: 16px;
-      line-height: 1.6;
-    }
+/* sections */
+section.band{padding:80px 0;border-top:1px solid var(--line);scroll-margin-top:60px}
+.kicker{font:600 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:14px}
+h2{font-size:clamp(28px,4vw,40px);max-width:22ch}
+.lede{margin-top:16px;max-width:62ch;font-size:18px;color:var(--muted)}
 
-    a { color: var(--link); text-decoration: none; }
-    a:hover { text-decoration: underline; }
+/* interactive preview */
+.demo{margin-top:36px;display:grid;grid-template-columns:1.05fr .95fr;gap:20px;align-items:start}
+.pane{background:var(--surface);border:1px solid var(--line-strong);border-radius:14px;overflow:hidden;box-shadow:0 14px 36px var(--shadow)}
+.pane>header{padding:10px 16px;border-bottom:1px solid var(--line);font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;gap:12px}
+.log{margin:0;padding:16px;list-style:none;font:14px/1.6 var(--mono);display:grid;gap:10px;min-height:300px;align-content:start}
+.log li{overflow-wrap:anywhere}
+.log .cmd{color:var(--text)}.log .cmd::before{content:"$ ";color:var(--accent)}
+.log .out{color:var(--muted)}
+.log .hl{color:var(--accent)}
+.js .log li[hidden]{display:none}
+.stat{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:9999px;font:700 12px var(--body);background:var(--needs-bg);color:var(--needs-fg)}
+.stat.done{background:var(--ok-bg);color:var(--ok-fg)}
+.ask{padding:18px}
+.ask h3{font-size:20px}
+.ask .q{margin:10px 0 16px;font:19px/1.4 var(--display)}
+.choices{display:flex;flex-wrap:wrap;gap:10px}
+.choices .btn{min-width:110px}
+.choices .btn[aria-pressed="true"]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.ask .hint{margin-top:12px;font-size:14px;color:var(--muted)}
+.epic{margin:0;padding:0 18px 18px;list-style:none;display:grid;gap:8px}
+.epic li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);font-size:15px}
+.epic .id{font:600 12px var(--mono);color:var(--accent)}
+.epic .dep{font-size:13px;color:var(--muted)}
+.epic .new{outline:2px solid var(--accent)}
+.sr{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 
-    /* ── Layout ── */
-    .container {
-      max-width: 860px;
-      margin: 0 auto;
-      padding: 0 24px;
-    }
+/* capabilities */
+.caps{margin:36px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.caps li{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;transition:border-color .2s var(--ease),translate .2s var(--ease)}
+.caps li:hover{border-color:var(--accent);translate:0 -2px}
+.caps h3{font-size:19px;margin-bottom:8px}
+.caps p{font-size:15.5px;color:var(--muted)}
+.caps code{font-size:13.5px;color:var(--text)}
+.also{margin-top:22px;color:var(--muted);font-size:15.5px;max-width:78ch}
 
-    /* ── Nav ── */
-    nav {
-      border-bottom: 1px solid var(--border);
-      padding: 14px 0;
-    }
-    nav .inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
-    .nav-brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 600;
-      font-size: 1.05rem;
-      color: var(--text);
-      text-decoration: none;
-    }
-    .nav-brand:hover { text-decoration: none; }
-    .nav-brand img { width: 28px; height: 28px; }
-    nav ul {
-      list-style: none;
-      display: flex;
-      gap: 24px;
-      font-size: 0.9rem;
-      color: var(--muted);
-    }
-    nav ul a { color: var(--muted); }
-    nav ul a:hover { color: var(--text); text-decoration: none; }
+/* how it works */
+.loop{margin:36px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(5,1fr);gap:0;counter-reset:s}
+.loop li{position:relative;padding:18px 16px;background:var(--surface);border:1px solid var(--line);margin-left:-1px;counter-increment:s}
+.loop li:first-child{border-radius:14px 0 0 14px;margin-left:0}.loop li:last-child{border-radius:0 14px 14px 0}
+.loop li::before{content:counter(s);display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--surface-2);border:1px solid var(--line-strong);font:700 13px var(--mono);margin-bottom:10px}
+.loop li.park{background:var(--needs-bg);border-color:var(--needs-fg);z-index:1}
+.loop b{display:block;font:700 15px var(--mono);margin-bottom:4px}
+.loop span{font-size:14px;color:var(--muted)}
+.loop .park span{color:var(--text)}
+.fit{margin:44px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+.fit li{flex:1 1 150px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.fit li.me{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.fit b{display:block;font:700 16px var(--display)}
+.fit span{font-size:14px;color:var(--muted)}
+.fitlabel{margin-top:44px}
 
-    /* ── Hero ── */
-    .hero {
-      padding: 72px 0 60px;
-      text-align: center;
-    }
-    .hero-icon {
-      width: 96px;
-      height: 96px;
-      margin: 0 auto 28px;
-      display: block;
-    }
-    .hero h1 {
-      font-size: clamp(2rem, 5vw, 3rem);
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      color: var(--ivory);
-      margin-bottom: 14px;
-    }
-    .hero h1 span {
-      color: var(--accent);
-    }
-    .hero .tagline {
-      font-size: 1.2rem;
-      color: var(--muted);
-      max-width: 560px;
-      margin: 0 auto 40px;
-    }
+/* quickstart */
+.tabs{margin-top:34px;max-width:820px}
+[role=tablist]{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+[role=tab]{font:600 15px var(--body);padding:10px 16px;border-radius:9px;border:1px solid var(--line-strong);background:transparent;color:var(--text);cursor:pointer;min-height:44px;transition:background-color .15s var(--ease)}
+[role=tab]:hover{background:var(--surface-2)}
+[role=tab][aria-selected=true]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.js [role=tabpanel][hidden]{display:none}
+[role=tabpanel]+[role=tabpanel]{margin-top:24px}
+.js [role=tabpanel]+[role=tabpanel]{margin-top:0}
+pre.code{margin:12px 0 0;padding:16px;background:var(--surface);border:1px solid var(--line-strong);border-radius:12px;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.panel h3{font-size:22px}
+.panel p{margin-top:8px;color:var(--muted);max-width:64ch}
+.trust{margin-top:34px;max-width:820px;padding:18px 20px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.trust h3{font-size:19px;margin-bottom:8px}
+.trust ul{margin:0;padding-left:20px;color:var(--muted);font-size:15.5px}
+.trust li+li{margin-top:4px}
 
-    /* ── Install block ── */
-    .install-wrap {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0;
-      max-width: 620px;
-      margin: 0 auto 16px;
-      background: var(--bg-code);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      overflow: hidden;
-    }
-    .install-wrap code {
-      flex: 1;
-      padding: 14px 20px;
-      font-family: "SF Mono", "Fira Code", Menlo, Consolas, monospace;
-      font-size: 0.88rem;
-      color: var(--ivory);
-      white-space: nowrap;
-      overflow-x: auto;
-    }
-    .copy-btn {
-      background: none;
-      border: none;
-      border-left: 1px solid var(--border);
-      padding: 14px 16px;
-      cursor: pointer;
-      color: var(--muted);
-      font-size: 0.8rem;
-      transition: color 0.15s, background 0.15s;
-      white-space: nowrap;
-    }
-    .copy-btn:hover { color: var(--accent); background: rgba(201,154,70,0.07); }
-    .copy-btn.copied { color: #3fb950; }
-    .install-note {
-      font-size: 0.82rem;
-      color: var(--muted);
-    }
+/* footer */
+footer{padding:48px 0 72px;border-top:1px solid var(--line)}
+.fgrid{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:28px}
+footer h3{font:700 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+footer ul{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:15.5px}
+footer p{color:var(--muted);font-size:15px;max-width:42ch;margin-top:12px}
+.fine{margin-top:32px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:14.5px}
 
-    /* ── Section generic ── */
-    section {
-      padding: 56px 0;
-      border-top: 1px solid var(--border);
-    }
-    section h2 {
-      font-size: 1.5rem;
-      font-weight: 600;
-      color: var(--ivory);
-      margin-bottom: 20px;
-    }
-    section p { color: var(--muted); margin-bottom: 14px; }
-    section p:last-child { margin-bottom: 0; }
-    section strong { color: var(--text); }
-
-    /* ── What & Why ── */
-    .why-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 16px;
-      margin-top: 28px;
-    }
-    .why-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 22px 20px;
-    }
-    .why-card .icon { font-size: 1.5rem; margin-bottom: 10px; }
-    .why-card h3 {
-      font-size: 1rem;
-      font-weight: 600;
-      color: var(--text);
-      margin-bottom: 8px;
-    }
-    .why-card p { font-size: 0.88rem; color: var(--muted); margin: 0; }
-
-    /* ── Architecture ── */
-    .arch-flow {
-      margin: 28px auto 0;
-      max-width: 600px;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 28px 24px 20px;
-      font-family: "SF Mono", "Fira Code", Menlo, Consolas, monospace;
-      font-size: 0.83rem;
-      color: var(--text);
-      overflow-x: auto;
-    }
-    .arch-flow .flow-row {
-      display: flex;
-      align-items: center;
-      gap: 0;
-      margin-bottom: 0;
-    }
-    .flow-box {
-      border: 1px solid var(--border);
-      border-radius: 5px;
-      padding: 7px 14px;
-      text-align: center;
-      font-size: 0.82rem;
-      line-height: 1.3;
-      white-space: nowrap;
-    }
-    .flow-box.accent-box {
-      border-color: var(--accent);
-      color: var(--accent);
-      background: rgba(201,154,70,0.08);
-    }
-    .flow-box.dim-box {
-      color: var(--muted);
-      border-color: #30363d;
-    }
-    .flow-arrow {
-      padding: 0 8px;
-      color: var(--muted);
-      font-size: 1rem;
-      flex-shrink: 0;
-    }
-    .arch-diagram {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
-    }
-    .arch-row {
-      display: flex;
-      align-items: center;
-      gap: 0;
-    }
-    .arch-label {
-      font-size: 0.75rem;
-      color: var(--muted);
-      margin-top: 12px;
-      text-align: center;
-      font-style: italic;
-    }
-
-    /* ── Links ── */
-    .links-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 12px;
-      margin-top: 24px;
-    }
-    .link-card {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px 18px;
-      text-decoration: none;
-      transition: border-color 0.15s, background 0.15s;
-    }
-    .link-card:hover {
-      border-color: var(--accent-dim);
-      background: rgba(201,154,70,0.05);
-      text-decoration: none;
-    }
-    .link-icon { font-size: 1.3rem; flex-shrink: 0; }
-    .link-label {
-      font-size: 0.9rem;
-      font-weight: 600;
-      color: var(--text);
-    }
-    .link-sub {
-      font-size: 0.78rem;
-      color: var(--muted);
-    }
-
-    /* ── Support ── */
-    .support-list {
-      list-style: none;
-      margin-top: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .support-list li {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      font-size: 0.95rem;
-      color: var(--muted);
-    }
-    .support-list li::before {
-      content: "→";
-      color: var(--accent);
-      flex-shrink: 0;
-      margin-top: 1px;
-    }
-    .support-list a { color: var(--link); }
-
-    /* ── Footer ── */
-    footer {
-      border-top: 1px solid var(--border);
-      padding: 28px 0;
-      text-align: center;
-      font-size: 0.82rem;
-      color: var(--muted);
-    }
-    footer a { color: var(--muted); }
-    footer a:hover { color: var(--text); }
-
-    /* ── Responsive ── */
-    @media (max-width: 600px) {
-      .hero { padding: 48px 0 40px; }
-      .hero-icon { width: 72px; height: 72px; }
-      nav ul { gap: 16px; }
-      .install-wrap code { font-size: 0.78rem; }
-    }
-  </style>
+@media (max-width:860px){
+  .demo{grid-template-columns:1fr}
+  .loop{grid-template-columns:1fr}
+  .loop li,.loop li:first-child,.loop li:last-child{border-radius:0;margin-left:0;margin-top:-1px}
+  .loop li:first-child{border-radius:14px 14px 0 0;margin-top:0}.loop li:last-child{border-radius:0 0 14px 14px}
+  .fgrid{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  body{font-size:16.5px}
+  .wrap{padding:0 18px}
+  .hero{padding:52px 0 48px}
+  .watermark{width:360px;height:360px;right:-150px}
+  section.band{padding:56px 0}
+  .nav a:not(.cta){display:none}
+  .term{flex-direction:column}
+  .links a{flex:1 1 100%;justify-content:center}
+}
+/* motion: transform-only reveals (content is never hidden), all gated on no-preference */
+@media (prefers-reduced-motion:no-preference){
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  @keyframes ring{0%{box-shadow:0 0 0 0 var(--needs-fg)}70%,100%{box-shadow:0 0 0 12px transparent}}
+  @keyframes line{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+  .hero .eyebrow,.hero h1,.hero .dek,.hero .install,.hero .links,.hero .facts{animation:rise .7s var(--ease) backwards}
+  .hero h1{animation-delay:70ms}.hero .dek{animation-delay:140ms}.hero .install{animation-delay:210ms}.hero .links{animation-delay:280ms}.hero .facts{animation-delay:340ms}
+  .js .rv{transform:translateY(18px);transition:transform .6s var(--ease),border-color .2s var(--ease),translate .2s var(--ease),box-shadow .25s var(--ease)}
+  .js .rv.in{transform:none}
+  .js .loop li.park.in{animation:ring 1.6s ease-out .4s 3}
+  .log li:not([hidden]){animation:line .3s var(--ease) backwards}
+  .epic li{animation:rise .4s var(--ease) backwards}.epic li:nth-child(2){animation-delay:60ms}.epic li:nth-child(3){animation-delay:120ms}.epic li:nth-child(4){animation-delay:180ms}
+  .pane{transition:box-shadow .25s var(--ease)}.pane:hover{box-shadow:0 18px 44px var(--shadow)}
+  .links a:active,.nav a:active{transform:scale(.97)}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/icon.svg" width="34" height="34" alt="">Minerva</a>
+    <nav class="nav" aria-label="Primary">
+      <a href="#try">Try it</a><a href="#capabilities">Capabilities</a><a href="#how">How it works</a><a href="docs/">Docs</a><a class="cta" href="#quickstart">Quickstart</a>
+    </nav>
+  </div>
+</header>
 
-<nav>
-  <div class="container inner">
-    <a href="/minerva/" class="nav-brand">
-      <img src="/minerva/assets/icon.svg" alt="Minerva owl icon">
-      Minerva
-    </a>
-    <ul>
-      <li><a href="/minerva/docs/">Docs</a></li>
-      <li><a href="https://github.com/mdostal/minerva">GitHub</a></li>
-      <li><a href="https://github.com/mdostal/minerva/blob/main/VISION.md">Roadmap</a></li>
+<main id="main">
+<section class="hero" id="top">
+  <svg class="watermark" viewBox="0 0 64 64" aria-hidden="true" fill="currentColor"><polygon points="13,29 22,9 30,29"/><polygon points="34,29 42,9 51,29"/><path d="M32,59C19,59 11,48 11,36C11,29 14,24 19,23L45,23C50,24 53,29 53,36C53,48 45,59 32,59Z"/></svg>
+  <div class="wrap">
+    <p class="eyebrow">The Pantheon's planner · free and open source</p>
+    <h1>Turns an idea into a spec and a plan. <em>Headless.</em></h1>
+    <p class="dek">Give Minerva an idea. It runs the planning tool for you, <strong>asks only the questions that need a person</strong>, parks the run on disk and waits, however long that takes. When the answer arrives it picks up where it stopped and ends with an epic of dependency-tracked stories.</p>
+    <div class="install">
+      <div class="label" id="install-label">Install and wire it into your agent</div>
+      <div class="term">
+        <code id="install-cmd"><span class="p">$</span> curl -fsSL https://mdostal.github.io/minerva/install.sh | bash</code>
+        <button class="btn" type="button" id="copy" aria-describedby="install-label">Copy</button>
+      </div>
+      <p class="note">Needs Node 20.19+. The installer adds the <code>minerva</code> CLI and registers its MCP server with Claude Code and Codex CLI if they are on the machine. <a href="#trust">What it changes</a> · <a href="install.sh">read the script</a> first if you like.</p>
+      <span class="sr" id="copy-status" role="status" aria-live="polite"></span>
+    </div>
+    <div class="links">
+      <a class="primary" href="#try">Try a parked run</a>
+      <a href="#quickstart">Quickstart</a>
+      <a href="https://github.com/mdostal/minerva">GitHub</a>
+    </div>
+    <ul class="facts">
+      <li>No daemon: state lives on disk</li>
+      <li>CLI, JSON ABI and MCP server</li>
+      <li>Answer from a person or an agent</li>
     </ul>
   </div>
-</nav>
+</section>
 
-<main>
-  <!-- Hero -->
-  <section class="hero" style="border-top: none;">
-    <div class="container">
-      <img class="hero-icon" src="/minerva/assets/icon.svg" alt="Minerva">
-      <h1>Meet <span>Minerva</span></h1>
-      <p class="tagline">Turns an idea into a spec and a plan, headless.<br>Free &amp; open source.</p>
-
-      <div class="install-wrap">
-        <code id="install-cmd">curl -fsSL https://mdostal.github.io/minerva/install.sh | bash</code>
-        <button class="copy-btn" id="copy-btn" onclick="copyInstall()" aria-label="Copy install command">Copy</button>
+<section class="band" id="try" aria-labelledby="h-try">
+  <div class="wrap">
+    <p class="kicker">Try it</p>
+    <h2 id="h-try">Park a run. Answer later. Watch it resume.</h2>
+    <p class="lede">A sample run for a made-up product, the Paper Kite archive. Minerva has asked one question and stopped. Pick an answer and see what resumes. Nothing here talks to a server.</p>
+    <div class="demo" id="demo">
+      <div class="pane">
+        <header><span>terminal</span><span class="stat" id="stat">Waiting for you</span></header>
+        <ol class="log" id="log" aria-live="polite">
+          <li class="cmd">echo '{"method":"startRun","params":{"idea":"Let people export their archive"}}' | minerva</li>
+          <li class="out">{"result":{"run_id":"3f2a…c91"}}</li>
+          <li class="out">turn 1 · plugin-hive plan · 2 stories drafted</li>
+          <li class="out hl">parked on disk: 1 question for a human. Exiting. No process is left running.</li>
+          <li class="cmd" data-after>minerva resume --run 3f2a…c91 --question q-1 --answer "<span data-answer>…</span>" --channel human</li>
+          <li class="out" data-after>resumed from the saved session · turn 2</li>
+          <li class="out hl" data-after>complete · epic "Archive export" · <span data-count>4</span> stories</li>
+        </ol>
       </div>
-      <p class="install-note">Installs the CLI and wires Minerva into Claude Code &amp; Codex CLI automatically.</p>
-    </div>
-  </section>
-
-  <!-- What & Why -->
-  <section id="why">
-    <div class="container">
-      <h2>What &amp; why</h2>
-      <p>Planning used to mean a human hand-running kickoff and plan in a terminal, <strong>one idea at a time</strong>. Minerva exists to make that step a service you can drive from anywhere — feed it an idea, and it drives the full kickoff+plan loop, surfaces exactly the questions that need a decision, and returns a finished spec.</p>
-      <p>Splitting the planner out of the terminal is what lets you <strong>feed many ideas at once</strong>: each idea gets its own Minerva run and its own decision thread, in parallel, instead of a serial per-idea session.</p>
-
-      <div class="why-grid">
-        <div class="why-card">
-          <div class="icon">⚡</div>
-          <h3>Async &amp; parallelizable</h3>
-          <p>Multiple ideas run concurrently — no terminal babysitting, no serial queue.</p>
+      <div class="pane">
+        <header><span>decision surface</span><span>run 3f2a…c91</span></header>
+        <div class="ask">
+          <h3>Question q-1</h3>
+          <p class="q">Should the archive include draft issues?</p>
+          <div class="choices" role="group" aria-label="Your answer">
+            <button class="btn" type="button" data-pick="Yes, include drafts">Yes, include drafts</button>
+            <button class="btn" type="button" data-pick="No, published only">No, published only</button>
+          </div>
+          <p class="hint" id="hint">Choose an answer to resume the run.</p>
         </div>
-        <div class="why-card">
-          <div class="icon">🔌</div>
-          <h3>Subprocess ABI</h3>
-          <p>JSON-over-stdio, one request in, one response out. No daemon, no port. Any language can call it.</p>
-        </div>
-        <div class="why-card">
-          <div class="icon">🦉</div>
-          <h3>Headless planning</h3>
-          <p>Runs the kickoff + plan loop against an isolated git workspace. Only true human-gate questions escalate.</p>
-        </div>
-        <div class="why-card">
-          <div class="icon">🔄</div>
-          <h3>Swappable drivers</h3>
-          <p>SpawnDriver, SubagentDriver, ForkedHiveDriver — toggle and compare planning strategies at will.</p>
-        </div>
+        <ol class="epic" id="epic" aria-label="Resulting stories">
+          <li><span class="id">S1</span> Export endpoint <span class="dep">no dependencies</span></li>
+          <li data-drafts hidden><span class="id">S2</span> Draft-issue filter <span class="dep">depends on S1</span></li>
+          <li><span class="id" data-n3>S3</span> Download page <span class="dep">depends on S1</span></li>
+          <li><span class="id" data-n4>S4</span> Expiring download link <span class="dep">depends on <span data-n4dep>S3</span></span></li>
+        </ol>
       </div>
     </div>
-  </section>
+  </div>
+</section>
 
-  <!-- Architecture -->
-  <section id="architecture">
-    <div class="container">
-      <h2>Architecture</h2>
-      <p>Minerva runs the <strong>front half</strong> of the Pantheon flow — idea → approved epic + stories. The rest of the pipeline picks it up from there.</p>
+<section class="band" id="capabilities" aria-labelledby="h-cap">
+  <div class="wrap">
+    <p class="kicker">Capabilities</p>
+    <h2 id="h-cap">Everything a planning loop needs, nothing it doesn't.</h2>
+    <p class="lede">Planning used to mean a person running <code>/hive:kickoff</code> and <code>/hive:plan</code> in a terminal, one idea at a time. Minerva makes it a service you can drive from anywhere, many ideas in parallel.</p>
+    <ul class="caps">
+      <li><h3>Parks and resumes</h3><p>When the tool needs an answer, Minerva writes the run to disk and exits. A run only moves when a caller answers, minutes or days later, with <code>resumeOnCause</code> for time or signal waits.</p></li>
+      <li><h3>Drives any tool</h3><p>plugin-hive's kickoff and plan are the default, not a requirement. Anything that fits a small tool descriptor and turn contract works, including a plain shell program.</p></li>
+      <li><h3>CLI, ABI and MCP</h3><p>One JSON envelope in, one out, a fresh process per call. <code>minerva mcp</code> serves the same 16 methods as MCP tools for any agent harness.</p></li>
+      <li><h3>Isolated by run</h3><p>Each run plans in its own git worktree on a branch <code>run/&lt;id&gt;</code>. Parked state can be pushed and resumed on another host from a park bundle.</p></li>
+      <li><h3>Answer from anywhere</h3><p>Stage a whole answer set with <code>minerva answer --answers-file</code>, edit <code>questions.yaml</code> by hand, or let a Pantheon ticket collect answers from any surface.</p></li>
+      <li><h3>Standing answers</h3><p>A defaults file answers the questions you always answer the same way, and still parks on anything it doesn't cover.</p></li>
+      <li><h3>See the whole instance</h3><p><code>minerva report --html</code> prints one offline file: parked runs with their questions and resume commands, stuck runs, disk use, what needs you.</p></li>
+      <li><h3>One-command agent setup</h3><p><code>minerva agent init</code> wires the MCP server into Claude Code and Codex CLI and installs the <code>minerva-plan</code> skill. Safe to re-run.</p></li>
+    </ul>
+    <p class="also">Also shipped: two swappable drivers (<code>spawn</code> by default, <code>forked</code> for the real headless-question protocol), <code>minerva hive-bridge</code> to answer any plugin-hive skill from a ticket, a cleanup ledger (Minerva never deletes a workspace), and terminal-run KPI events.</p>
+  </div>
+</section>
 
-      <div class="arch-flow">
-        <div class="arch-diagram">
-          <div class="arch-row">
-            <div class="flow-box dim-box">idea</div>
-            <div class="flow-arrow">→</div>
-            <div class="flow-box dim-box">Auriga<br><small>routing</small></div>
-            <div class="flow-arrow">→</div>
-            <div class="flow-box accent-box">Minerva<br><small>planner</small></div>
-          </div>
-          <div class="arch-row" style="margin-top:4px;">
-            <div class="flow-arrow" style="opacity:0;padding:0 46px;"></div>
-            <div class="flow-arrow" style="transform:rotate(90deg); padding: 4px 0; color: var(--muted)">↕</div>
-          </div>
-          <div class="arch-row">
-            <div class="flow-box dim-box" style="min-width:110px; text-align:center;">Delphi / Consus<br><small>human decisions</small></div>
-          </div>
-          <div class="arch-row" style="margin-top:4px;">
-            <div style="width:110px;text-align:center">
-              <div class="flow-arrow" style="display:block; transform:none; padding: 4px 0; color:var(--muted)">↓</div>
-            </div>
-          </div>
-          <div class="arch-row">
-            <div class="flow-box accent-box" style="opacity:0.55">approved epic + stories</div>
-            <div class="flow-arrow">→</div>
-            <div class="flow-box dim-box">Vulcan<br><small>provisioning</small></div>
-            <div class="flow-arrow">→</div>
-            <div class="flow-box dim-box">execution<br><small>swarm</small></div>
-          </div>
-        </div>
-        <p class="arch-label">idea → Minerva → approved epic + stories → Auriga / Vulcan</p>
+<section class="band" id="how" aria-labelledby="h-how">
+  <div class="wrap">
+    <p class="kicker">How it works</p>
+    <h2 id="h-how">One turn at a time. State on disk between turns.</h2>
+    <p class="lede">There is no daemon and no background progress. Each call is a fresh process that reads the run from disk, drives one turn and writes it back.</p>
+    <ol class="loop" aria-label="The run loop">
+      <li><b>startRun</b><span>Hand over an idea. Minerva cuts a workspace.</span></li>
+      <li><b>drive a turn</b><span>The planning tool runs headless in that workspace.</span></li>
+      <li class="park"><b>park on disk</b><span>Needs an answer: save the run, exit, hold nothing open.</span></li>
+      <li><b>answer</b><span>A person or agent answers. <code>submitAnswers</code> is the write path.</span></li>
+      <li><b>getOutput</b><span>An epic with dependency-tracked stories.</span></li>
+    </ol>
+    <p class="label fitlabel" id="fit-label">Where it sits in the Pantheon</p>
+    <ol class="fit" aria-labelledby="fit-label">
+      <li><b>Auriga</b><span>routes the idea in</span></li>
+      <li class="me"><b>Minerva</b><span>runs the idea-to-plan loop</span></li>
+      <li><b>Delphi / Consus</b><span>a human answers questions</span></li>
+      <li><b>Vulcan</b><span>provisions the repo</span></li>
+      <li><b>Swarm</b><span>execute, review, test, ship</span></li>
+    </ol>
+    <p class="note">None of the others is needed to run Minerva. They are what it plugs into.</p>
+  </div>
+</section>
+
+<section class="band" id="quickstart" aria-labelledby="h-qs">
+  <div class="wrap">
+    <p class="kicker">Quickstart</p>
+    <h2 id="h-qs">Running in a minute.</h2>
+    <div class="tabs" id="tabs">
+      <div role="tablist" aria-label="Setup method">
+        <button role="tab" id="t-agent" aria-controls="p-agent" aria-selected="true" type="button">Agent (one command)</button>
+        <button role="tab" id="t-mcp" aria-controls="p-mcp" aria-selected="false" type="button" tabindex="-1">MCP</button>
+        <button role="tab" id="t-cli" aria-controls="p-cli" aria-selected="false" type="button" tabindex="-1">CLI</button>
+      </div>
+      <div class="panel" role="tabpanel" id="p-agent" aria-labelledby="t-agent">
+        <h3>Wire it into the agents you already use</h3>
+        <p>Installs the CLI, then registers the MCP server with every harness it finds and adds the usage skill.</p>
+        <pre class="code">curl -fsSL https://mdostal.github.io/minerva/install.sh | bash
+minerva agent status     # what is wired, changes nothing
+minerva agent init       # re-run any time, it is idempotent</pre>
+      </div>
+      <div class="panel" role="tabpanel" id="p-mcp" aria-labelledby="t-mcp">
+        <h3>Add the MCP server by hand</h3>
+        <p>A stdio server, started per connection. Your agent gets <code>startRun</code>, <code>getQuestions</code>, <code>submitAnswers</code>, <code>getOutput</code> and the rest as native tools.</p>
+        <pre class="code">claude mcp add minerva -- minerva mcp
+codex mcp add minerva -- minerva mcp</pre>
+      </div>
+      <div class="panel" role="tabpanel" id="p-cli" aria-labelledby="t-cli">
+        <h3>Drive it as a subprocess</h3>
+        <p>One JSON request on stdin, one response on stdout, exit 0 for a result and 1 for an error.</p>
+        <pre class="code">echo '{"method":"startRun","params":{"idea":"add SSO to the billing app"}}' | minerva
+minerva pending                       # runs waiting on an answer
+minerva answer --run RUN_ID --question q-1 --channel human --answer 'Use SQLite'
+minerva submit --run RUN_ID           # resume with the whole answer set
+minerva report --html > report.html   # see the whole instance</pre>
       </div>
     </div>
-  </section>
-
-  <!-- Links -->
-  <section id="links">
-    <div class="container">
-      <h2>Explore</h2>
-      <div class="links-grid">
-        <a class="link-card" href="/minerva/docs/">
-          <div class="link-icon">📖</div>
-          <div>
-            <div class="link-label">Documentation</div>
-            <div class="link-sub">Full reference &amp; guides</div>
-          </div>
-        </a>
-        <a class="link-card" href="https://github.com/mdostal/minerva">
-          <div class="link-icon">⭐</div>
-          <div>
-            <div class="link-label">GitHub</div>
-            <div class="link-sub">Source, issues, PRs</div>
-          </div>
-        </a>
-        <a class="link-card" href="https://github.com/mdostal/minerva/blob/main/VISION.md">
-          <div class="link-icon">🗺️</div>
-          <div>
-            <div class="link-label">Roadmap</div>
-            <div class="link-sub">Where Minerva is going</div>
-          </div>
-        </a>
-        <a class="link-card" href="https://github.com/mdostal/pantheon-v2">
-          <div class="link-icon">🏛️</div>
-          <div>
-            <div class="link-label">Pantheon</div>
-            <div class="link-sub">The host platform</div>
-          </div>
-        </a>
-      </div>
-    </div>
-  </section>
-
-  <!-- Support -->
-  <section id="support">
-    <div class="container">
-      <h2>Support this project</h2>
-      <p>Free and open source, always. A few ways to help — or just say hi:</p>
-      <ul class="support-list">
-        <li><strong>Use it, star it, file an issue.</strong> Honestly the best support an open-source project can get. <a href="https://github.com/mdostal/minerva">→ GitHub</a></li>
-        <li><strong>Hire me.</strong> I do fractional-CTO and consulting work — fixing and scaling tech stacks. <a href="https://mdostal.com/contact">→ mdostal.com/contact</a></li>
-        <li><a href="https://www.buymeacoffee.com/mdostal"><strong>Buy me a coffee</strong></a> if it saved you time.</li>
-        <li><strong>More tools like this</strong> → <a href="https://tools.mdostal.com">tools.mdostal.com</a></li>
-        <li><strong>Life outside the terminal</strong> → <a href="https://life.mdostal.com">life.mdostal.com</a></li>
-        <li><strong>What we're building at Firefly Events</strong> — event discovery, 8,000+ events/day from 7+ sources → <a href="https://ff.events">ff.events</a></li>
+    <div class="trust" id="trust">
+      <h3>What the installer changes</h3>
+      <ul>
+        <li>Runs <code>npm install --global</code> for <code>pantheon-minerva</code> from GitHub, then <code>minerva agent init</code>.</li>
+        <li>Registers the MCP server with Claude Code and Codex CLI if present, and copies the <code>minerva-plan</code> skill to <code>~/.claude/skills/</code>.</li>
+        <li>Keeps run state under <code>~/.minerva</code> (<code>MINERVA_HOME</code>). The whole script is short and public: <a href="install.sh">install.sh</a>.</li>
+        <li>Undo: <code>npm uninstall --global pantheon-minerva</code> and remove the <code>minerva</code> entry from your harness's MCP list.</li>
       </ul>
-      <p style="margin-top:16px;">Always up for a conversation if any of it's useful to you.</p>
     </div>
-  </section>
+  </div>
+</section>
 </main>
 
 <footer>
-  <div class="container">
-    Built by <a href="https://mdostal.com">Mathew Dostal</a> — fractional CTO, Dostal Technology.
-    &nbsp;·&nbsp;
-    <a href="https://github.com/mdostal/minerva/blob/main/LICENSE">MIT License</a>
-    &nbsp;·&nbsp;
-    <a href="https://github.com/mdostal/minerva">GitHub</a>
+  <div class="wrap">
+    <div class="fgrid">
+      <div>
+        <a class="brand" href="#top"><img src="assets/icon.svg" width="34" height="34" alt="">Minerva</a>
+        <p>Named for the Roman goddess of wisdom and strategic planning. Free and open source, always.</p>
+      </div>
+      <div>
+        <h3>Learn</h3>
+        <ul>
+          <li><a href="docs/">Documentation</a></li>
+          <li><a href="docs/quickstart/">Quickstart reference</a></li>
+          <li><a href="docs/mcp-server/">MCP server</a></li>
+          <li><a href="docs/abi-reference/">ABI reference</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Project</h3>
+        <ul>
+          <li><a href="https://github.com/mdostal/minerva">GitHub</a></li>
+          <li><a href="https://github.com/mdostal/minerva/blob/main/VISION.md">Vision</a></li>
+          <li><a href="https://github.com/mdostal/minerva/blob/main/CHANGELOG.md">Changelog</a></li>
+          <li><a href="install.sh">install.sh</a></li>
+        </ul>
+      </div>
+    </div>
+    <p class="fine">MIT licensed. Built by <a href="https://mdostal.com">Mathew Dostal</a>, fractional CTO, Dostal Technology.</p>
   </div>
 </footer>
 
 <script>
-  function copyInstall() {
-    const cmd = document.getElementById('install-cmd').textContent;
-    const btn = document.getElementById('copy-btn');
-    navigator.clipboard.writeText(cmd).then(() => {
-      btn.textContent = 'Copied!';
-      btn.classList.add('copied');
-      setTimeout(() => {
-        btn.textContent = 'Copy';
-        btn.classList.remove('copied');
-      }, 2000);
-    }).catch(() => {
-      btn.textContent = 'Copy';
-    });
-  }
-</script>
+(function(){
+  document.documentElement.classList.add("js");
+  var reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  // copy the install command
+  var copy=document.getElementById("copy"),status=document.getElementById("copy-status");
+  var cmd="curl -fsSL https://mdostal.github.io/minerva/install.sh | bash";
+  copy.addEventListener("click",function(){
+    var done=function(ok){copy.textContent=ok?"Copied":"Press Ctrl+C";copy.classList.toggle("is-done",ok);status.textContent=ok?"Install command copied to the clipboard":"Select the command and copy it";setTimeout(function(){copy.textContent="Copy";copy.classList.remove("is-done");status.textContent=""},1800)};
+    if(navigator.clipboard){navigator.clipboard.writeText(cmd).then(function(){done(true)},function(){done(false)})}else{done(false)}
+  });
+
+
+  // reveal on scroll (transform only; content is never hidden)
+  if(!reduce&&"IntersectionObserver" in window){
+    var items=[].slice.call(document.querySelectorAll(".caps li,.loop li,.fit li,.pane,.trust,.tabs,.also"));
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}})},{rootMargin:"0px 0px -8% 0px"});
+    items.forEach(function(el,i){el.classList.add("rv");el.style.transitionDelay=(i%4)*60+"ms";io.observe(el)});
+  }
+
+  // tabs
+  var tabs=[].slice.call(document.querySelectorAll("[role=tab]")),panels=tabs.map(function(t){return document.getElementById(t.getAttribute("aria-controls"))});
+  function show(i,focus){tabs.forEach(function(t,j){var on=i===j;t.setAttribute("aria-selected",on);t.tabIndex=on?0:-1;panels[j].hidden=!on});if(focus)tabs[i].focus()}
+  tabs.forEach(function(t,i){
+    t.addEventListener("click",function(){show(i)});
+    t.addEventListener("keydown",function(e){var n=tabs.length;if(e.key==="ArrowRight"){show((i+1)%n,true);e.preventDefault()}else if(e.key==="ArrowLeft"){show((i+n-1)%n,true);e.preventDefault()}else if(e.key==="Home"){show(0,true);e.preventDefault()}else if(e.key==="End"){show(n-1,true);e.preventDefault()}});
+  });
+  show(0);
+
+  // park-and-resume demo
+  var after=[].slice.call(document.querySelectorAll("#log [data-after]")),stat=document.getElementById("stat"),hint=document.getElementById("hint"),
+      ans=document.querySelector("[data-answer]"),count=document.querySelector("[data-count]"),drafts=document.querySelector("[data-drafts]"),
+      epic=document.getElementById("epic"),n3=document.querySelector("[data-n3]"),n4=document.querySelector("[data-n4]"),n4dep=document.querySelector("[data-n4dep]"),
+      picks=[].slice.call(document.querySelectorAll("[data-pick]")),timers=[];
+  function reset(){timers.forEach(clearTimeout);timers=[];after.forEach(function(li){li.hidden=true});stat.textContent="Waiting for you";stat.className="stat";epic.hidden=true;drafts.hidden=true;n3.textContent="S2";n4.textContent="S3";n4dep.textContent="S2";count.textContent="3";}
+  reset();count.textContent="4";
+  picks.forEach(function(b){b.addEventListener("click",function(){
+    var withDrafts=b.getAttribute("data-pick").indexOf("Yes")===0;
+    picks.forEach(function(x){x.setAttribute("aria-pressed",x===b)});
+    reset();
+    ans.textContent=b.getAttribute("data-pick");
+    drafts.hidden=!withDrafts;
+    if(withDrafts){n3.textContent="S3";n4.textContent="S4";n4dep.textContent="S3";count.textContent="4"}else{count.textContent="3"}
+    hint.textContent="Resuming run 3f2a…c91 from disk…";
+    after.forEach(function(li,i){timers.push(setTimeout(function(){li.hidden=false;if(i===after.length-1){stat.textContent="Complete";stat.className="stat done";epic.hidden=false;hint.textContent=withDrafts?"Drafts included: a filter story was added and later stories renumbered.":"Published only: no filter story was needed."}},reduce?0:(i+1)*450))});
+  })});
+})();
+</script>
 </body>
 </html>

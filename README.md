@@ -39,7 +39,7 @@ safe to re-run any time (e.g. after installing a new harness). `minerva agent st
 currently wired without changing anything. `--harness claude` / `--harness codex` narrows either
 subcommand to just one harness.
 
-Minerva has no UI of its own — this is the "top and forward" entry point for any agent or harness
+Minerva has no interactive UI of its own (the one thing it renders is the read-only `minerva report --html` file, described below) — this is the "top and forward" entry point for any agent or harness
 that needs to drive it. No MCP-aware caller? Skip straight to the [Quickstart](#quickstart) below;
 the identical 8 methods are also a plain JSON-over-stdio subprocess ABI.
 
@@ -253,7 +253,7 @@ home and prints the whole instance in one view, without a network connection or 
 ```bash
 minerva report                       # human view
 minerva report --output json         # the same facts as one JSON object
-minerva report --html > report.html  # single self-contained HTML file
+minerva report --html > report.html  # single self-contained HTML file: a verdict, then parked and stuck runs, disk, instance
 ```
 
 The report is strictly read-only: it never writes, moves or deletes anything, and doesn't create

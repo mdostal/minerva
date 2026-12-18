@@ -20,7 +20,7 @@ import {
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { buildReport, renderHtml, renderText, type MinervaReport } from "./report.ts";
+import { buildReport, formatAge, renderHtml, renderText, type MinervaReport } from "./report.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const BIN = join(__dirname, "..", "bin", "minerva.ts");
@@ -39,6 +39,14 @@ interface FixtureRun {
   transcriptTurns?: number;
   ledger?: boolean;
   driver?: string;
+}
+
+// The HTML report is a file you hand to someone, so it must load nothing: no script, no external
+// resource. Plain <a href> links to the docs are fine, they only fetch when clicked.
+function assertHtmlLoadsNothing(html: string): void {
+  assert.doesNotMatch(html, /<script|<iframe|<link[^>]+rel=["']?(stylesheet|preload|prefetch)|@import|\ssrc=["']?https?:|url\(\s*["']?https?:/i);
+  const withoutLinks = html.replace(/href="https?:\/\/[^"]*"/g, "");
+  assert.doesNotMatch(withoutLinks, /https?:\/\//, "the only http(s) URLs allowed are <a href> links");
 }
 
 function uuid(n: number): string {
@@ -290,7 +298,7 @@ test("CLI: every output mode completes offline, writes nothing, and JSON carries
     }
     assert.match(html.stdout, /^<!doctype html>/);
     assert.ok(html.stdout.includes(uuid(21)));
-    assert.doesNotMatch(html.stdout, /<script|https?:\/\//);
+    assertHtmlLoadsNothing(html.stdout);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
@@ -317,4 +325,53 @@ test("renderers escape run-supplied text", () => {
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
+});
+
+test("HTML report: leads with a verdict, puts what needs a person first and explains its terms", () => {
+  const home = makeHome([
+    { id: uuid(40), status: "waiting_on_human", createdHoursAgo: 30, touchedHoursAgo: 29, questions: [PARKED_Q] },
+    { id: uuid(41), status: "in_progress", createdHoursAgo: 50, touchedHoursAgo: 40 },
+    { id: uuid(42), status: "complete", createdHoursAgo: 60, touchedHoursAgo: 59 },
+  ]);
+  try {
+    const html = renderHtml(withHome(home, () => buildReport()));
+    assertHtmlLoadsNothing(html);
+    assert.match(html, /<meta name="viewport"/);
+    assert.match(html, /<main id="main">/);
+    assert.match(html, /<nav class="sections" aria-label="Report sections">/);
+    assert.match(html, /<h2 id="h-verdict">1 run waiting for your answer, 1 stuck<\/h2>/);
+    assert.ok(html.indexOf('id="parked"') < html.indexOf('id="instance"'), "parked runs come before instance metadata");
+    assert.ok(html.indexOf('id="stuck"') < html.indexOf('id="disk"'));
+    assert.match(html, /<th scope="col">State<\/th>/);
+    assert.match(html, /prefers-color-scheme:dark/);
+    assert.match(html, /prefers-reduced-motion:reduce/);
+    // Status is never colour alone: the word is next to the icon.
+    assert.match(html, /<svg[^>]*aria-hidden="true"[^>]*>[^]*?<\/svg>Waiting for you/);
+    assert.ok(html.includes("Click the command once to select all of it"));
+    assert.ok(html.includes(PARKED_Q.text));
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("HTML report: an instance with nothing to do says so and keeps empty states explanatory", () => {
+  const home = makeHome([{ id: uuid(50), status: "complete", createdHoursAgo: 5, touchedHoursAgo: 4, ledger: true }]);
+  try {
+    const html = renderHtml(withHome(home, () => buildReport()));
+    assert.match(html, /All clear: nothing needs you/);
+    assert.match(html, /Nothing is waiting for an answer\./);
+    assert.match(html, /No run looks abandoned\./);
+    assert.match(html, /v-ok/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("formatAge: hours under two days, then days", () => {
+  assert.equal(formatAge(0.4), "under 1h");
+  assert.equal(formatAge(9), "9h");
+  assert.equal(formatAge(47.6), "48h");
+  assert.equal(formatAge(52), "2d 4h");
+  assert.equal(formatAge(72), "3d");
+  assert.equal(formatAge(Number.NaN), "unknown");
 });

@@ -10,6 +10,9 @@ repo_url: https://github.com/mdostal/minerva
 docs_dir: mkdocs_docs
 site_dir: site
 
+extra_css:
+  - stylesheets/brand.css
+
 theme:
   name: material
   logo: assets/icon.svg
@@ -17,15 +20,15 @@ theme:
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: indigo
-      accent: indigo
+      primary: custom
+      accent: custom
       toggle:
         icon: material/brightness-7
         name: Switch to dark mode
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: indigo
-      accent: indigo
+      primary: custom
+      accent: custom
       toggle:
         icon: material/brightness-4
         name: Switch to light mode

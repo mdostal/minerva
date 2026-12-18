@@ -574,7 +574,7 @@ npx tsx bin/minerva.ts metrics
     "skipped_records": 0,
     "overall": {
       "runs": 3,
-      "by_status": {"in_progress": 0, "waiting_on_human": 1, "complete": 2, "aborted": 0},
+      "by_status": {"in_progress": 0, "waiting_on_human": 1, "stalled": 0, "complete": 2, "aborted": 0},
       "completion_rate": 1,
       "turns": {"median": 3, "p90": 5},
       "escalations": {"median": 1, "p90": 1},

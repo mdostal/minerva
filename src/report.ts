@@ -15,12 +15,13 @@ import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { currentPark } from "./staged-input.ts";
-import { minervaHome, parseTranscript, runDir, transcriptPath, type RunRecord, type RunStatus } from "./run-manager.ts";
+import { minervaHome, parseTranscript, runDir, transcriptPath, type RunRecord, type RunStatus, type Stall } from "./run-manager.ts";
+import { isSafeDefaultClassification } from "./escalation-classification.ts";
 
 export const REPORT_FORMAT_VERSION = 1;
 export const DEFAULT_STALE_HOURS = 6;
 
-const STATUSES: RunStatus[] = ["in_progress", "waiting_on_human", "complete", "aborted"];
+const STATUSES: RunStatus[] = ["in_progress", "waiting_on_human", "stalled", "complete", "aborted"];
 
 export interface ReportOptions {
   // A run claiming `in_progress` whose run directory has not been touched for this long is
@@ -41,6 +42,9 @@ export interface ResumeHint {
   // How the next turn would continue: the driver session, a transcript replay, or neither.
   continues_from: "session" | "replay" | "none";
   command: string | null;
+  // Suspect parks only (PANT-2968): the command that withdraws the open "question" when it is not
+  // one, instead of answering it.
+  retract_command?: string;
 }
 
 export interface ReportQuestion {
@@ -49,6 +53,13 @@ export interface ReportQuestion {
   channel: string;
   required: boolean | null;
   escalated_at: string | null;
+  confidence: number | null;
+  // "passthrough": the text is a turn's raw output that was never parsed as a question
+  // (PANT-2968). Null on records written before the field existed and on envelope questions.
+  extraction: "parsed" | "passthrough" | null;
+  // True for a passthrough, and for an older record carrying the zero-confidence safe-default
+  // classification, which is how a passthrough looked before `extraction` was recorded.
+  suspect: boolean;
 }
 
 export interface ReportRun {
@@ -75,6 +86,11 @@ export interface ReportRun {
   park_bundle: string | null;
   open_questions: ReportQuestion[];
   resume: ResumeHint;
+  // waiting_on_human with open questions that are ALL suspect (PANT-2968): the run may be parked
+  // on text that asks nothing. Listed under suspect_parks, not parked.
+  suspect_park: boolean;
+  // Why a stalled run is stalled; null for every other status.
+  stall: Stall | null;
   // Present only when effective_status is "stuck": why the report concluded that.
   stuck_reason?: string;
 }
@@ -114,7 +130,13 @@ export interface MinervaReport {
     newest_created_at: string | null;
     unreadable: UnreadableRun[];
   };
+  // waiting_on_human runs, except suspect parks.
   parked: ReportRun[];
+  // waiting_on_human runs whose every open question is suspect (PANT-2968). Kept apart from
+  // `parked` so a run parked on "Idle, no new task" is not listed beside a real question.
+  suspect_parks: ReportRun[];
+  // Runs whose last turn asked nothing and did not finish, or whose question was retracted.
+  stalled: ReportRun[];
   stuck: ReportRun[];
   disk: {
     workspaces_on_disk: number;
@@ -131,6 +153,8 @@ export interface MinervaReport {
   attention: {
     unanswered_questions: number;
     parked_runs: number;
+    suspect_parks: number;
+    stalled_runs: number;
     stuck_runs: number;
     // Non-terminal runs with no driver session and no transcript to replay: nothing can resume them.
     sessionless_runs: string[];
@@ -246,11 +270,15 @@ function resumeHint(record: RunRecord, effective: ReportRun["effective_status"],
     const command = open.length === 1
       ? `minerva resume ${target} --question ${q.id} --answer "<answer>" --channel ${q.channel}`
       : `minerva answer --run ${record.run_id} --question <id> --answer "<answer>" (once per question), then minerva submit ${target}`;
-    return { kind: "answer", continues_from: continuesFrom, command };
+    const hint: ResumeHint = { kind: "answer", continues_from: continuesFrom, command };
+    if (open.every((o) => o.suspect)) {
+      hint.retract_command = `minerva retract --run ${record.run_id} --question ${q.id} --reason "<why this is not a question>"`;
+    }
+    return hint;
   }
-  if (effective === "stuck" || record.status === "waiting_on_human") {
-    // Stuck in_progress, or parked with nothing left to answer: no command advances it safely;
-    // the honest next step is to inspect and abort.
+  if (effective === "stuck" || record.status === "waiting_on_human" || record.status === "stalled") {
+    // Stuck in_progress, parked with nothing left to answer, or stalled on a turn that asked
+    // nothing: no command advances it safely; the honest next step is to inspect and abort.
     return {
       kind: "resume-stuck",
       continues_from: continuesFrom,
@@ -301,6 +329,11 @@ export function buildReport(options: ReportOptions = {}): MinervaReport {
         channel: q.channel,
         required: q.required ?? null,
         escalated_at: q.escalated_at ?? null,
+        confidence: typeof q.confidence === "number" ? q.confidence : null,
+        extraction: q.extraction ?? null,
+        suspect:
+          q.extraction === "passthrough" ||
+          (q.extraction === undefined && typeof q.confidence === "number" && typeof q.reason === "string" && isSafeDefaultClassification(q)),
       }));
     const stuck = record.status === "in_progress" && idleMs > staleHours * 3_600_000;
     const effective: ReportRun["effective_status"] = stuck ? "stuck" : record.status;
@@ -329,6 +362,8 @@ export function buildReport(options: ReportOptions = {}): MinervaReport {
       park_bundle: bundle,
       open_questions: open,
       resume: resumeHint(record, effective, turns, open, bundle),
+      suspect_park: record.status === "waiting_on_human" && open.length > 0 && open.every((q) => q.suspect),
+      stall: record.status === "stalled" ? (record.stall ?? null) : null,
     };
     if (stuck) {
       run.stuck_reason =
@@ -348,7 +383,9 @@ export function buildReport(options: ReportOptions = {}): MinervaReport {
   const newest = runs.map((r) => r.created_at).filter(Boolean).sort().at(-1) ?? null;
   const distinct = (values: (string | null)[]) => [...new Set(values.filter((v): v is string => !!v))].sort();
 
-  const parked = runs.filter((r) => r.status === "waiting_on_human");
+  const parked = runs.filter((r) => r.status === "waiting_on_human" && !r.suspect_park);
+  const suspectParks = runs.filter((r) => r.suspect_park);
+  const stalled = runs.filter((r) => r.status === "stalled");
   const stuck = runs.filter((r) => r.effective_status === "stuck");
   const onDisk = runs.filter((r) => r.workspace_on_disk);
   const bytes = options.skipBytes ? null : onDisk.reduce((sum, r) => sum + (r.workspace_bytes ?? 0), 0);
@@ -382,6 +419,8 @@ export function buildReport(options: ReportOptions = {}): MinervaReport {
       unreadable,
     },
     parked,
+    suspect_parks: suspectParks,
+    stalled,
     stuck,
     disk: {
       workspaces_on_disk: onDisk.length,
@@ -395,6 +434,8 @@ export function buildReport(options: ReportOptions = {}): MinervaReport {
     attention: {
       unanswered_questions: parked.reduce((n, r) => n + r.open_questions.length, 0),
       parked_runs: parked.length,
+      suspect_parks: suspectParks.length,
+      stalled_runs: stalled.length,
       stuck_runs: stuck.length,
       sessionless_runs: sessionless,
       unreadable_runs: unreadable.length,
@@ -437,7 +478,7 @@ export function renderText(r: MinervaReport): string {
   push();
   push(`Runs (${r.runs.total}${r.runs.newest_created_at ? `, newest created ${r.runs.newest_created_at}` : ""})`);
   const eff = r.runs.by_effective_status;
-  push(`  complete ${eff.complete}   aborted ${eff.aborted}   waiting_on_human ${eff.waiting_on_human}   in_progress ${eff.in_progress}   stuck ${eff.stuck}`);
+  push(`  complete ${eff.complete}   aborted ${eff.aborted}   waiting_on_human ${eff.waiting_on_human}   in_progress ${eff.in_progress}   stuck ${eff.stuck}   stalled ${eff.stalled}`);
   if (r.runs.unreadable.length > 0) {
     push(`  unreadable records: ${r.runs.unreadable.length}`);
     for (const u of r.runs.unreadable) push(`    ${u.run_id}  ${oneLine(u.error, 100)}`);
@@ -451,6 +492,23 @@ export function renderText(r: MinervaReport): string {
     for (const q of run.open_questions) push(`    ? [${q.id}, ${q.channel}] ${oneLine(q.text)}`);
     push(`    resumes from: ${run.resume.continues_from}`);
     push(`    to resume:    ${run.resume.command ?? "nothing can resume this run (no session, no transcript)"}`);
+  }
+  push();
+  push(`Suspect parks (${r.suspect_parks.length}) — parked on turn output that was never parsed as a question`);
+  if (r.suspect_parks.length === 0) push("  none");
+  for (const run of r.suspect_parks) {
+    push(`  ${run.run_id}  age ${run.age_hours}h  turns ${run.transcript_turns}  driver ${run.driver ?? "unknown"}`);
+    for (const q of run.open_questions) push(`    ?? [${q.id}, ${q.channel}, confidence ${q.confidence ?? "unknown"}] ${oneLine(q.text)}`);
+    push(`    if it is not a question: ${run.resume.retract_command ?? "nothing to retract"}`);
+    push(`    if it is, answer it:     ${run.resume.command ?? "nothing can resume this run (no session, no transcript)"}`);
+  }
+  push();
+  push(`Stalled runs (${r.stalled.length}) — last turn asked nothing and did not finish`);
+  if (r.stalled.length === 0) push("  none");
+  for (const run of r.stalled) {
+    push(`  ${run.run_id}  idle ${run.idle_hours}h  turns ${run.transcript_turns}  driver ${run.driver ?? "unknown"}`);
+    push(`    why: ${run.stall ? `${run.stall.kind}: ${oneLine(run.stall.text)}` : "no stall reason recorded"}`);
+    push(`    next: ${run.resume.command}`);
   }
   push();
   push(`Stuck runs (${r.stuck.length}) — status in_progress, idle > ${r.stale_threshold_hours}h`);
@@ -473,6 +531,8 @@ export function renderText(r: MinervaReport): string {
   const a = r.attention;
   const items = [
     a.unanswered_questions > 0 && `${a.unanswered_questions} unanswered question(s) across ${a.parked_runs} parked run(s)`,
+    a.suspect_parks > 0 && `${a.suspect_parks} suspect park(s): parked on text that may not be a question`,
+    a.stalled_runs > 0 && `${a.stalled_runs} stalled run(s)`,
     a.stuck_runs > 0 && `${a.stuck_runs} stuck run(s)`,
     a.sessionless_runs.length > 0 && `${a.sessionless_runs.length} open run(s) with no session and no transcript: ${a.sessionless_runs.join(", ")}`,
     a.unreadable_runs > 0 && `${a.unreadable_runs} unreadable run record(s)`,
@@ -654,6 +714,8 @@ export function renderHtml(r: MinervaReport): string {
   // What needs a person, most urgent first. Informational items never change the verdict.
   const flags: { tone: Tone; label: string; text: string; href: string; urgent: boolean }[] = [];
   if (r.parked.length > 0) flags.push({ tone: "needs", label: "Needs your answer", text: `${plural(r.parked.length, "parked run")} with ${plural(questions, "open question")}`, href: "#parked", urgent: true });
+  if (r.suspect_parks.length > 0) flags.push({ tone: "needs", label: "Suspect park", text: `${plural(r.suspect_parks.length, "run")} parked on text that may not be a question`, href: "#suspect", urgent: true });
+  if (r.stalled.length > 0) flags.push({ tone: "stuck", label: "Stalled", text: `${plural(r.stalled.length, "run")} stopped without asking anything`, href: "#stalled", urgent: true });
   if (r.stuck.length > 0) flags.push({ tone: "stuck", label: "Stuck", text: `${plural(r.stuck.length, "run")} stopped mid-turn`, href: "#stuck", urgent: true });
   if (a.sessionless_runs.length > 0) flags.push({ tone: "stuck", label: "Can't resume", text: `${plural(a.sessionless_runs.length, "open run")} with no session and no transcript`, href: "#runs", urgent: true });
   if (a.unreadable_runs > 0) flags.push({ tone: "stuck", label: "Unreadable", text: `${plural(a.unreadable_runs, "run record")} could not be read`, href: "#runs", urgent: true });
@@ -701,6 +763,45 @@ ${facts(run)}<p class="hint">Continues from ${RESUMES_FROM[run.resume.continues_
           )
           .join("\n")}</ol>`;
 
+  const suspectCards =
+    r.suspect_parks.length === 0
+      ? `<p class="empty">No suspect park. A park is suspect when the text it waits on is a turn's raw output that was never parsed as a question.</p>`
+      : `<ol class="cards">${r.suspect_parks
+          .map((run) =>
+            runCard(
+              run,
+              `<ul class="q">${run.open_questions.map((q) => `<li><span class="qid">${esc(q.id)} · ${esc(q.channel)} · confidence ${esc(q.confidence ?? "unknown")}</span>${esc(q.text)}</li>`).join("")}</ul>
+<p class="why">This text was not parsed as a question. Read it: if it asks nothing, retract it; if it does, answer it.</p>
+${command("If it is not a question", run.resume.retract_command ?? null, "no command applies")}
+${command("If it is, answer it", run.resume.command, "nothing can resume this run (no session and no transcript)")}
+${facts(run)}<p class="hint">${esc(plural(run.transcript_turns, "turn"))} so far.</p>`,
+              "needs",
+              "Suspect park",
+              "parked",
+              formatAge(run.age_hours),
+            ),
+          )
+          .join("\n")}</ol>`;
+
+  const stalledCards =
+    r.stalled.length === 0
+      ? `<p class="empty">No stalled run. A run stalls when its last turn asked nothing and did not finish the work.</p>`
+      : `<ol class="cards">${r.stalled
+          .map((run) =>
+            runCard(
+              run,
+              `<p class="why">${esc(run.stall ? `${run.stall.kind === "retracted" ? "Its question was retracted" : "Its last turn asked nothing"}: ${oneLine(run.stall.text, 200)}` : "No stall reason is recorded.")}</p>
+${command("To close it", run.resume.command, "no command applies")}
+<p class="hint"><strong>What this does:</strong> marks the run aborted and records a cleanup entry. The workspace stays on disk; Minerva never deletes it. Aborting cannot be undone.</p>
+${facts(run)}`,
+              "stuck",
+              "Stalled",
+              "idle",
+              formatAge(run.idle_hours),
+            ),
+          )
+          .join("\n")}</ol>`;
+
   const stuckCards =
     r.stuck.length === 0
       ? `<p class="empty">No run looks abandoned. A run counts as stuck when it says in_progress but nothing has changed for over ${esc(r.stale_threshold_hours)}h.</p>`
@@ -722,6 +823,7 @@ ${facts(run)}<p class="hint">Last touched ${esc(utcStamp(run.last_touched_at))}.
 
   const statusRows: { tone: Tone; label: string; count: number; means: string }[] = [
     { tone: "needs", label: "Waiting on a human", count: eff.waiting_on_human, means: "Parked on a question. Answer it and the run resumes." },
+    { tone: "stuck", label: "Stalled", count: eff.stalled, means: "Last turn asked nothing and did not finish. Nothing is waiting on anyone; inspect and close it." },
     { tone: "stuck", label: "Stuck", count: eff.stuck, means: `Says in_progress but untouched for over ${r.stale_threshold_hours}h; its driver likely died.` },
     { tone: "progress", label: "Running", count: eff.in_progress, means: "A driver is working on a turn right now." },
     { tone: "ok", label: "Complete", count: eff.complete, means: "Finished with an epic and stories." },
@@ -757,10 +859,14 @@ ${facts(run)}<p class="hint">Last touched ${esc(utcStamp(run.last_touched_at))}.
 </header>
 <div class="wrap">
 <section class="verdict v-${vTone}" aria-labelledby="h-verdict"><h2 id="h-verdict">${esc(verdictTitle)}</h2><p>${esc(verdictLede)}</p>${flagList}</section>
-<nav class="sections" aria-label="Report sections"><a href="#parked">Waiting on you <span>${r.parked.length}</span></a><a href="#stuck">Stuck <span>${r.stuck.length}</span></a><a href="#runs">Runs <span>${r.runs.total}</span></a><a href="#disk">Disk</a><a href="#instance">Instance</a><a href="#terms">Terms</a></nav>
+<nav class="sections" aria-label="Report sections"><a href="#parked">Waiting on you <span>${r.parked.length}</span></a><a href="#suspect">Suspect <span>${r.suspect_parks.length}</span></a><a href="#stalled">Stalled <span>${r.stalled.length}</span></a><a href="#stuck">Stuck <span>${r.stuck.length}</span></a><a href="#runs">Runs <span>${r.runs.total}</span></a><a href="#disk">Disk</a><a href="#instance">Instance</a><a href="#terms">Terms</a></nav>
 <main id="main">
 <section id="parked" aria-labelledby="h-parked"><h2 class="h" id="h-parked">Waiting on you (${r.parked.length})</h2><p class="lede">Runs parked on a question. Answer one and Minerva picks the run up from disk, minutes or days later.</p>
 ${parkedCards}</section>
+<section id="suspect" aria-labelledby="h-suspect"><h2 class="h" id="h-suspect">Suspect parks (${r.suspect_parks.length})</h2><p class="lede">Runs parked on text that was never parsed as a question. They may be waiting on nothing.</p>
+${suspectCards}</section>
+<section id="stalled" aria-labelledby="h-stalled"><h2 class="h" id="h-stalled">Stalled (${r.stalled.length})</h2><p class="lede">Runs that stopped without asking anything and without finishing.</p>
+${stalledCards}</section>
 <section id="stuck" aria-labelledby="h-stuck"><h2 class="h" id="h-stuck">Stuck (${r.stuck.length})</h2><p class="lede">Runs that claim to be working but have gone quiet.</p>
 ${stuckCards}</section>
 <section id="runs" aria-labelledby="h-runs"><h2 class="h" id="h-runs">Runs (${r.runs.total})</h2><p class="lede">Every run on this instance by state${r.runs.newest_created_at ? `; newest started ${esc(utcStamp(r.runs.newest_created_at))}` : ""}.</p>

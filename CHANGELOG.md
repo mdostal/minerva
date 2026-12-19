@@ -4,6 +4,15 @@ All notable changes to Minerva are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A turn that asks nothing no longer parks the run** (PANT-2968): the question classifier
+  returns a `turn_outcome`, and a `no_question` turn that did not finish the plan leaves the run
+  `stalled` with the turn's text in `stall`, not `waiting_on_human` on a made-up question. Each
+  question records `extraction` (`parsed`, or `passthrough` for raw output nothing could parse).
+  `retractQuestion` / `minerva retract` withdraws a pending question that is not one, and
+  `minerva report` lists suspect parks and stalled runs apart from real parks.
+
 ### Added
 
 - **`minerva-plan` parks onto its own Pantheon ticket and resumes from it** (PANT-705): with the

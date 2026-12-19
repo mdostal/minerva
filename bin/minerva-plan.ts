@@ -276,7 +276,10 @@ async function main(): Promise<void> {
         parkLine += `\nRaising questions on ticket ${args.ticket} FAILED: ${message}`;
       }
     }
-    emit(args, report, `Plan did NOT complete (status: ${result.status}). Parked on ${result.pending_questions.length} gate(s) needing escalation.${parkLine}`);
+    const why = result.status === "stalled"
+      ? "The last turn asked nothing and did not finish the plan; nothing is waiting on an answer. Inspect the run, then `minerva report` shows how to close it."
+      : `Parked on ${result.pending_questions.length} gate(s) needing escalation.`;
+    emit(args, report, `Plan did NOT complete (status: ${result.status}). ${why}${parkLine}`);
     process.exit(2);
   }
 

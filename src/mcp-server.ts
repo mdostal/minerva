@@ -79,7 +79,7 @@ const TOOLS: Tool[] = [
   {
     name: "getRunStatus",
     description:
-      "Get a run's current status: 'in_progress' | 'waiting_on_human' | 'complete' | 'aborted', " +
+      "Get a run's current status: 'in_progress' | 'waiting_on_human' | 'stalled' | 'complete' | 'aborted', " +
       "plus `park`: the open park as a pantheon:park-record/v1 (null when not parked). " +
       "A one-shot read: it never advances the run, and the status only changes when startRun or " +
       "a submit or resume call returns, so reading it again in a loop tells you nothing new.",

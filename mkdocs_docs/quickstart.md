@@ -121,7 +121,7 @@ echo '{"method":"getRunStatus","params":{"run_id":"<run_id>"}}' \
 {"result":{"status":"complete"}}
 ```
 
-Possible statuses: `in_progress`, `waiting_on_human`, `complete`, `aborted`.
+Possible statuses: `in_progress`, `waiting_on_human`, `stalled`, `complete`, `aborted`.
 
 !!! note "`in_progress` means paused, not running"
     Between `submitAnswers` calls, `in_progress` means the run is paused waiting for the next

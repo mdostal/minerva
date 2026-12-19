@@ -345,11 +345,31 @@ export async function recordTurn(
       }
       return parkOnQuestions(record, base, [...kept, ...added], stateRef);
     }
+    const classified = extractClassifiedQuestion(rawResult);
+    if (classified.outcome === "no_question") {
+      // PANT-2968: the turn asked nothing and did not finish the work. Parking it would put a
+      // non-question on the human queue forever, so no question is appended and the run is
+      // recorded as stalled, with the turn's closing statement kept as the reason.
+      return {
+        ...base,
+        status: "stalled",
+        questions: supersedeClosedSets(record.questions, undefined),
+        open_park: null,
+        stall: {
+          kind: "no-question",
+          at: new Date().toISOString(),
+          text: classified.text,
+          reason: classified.reason,
+          confidence: classified.confidence,
+        },
+      };
+    }
     const id = `q-${record.questions.length + 1}`;
     // Prose drivers park one question per turn (the one-question guard in
     // question-extraction.ts): a set of 1 whose set_id is its own id.
     const question: Question = {
-      ...buildQuestion(id, extractClassifiedQuestion(rawResult), extractQuestionShape(rawResult)),
+      ...buildQuestion(id, classified, extractQuestionShape(rawResult)),
+      extraction: classified.extraction,
       set_id: id,
     };
     return parkOnQuestions(record, base, [...supersedeClosedSets(record.questions, id), question], stateRef);
@@ -365,7 +385,7 @@ function parkOnQuestions(
   stateRef: StateRef,
 ): Partial<RunRecord> {
   const pending = questions.filter((q) => q.status === "pending").map((q) => q.id);
-  const patch: Partial<RunRecord> = { ...base, status: "waiting_on_human", questions };
+  const patch: Partial<RunRecord> = { ...base, status: "waiting_on_human", questions, stall: null };
   if (pending.length === 0) return patch;
   return { ...patch, ...openPark(record, { kind: "awaiting-answer", question_id: pending[0]!, open_qids: pending }, stateRef) };
 }
@@ -943,10 +963,10 @@ async function resumeWithAnswer(
       verdict.result = { outcome: "already_resumed", run_id: runId, park_epoch: record.last_resumed_epoch ?? epoch };
       return recovery;
     }
-    if (question.status === "superseded" || isTerminalStatus(record.status)) {
+    if (question.status === "superseded" || question.status === "retracted" || isTerminalStatus(record.status)) {
       // The park this answer was meant for is gone. Record the answer, never apply or drop it.
       const recorded_at = new Date().toISOString();
-      const why = isTerminalStatus(record.status) ? `run is ${record.status}` : "question was superseded";
+      const why = isTerminalStatus(record.status) ? `run is ${record.status}` : `question was ${question.status}`;
       verdict.result = { outcome: "stale_handle", run_id: runId, park_epoch: epoch, recorded_at };
       return {
         ...recovery,
@@ -974,6 +994,73 @@ async function resumeWithAnswer(
   const question = record.questions.find((q) => q.id === questionId)!;
   const resumedVia = await driveClaimedResume(record, verdict.claim!, { kind: "answer", question, answer }, kind);
   return { outcome: "resumed", run_id: runId, park_epoch: verdict.claim!.epoch, resumed_via: resumedVia };
+}
+
+// PANT-2968: withdraw a pending question that never was one (an idle notice or status report that
+// a turn's raw output was parked on). The question is kept on the record as "retracted" with who,
+// when and why -- never deleted, never answered -- and no turn is driven. If it was the run's last
+// pending question the run is no longer waiting on anyone: it becomes "stalled" and its park
+// closes. Otherwise the open park is narrowed to the questions still pending.
+export function retractQuestion(params: Record<string, unknown>): Record<string, unknown> {
+  const { run_id: runId, question_id: questionId, reason } = params;
+  if (typeof runId !== "string") throw new MinervaError("VALIDATION_FAILED", "retractQuestion requires a string run_id");
+  if (typeof questionId !== "string" || questionId.length === 0) {
+    throw new MinervaError("VALIDATION_FAILED", "retractQuestion requires a string question_id");
+  }
+  if (typeof reason !== "string" || reason.trim().length === 0) {
+    throw new MinervaError("VALIDATION_FAILED", "retractQuestion requires a non-empty reason: say why this is not a question");
+  }
+  const actor = typeof params.actor === "string" && params.actor.trim().length > 0 ? params.actor.trim() : "operator";
+  const { record } = mutateRunRecord(runId, (current) => {
+    const recovery = abandonedClaimPatch(current);
+    const record: RunRecord = { ...current, ...recovery };
+    if (isTerminalStatus(record.status)) {
+      throw new MinervaError("NOT_READY", `Run ${runId} is ${record.status}; it has no open question to retract`);
+    }
+    const question = record.questions.find((q) => q.id === questionId);
+    if (!question) throw new MinervaError("NOT_FOUND", `No question ${questionId} on run ${runId}`);
+    if (question.status === "retracted") return recovery;
+    if (question.status !== "pending") {
+      throw new MinervaError("NOT_READY", `Question ${questionId} on run ${runId} is ${question.status}; only a pending question can be retracted`);
+    }
+    if (isLiveResumeClaim(record.resuming) || record.claimed_by) {
+      throw new MinervaError("NOT_READY", `Run ${runId} is being resumed; retract once that turn has settled`);
+    }
+    const at = new Date().toISOString();
+    const retraction = { actor, at, reason: reason.trim() };
+    const questions = record.questions.map((q) => {
+      if (q.id !== questionId) return q;
+      const { draft: _draft, ...rest } = q;
+      return { ...rest, status: "retracted" as const, retraction };
+    });
+    const pending = questions.filter((q) => q.status === "pending").map((q) => q.id);
+    const park = record.open_park;
+    if (pending.length === 0 && (!park || park.reason.kind === "awaiting-answer")) {
+      return {
+        ...recovery,
+        questions,
+        status: "stalled",
+        open_park: null,
+        stall: { kind: "retracted", at, text: question.text, reason: retraction.reason, question_id: questionId },
+      };
+    }
+    if (park?.reason.kind === "awaiting-answer") {
+      return {
+        ...recovery,
+        questions,
+        open_park: { ...park, reason: { kind: "awaiting-answer", question_id: pending[0]!, open_qids: pending } },
+      };
+    }
+    return { ...recovery, questions };
+  });
+  const question = record.questions.find((q) => q.id === questionId)!;
+  return {
+    run_id: runId,
+    question_id: questionId,
+    status: record.status,
+    retraction: question.retraction,
+    pending_questions: record.questions.filter((q) => q.status === "pending").map((q) => q.id),
+  };
 }
 
 // A failed turn returns its questions to pending. Their drafts stay, so a second submit works.

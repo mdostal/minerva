@@ -90,7 +90,7 @@ test("getMetrics aggregates per driver", () => {
 
   const spawn = res.by_driver.spawn!;
   assert.equal(spawn.runs, 5);
-  assert.deepEqual(spawn.by_status, { in_progress: 0, waiting_on_human: 1, complete: 3, aborted: 1 });
+  assert.deepEqual(spawn.by_status, { in_progress: 0, waiting_on_human: 1, stalled: 0, complete: 3, aborted: 1 });
   assert.equal(spawn.completion_rate, 0.75);
   // turns [1,2,3,4,6]: nearest-rank median = 3rd, p90 = 5th.
   assert.deepEqual(spawn.turns, { median: 3, p90: 6 });
@@ -124,7 +124,7 @@ test("getMetrics aggregates per route lane, falling back to the frozen plan runt
 
   const opencode = res.by_lane["opencode:openai/gpt-5"]!;
   assert.equal(opencode.runs, 3);
-  assert.deepEqual(opencode.by_status, { in_progress: 1, waiting_on_human: 0, complete: 1, aborted: 1 });
+  assert.deepEqual(opencode.by_status, { in_progress: 1, waiting_on_human: 0, stalled: 0, complete: 1, aborted: 1 });
   assert.equal(opencode.completion_rate, 0.5);
   // turns [1,3,10]
   assert.deepEqual(opencode.turns, { median: 3, p90: 10 });
@@ -137,7 +137,7 @@ test("getMetrics reports an overall summary and is reachable through the ABI", a
   assert.ok("result" in response);
   const overall = (response.result as { overall: MetricsGroup }).overall;
   assert.equal(overall.runs, 10);
-  assert.deepEqual(overall.by_status, { in_progress: 2, waiting_on_human: 1, complete: 5, aborted: 2 });
+  assert.deepEqual(overall.by_status, { in_progress: 2, waiting_on_human: 1, stalled: 0, complete: 5, aborted: 2 });
   assert.equal(overall.completion_rate, 5 / 7);
   // [1000,3000,4000,9000,20000]
   assert.deepEqual(overall.time_to_spec_ms, { median: 4000, p90: 20000 });

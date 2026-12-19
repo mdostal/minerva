@@ -1,0 +1,3443 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Turns an idea into a spec and a plan, headless. The Pantheon's Planner.">
+      
+      
+        <meta name="author" content="Mathew Dostal">
+      
+      
+        <link rel="canonical" href="https://mdostal.github.io/minerva/docs/abi-reference/">
+      
+      
+        <link rel="prev" href="../quickstart/">
+      
+      
+        <link rel="next" href="../mcp-server/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/favicon.ico">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>ABI Reference - Minerva</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/brand.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#abi-reference" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Minerva" class="md-header__button md-logo" aria-label="Minerva" data-md-component="logo">
+      
+  <img src="../assets/icon.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Minerva
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              ABI Reference
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/mdostal/minerva" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mdostal/minerva
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../quickstart/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Quickstart
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="./" class="md-tabs__link">
+        
+  
+  
+    
+  
+  ABI Reference
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp-server/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  MCP Server
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../integrations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Integrations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../configuration/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Configuration
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../vision/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Vision & Roadmap
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../process/" class="md-tabs__link">
+          
+  
+  
+  Process & Design
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../contributing/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Contributing
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../changelog/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Minerva" class="md-nav__button md-logo" aria-label="Minerva" data-md-component="logo">
+      
+  <img src="../assets/icon.svg" alt="logo">
+
+    </a>
+    Minerva
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/mdostal/minerva" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mdostal/minerva
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ABI Reference
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ABI Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#envelope-format" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Envelope format
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#capabilities" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        capabilities
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#startrun" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        startRun
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#getrunstatus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        getRunStatus
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#listruns" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        listRuns
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#getquestions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        getQuestions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#submitanswers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        submitAnswers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#resumeoncause" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        resumeOnCause
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#getoutput" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        getOutput
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#abortrun" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        abortRun
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#getmetrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        getMetrics
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#parkrun" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        parkRun
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stageanswer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        stageAnswer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stageanswers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        stageAnswers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stageedit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        stageEdit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#submitstaged" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        submitStaged
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#resumerun" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        resumeRun
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#listpending" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        listPending
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#starthivebridge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        startHiveBridge
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#resumehivebridge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        resumeHiveBridge
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-stage-and-submit-commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The stage and submit commands
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The stage and submit commands">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-answers-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The answers file
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-minerva-report-command" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The minerva report command
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#error-codes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Error codes
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP Server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../integrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vision/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vision & Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Process & Design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Process & Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How Minerva was designed
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_2" id="__nav_9_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Planning chain
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Planning chain
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/artifacts/north-star/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    North star
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/artifacts/discovery-brief/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Discovery brief
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/artifacts/product-brief/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product brief
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/artifacts/prd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PRD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/artifacts/architecture-decisions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture and decisions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_3" id="__nav_9_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Review and decisions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Review and decisions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/artifacts/decisions/kickoff-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kickoff review
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/artifacts/spike-plugin-hive-drivability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Drivability spike
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/artifacts/decisions/002-pr341-production-dependency/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    002: forked driver dependency
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/artifacts/decisions/003-docs-site-generator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    003: docs site generator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/artifacts/scope-forked-driver-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Forked driver scope
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/artifacts/epics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Epics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/brand-system/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Brand system
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#envelope-format" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Envelope format
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#capabilities" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        capabilities
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#startrun" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        startRun
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#getrunstatus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        getRunStatus
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#listruns" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        listRuns
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#getquestions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        getQuestions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#submitanswers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        submitAnswers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#resumeoncause" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        resumeOnCause
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#getoutput" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        getOutput
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#abortrun" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        abortRun
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#getmetrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        getMetrics
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#parkrun" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        parkRun
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stageanswer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        stageAnswer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stageanswers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        stageAnswers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stageedit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        stageEdit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#submitstaged" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        submitStaged
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#resumerun" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        resumeRun
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#listpending" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        listPending
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#starthivebridge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        startHiveBridge
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#resumehivebridge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        resumeHiveBridge
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-stage-and-submit-commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The stage and submit commands
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The stage and submit commands">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-answers-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The answers file
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-minerva-report-command" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The minerva report command
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#error-codes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Error codes
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="abi-reference">ABI Reference<a class="headerlink" href="#abi-reference" title="Permanent link">&para;</a></h1>
+<p>Minerva exposes a <strong>JSON-over-stdio subprocess ABI</strong>: one <code>{method, params}</code> request on stdin,
+one <code>{result}</code> or <code>{error}</code> response on stdout, exit <code>0</code> on success, exit <code>1</code> on error. Every
+call is a fresh process; run state persists on the filesystem.</p>
+<p>The wire format is compatible with plugin-hive's task-tracking adapter ABI (v1.0.0).</p>
+<h2 id="envelope-format">Envelope format<a class="headerlink" href="#envelope-format" title="Permanent link">&para;</a></h2>
+<p><strong>Request:</strong>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span><span class="nt">"method"</span><span class="p">:</span><span class="w"> </span><span class="s2">"methodName"</span><span class="p">,</span><span class="w"> </span><span class="nt">"params"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"value"</span><span class="p">}}</span>
+</code></pre></div></p>
+<p><strong>Success response:</strong>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"value"</span><span class="p">}}</span>
+</code></pre></div></p>
+<p><strong>Error response:</strong>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p">{</span><span class="nt">"error"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"code"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ERROR_CODE"</span><span class="p">,</span><span class="w"> </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Human-readable message"</span><span class="p">,</span><span class="w"> </span><span class="nt">"retry_after_ms"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">}}</span>
+</code></pre></div></p>
+<hr />
+<h2 id="capabilities"><code>capabilities</code><a class="headerlink" href="#capabilities" title="Permanent link">&para;</a></h2>
+<p>Declare the ABI version. Call this once from any long-lived caller to check which ABI it is
+talking to. It does <strong>not</strong> list methods; the method set is the one documented on this page.</p>
+<p><strong>Params:</strong> none</p>
+<p><strong>Returns:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>abi_version</code></td>
+<td>string</td>
+<td>Semver — the Minerva ABI version (currently <code>1.0.0</code>)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Example:</strong>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"capabilities"}'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:{</span><span class="nt">"abi_version"</span><span class="p">:</span><span class="s2">"1.0.0"</span><span class="p">}}</span>
+</code></pre></div></p>
+<hr />
+<h2 id="startrun"><code>startRun</code><a class="headerlink" href="#startrun" title="Permanent link">&para;</a></h2>
+<p>Allocate a new run: reserve a run id, create an isolated workspace, and begin the kickoff+plan
+loop.</p>
+<p><strong>Params:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>idea</code></td>
+<td>string</td>
+<td>yes</td>
+<td>The idea or feature brief to plan</td>
+</tr>
+<tr>
+<td><code>target_repo</code></td>
+<td>string</td>
+<td>no</td>
+<td>Absolute path to an existing local repo. Minerva cuts a git worktree off that repo's <code>dev</code> branch. If absent, see <em>Workspace allocation</em> below.</td>
+</tr>
+<tr>
+<td><code>defaults</code></td>
+<td>object</td>
+<td>no</td>
+<td>Per-run plan-defaults override. <code>defaults.file</code> names a YAML/JSON defaults file (e.g. <code>config/operator-defaults.yaml</code>) loaded under the inline fields (see <a href="../configuration/#operator-defaults-file">Configuration</a>)</td>
+</tr>
+</tbody>
+</table>
+<p>Any other params are ignored.</p>
+<p><strong>Returns:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>run_id</code></td>
+<td>string</td>
+<td>UUID — use this in all subsequent calls</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Example:</strong>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"startRun","params":{"idea":"add SSO to the billing app"}}'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:{</span><span class="nt">"run_id"</span><span class="p">:</span><span class="s2">"f47ac10b-58cc-4372-a567-0e02b2c3d479"</span><span class="p">}}</span>
+</code></pre></div></p>
+<p><code>startRun</code> returns only after the first drive turn and any in-process auto-answering (see
+<a href="#submitanswers"><code>submitAnswers</code></a>) have finished.</p>
+<div class="admonition note">
+<p class="admonition-title">Workspace allocation</p>
+<p>The workspace lives at <code>MINERVA_HOME/runs/&lt;run_id&gt;/workspace</code>, on branch <code>run/&lt;run_id&gt;</code>
+cut from <code>dev</code>. It is a git worktree of the first repo this order resolves:</p>
+<ol>
+<li><code>target_repo</code>, if given</li>
+<li>a god/component repo from <code>MINERVA_REPO_MAP</code> whose key matches the idea</li>
+<li><code>MINERVA_INCUBATOR_REPO</code>, if set</li>
+<li><code>MINERVA_SEED_REPO</code>, if set. If that path doesn't exist, <code>startRun</code> fails with
+   <code>VALIDATION_FAILED</code>.</li>
+</ol>
+<p>When none of them resolves, the workspace is a fresh empty git repo (<code>git init</code>, one empty
+commit, no remote), and the finished plan is not pushed anywhere.</p>
+<p>If <code>MINERVA_ALLOWED_TARGET_REPOS</code> is set, a repo resolved by steps 1–3 must be on that
+allowlist or <code>startRun</code> fails with <code>VALIDATION_FAILED</code>.</p>
+</div>
+<hr />
+<h2 id="getrunstatus"><code>getRunStatus</code><a class="headerlink" href="#getrunstatus" title="Permanent link">&para;</a></h2>
+<p>Check the current status of a run.</p>
+<p><strong>Params:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>run_id</code></td>
+<td>string (UUID)</td>
+<td>The run to query</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Returns:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>status</code></td>
+<td>string</td>
+<td>One of: <code>in_progress</code>, <code>waiting_on_human</code>, <code>complete</code>, <code>aborted</code></td>
+</tr>
+<tr>
+<td><code>metrics</code></td>
+<td>RunMetrics | null</td>
+<td>Per-run planning metrics (<code>null</code> for runs recorded before metrics existed)</td>
+</tr>
+<tr>
+<td><code>park</code></td>
+<td>ParkRecord | null</td>
+<td>The open park, shaped as <code>pantheon:park-record/v1</code>; <code>null</code> when the run is not parked or is finished</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>ParkRecord</code> shape</strong> (pantheon-v2 <code>contracts/l1/interaction-lifecycle.ts</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>schema</code></td>
+<td><code>"pantheon:park-record/v1"</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>integration</code></td>
+<td><code>"minerva"</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>run_id</code></td>
+<td>string</td>
+<td></td>
+</tr>
+<tr>
+<td><code>park_epoch</code></td>
+<td>number</td>
+<td>Increments on every park. A resume names the epoch it is resuming.</td>
+</tr>
+<tr>
+<td><code>reason</code></td>
+<td>object</td>
+<td><code>{kind:"awaiting-answer", question_id, open_qids}</code>, <code>{kind:"awaiting-time", not_before, renewals}</code> or <code>{kind:"awaiting-signal", signal_key, not_after?}</code></td>
+</tr>
+<tr>
+<td><code>parked_at</code></td>
+<td>string</td>
+<td>ISO 8601</td>
+</tr>
+<tr>
+<td><code>open_qids</code></td>
+<td>string[]</td>
+<td>Pending question ids</td>
+</tr>
+<tr>
+<td><code>state_ref</code></td>
+<td>object</td>
+<td>Where the parked state lives (PANT-1257). <code>{kind:"git", repo, branch, sha}</code> when the run's branch <code>run/&lt;id&gt;</code> was pushed at park time: the sha resolves on the remote from a fresh clone. Otherwise <code>{kind:"file", path, device_local: true, reason}</code>: the run's worktree on the parking host only (fresh_init workspace, review lane, <code>MINERVA_PARK_PUSH=0</code>, or a failed push).</td>
+</tr>
+<tr>
+<td><code>resume</code></td>
+<td>object</td>
+<td><code>{method:"session", session_id}</code> when the drive session can be resumed, <code>{method:"state"}</code> when the next turn must rebuild from <code>state_ref</code></td>
+</tr>
+<tr>
+<td><code>workspace</code></td>
+<td>object</td>
+<td><code>{host, path}</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>RunMetrics</code> shape:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>turns</code></td>
+<td>number</td>
+<td>Driver turns taken so far</td>
+</tr>
+<tr>
+<td><code>escalations</code></td>
+<td>number</td>
+<td><code>human</code>-channel questions parked for a human, each counted once when parked (reading via <code>getQuestions</code> never counts)</td>
+</tr>
+<tr>
+<td><code>auto_resolutions</code></td>
+<td>number</td>
+<td>Questions answered in-process from plan defaults</td>
+</tr>
+<tr>
+<td><code>driver</code></td>
+<td>string</td>
+<td>Driver that ran the turns (e.g. <code>spawn</code>, <code>forked</code>, or an agnostic-plan runtime)</td>
+</tr>
+<tr>
+<td><code>lane</code></td>
+<td>string?</td>
+<td>Route lane of the run's first driver turn that reported one: core-api's <code>chosen_lane</code> (e.g. <code>claude@ffevents</code>) when the route came with a decision, otherwise <code>"&lt;cli&gt;:&lt;model&gt;"</code></td>
+</tr>
+<tr>
+<td><code>started_at</code></td>
+<td>string</td>
+<td>ISO 8601 timestamp</td>
+</tr>
+<tr>
+<td><code>elapsed_ms</code></td>
+<td>number?</td>
+<td>Set once the run finishes or is aborted</td>
+</tr>
+<tr>
+<td><code>finalized_at</code></td>
+<td>string?</td>
+<td>ISO 8601 timestamp, set with <code>elapsed_ms</code></td>
+</tr>
+<tr>
+<td><code>decision_id</code></td>
+<td>string?</td>
+<td>core-api <code>/api/route/select</code> decision behind the latest routed turn</td>
+</tr>
+<tr>
+<td><code>chosen_lane</code></td>
+<td>string | null?</td>
+<td>Lane that decision picked (e.g. <code>claude@ffevents</code>)</td>
+</tr>
+<tr>
+<td><code>experiment_arm</code></td>
+<td>string | null?</td>
+<td>Routing experiment arm, when core-api reports one</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Status meanings:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>in_progress</code></td>
+<td>Run is paused awaiting the next <code>submitAnswers</code> call. Nothing is running in the background.</td>
+</tr>
+<tr>
+<td><code>waiting_on_human</code></td>
+<td>A <code>human</code>-channel question is pending. The run will not advance until <code>submitAnswers</code> provides the answer.</td>
+</tr>
+<tr>
+<td><code>complete</code></td>
+<td>The run finished successfully. Call <code>getOutput</code> to retrieve the epic + stories.</td>
+</tr>
+<tr>
+<td><code>aborted</code></td>
+<td>The run was aborted. Call <code>abortRun</code> to record cleanup and emit the cleanup event if not already done.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Example:</strong>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"getRunStatus","params":{"run_id":"&lt;run_id&gt;"}}'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:{</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"waiting_on_human"</span><span class="p">,</span><span class="nt">"metrics"</span><span class="p">:{</span><span class="nt">"turns"</span><span class="p">:</span><span class="mi">3</span><span class="p">,</span><span class="nt">"escalations"</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nt">"auto_resolutions"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nt">"driver"</span><span class="p">:</span><span class="s2">"spawn"</span><span class="p">,</span><span class="nt">"started_at"</span><span class="p">:</span><span class="s2">"2026-09-28T04:00:00.000Z"</span><span class="p">}}}</span>
+</code></pre></div></p>
+<hr />
+<h2 id="listruns"><code>listRuns</code><a class="headerlink" href="#listruns" title="Permanent link">&para;</a></h2>
+<p>List all known runs with summary information.</p>
+<p><strong>Params:</strong> none (pass <code>{}</code>)</p>
+<p><strong>Returns:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>runs</code></td>
+<td>RunSummary[]</td>
+<td>All runs tracked in <code>MINERVA_HOME</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>RunSummary</code> shape:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>run_id</code></td>
+<td>string</td>
+<td>UUID</td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td>string</td>
+<td>Current status</td>
+</tr>
+<tr>
+<td><code>created_at</code></td>
+<td>string</td>
+<td>ISO 8601 timestamp</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Example:</strong>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"listRuns","params":{}}'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
+</code></pre></div></p>
+<hr />
+<h2 id="getquestions"><code>getQuestions</code><a class="headerlink" href="#getquestions" title="Permanent link">&para;</a></h2>
+<p>Get pending questions for a run, filtered by channel.</p>
+<p><strong>Params:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>run_id</code></td>
+<td>string (UUID)</td>
+<td>The run to query</td>
+</tr>
+<tr>
+<td><code>channel</code></td>
+<td><code>"agent"</code> | <code>"human"</code></td>
+<td>Only return questions whose enforced <code>channel</code> matches</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Returns:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>questions</code></td>
+<td>Question[]</td>
+<td>Pending questions on the requested channel</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>Question</code> shape:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code></td>
+<td>string</td>
+<td>Unique question id within this run</td>
+</tr>
+<tr>
+<td><code>text</code></td>
+<td>string</td>
+<td>The question text, verbatim and atomic (never batched)</td>
+</tr>
+<tr>
+<td><code>channel</code></td>
+<td><code>"agent"</code> | <code>"human"</code></td>
+<td><strong>Enforced</strong> routing — what <code>submitAnswers</code> must use</td>
+</tr>
+<tr>
+<td><code>suggested_channel</code></td>
+<td><code>"agent"</code> | <code>"human"</code></td>
+<td>Escalation classifier's suggestion (not enforced)</td>
+</tr>
+<tr>
+<td><code>confidence</code></td>
+<td>number</td>
+<td>0.0–1.0 — classifier's confidence in <code>suggested_channel</code></td>
+</tr>
+<tr>
+<td><code>reason</code></td>
+<td>string</td>
+<td>Why the classifier suggested this channel</td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td><code>"pending"</code> | <code>"answered"</code> | <code>"superseded"</code></td>
+<td><code>superseded</code>: an optional envelope question left unanswered when its set closed (never returned by <code>getQuestions</code>)</td>
+</tr>
+<tr>
+<td><code>kind</code></td>
+<td>string?</td>
+<td>Optional: <code>"single-select"</code>, <code>"multi-select"</code>, <code>"free-text"</code></td>
+</tr>
+<tr>
+<td><code>options</code></td>
+<td>string[] | null?</td>
+<td>Available options (present for <code>single-select</code>/<code>multi-select</code> kinds)</td>
+</tr>
+<tr>
+<td><code>qid</code></td>
+<td>string?</td>
+<td>Envelope question id — used for <code>answers</code> matching in plan defaults</td>
+</tr>
+<tr>
+<td><code>set_id</code></td>
+<td>string?</td>
+<td>Open question set this question belongs to. Forked-driver envelope questions share the envelope id; a prose driver's question is a set of 1 (<code>set_id</code> = its own <code>id</code>). Absent on records written before this field</td>
+</tr>
+<tr>
+<td><code>required</code></td>
+<td>boolean?</td>
+<td>Envelope questions only: whether the envelope needs an answer to this question before it closes</td>
+</tr>
+<tr>
+<td><code>draft</code></td>
+<td>object?</td>
+<td><code>{answer, actor, staged_at}</code>: the latest answer staged by <a href="#stageanswers"><code>stageAnswers</code></a>, not yet submitted</td>
+</tr>
+<tr>
+<td><code>answer_log</code></td>
+<td>object[]?</td>
+<td><code>[{answer, actor, at}]</code>: every <code>stageAnswers</code> write for this question, oldest first (append-only)</td>
+</tr>
+<tr>
+<td><code>escalated_at</code></td>
+<td>string?</td>
+<td>ISO 8601 — when this question was first parked on the <code>human</code> queue (see <a href="#getmetrics"><code>getMetrics</code></a>)</td>
+</tr>
+</tbody>
+</table>
+<div class="admonition note">
+<p class="admonition-title">Open question sets</p>
+<p>When a run parks, it records every question Minerva can know without driving another turn.
+A forked-driver envelope with several questions parks all of them at once, sharing one
+<code>set_id</code>. Answering one of them (via <code>submitAnswers</code>) does not drive a new turn until every
+<code>required</code> question of the set is answered. Prose drivers (spawn/agnostic) still
+park one question at a time, because each later gate depends on the earlier answer.</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Channel semantics</p>
+<p><code>getQuestions</code> and <code>submitAnswers</code> gate on the <strong>enforced</strong> <code>channel</code>, never on
+<code>suggested_channel</code>. The classifier emits <code>suggested_channel</code> + <code>confidence</code> + <code>reason</code>;
+an external policy layer owns the enforced value. In v1 (no policy layer wired), the
+enforced channel defaults to <code>suggested_channel</code>.</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Reading never counts as an escalation</p>
+<p><code>getQuestions</code> is read-only. A run's <code>metrics.escalations</code> counts each <code>human</code>-channel
+question once, when it is parked on the human queue (classified <code>human</code> at creation, or
+escalated from the <code>agent</code> queue by the auto-answer loop). Reading the same parked question
+any number of times leaves the counter unchanged.</p>
+</div>
+<p><strong>Example:</strong>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"getQuestions","params":{"run_id":"&lt;run_id&gt;","channel":"human"}}'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="p">{</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">  </span><span class="nt">"result"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">    </span><span class="nt">"questions"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">      </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"q-001"</span><span class="p">,</span>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="w">      </span><span class="nt">"text"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Should SSO be required for all users or opt-in per user?"</span><span class="p">,</span>
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="w">      </span><span class="nt">"channel"</span><span class="p">:</span><span class="w"> </span><span class="s2">"human"</span><span class="p">,</span>
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="w">      </span><span class="nt">"suggested_channel"</span><span class="p">:</span><span class="w"> </span><span class="s2">"human"</span><span class="p">,</span>
+<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="w">      </span><span class="nt">"confidence"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.92</span><span class="p">,</span>
+<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a><span class="w">      </span><span class="nt">"reason"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Strategic, irreversible scope decision — requires human judgment"</span><span class="p">,</span>
+<a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a><span class="w">      </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pending"</span>
+<a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a><span class="w">    </span><span class="p">}]</span>
+<a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-11-13" name="__codelineno-11-13" href="#__codelineno-11-13"></a><span class="p">}</span>
+</code></pre></div></p>
+<hr />
+<h2 id="submitanswers"><code>submitAnswers</code><a class="headerlink" href="#submitanswers" title="Permanent link">&para;</a></h2>
+<p>Submit answers to pending questions, advancing the run.</p>
+<p>Between calls, nothing moves in the background. Within a drive call,
+Minerva auto-answers routine gate questions in-process from the run's plan defaults (see
+<a href="../configuration/">Configuration</a>) until it hits a question with no default, the run
+completes, or <code>max_auto_answers</code> (default <code>40</code>) answers have been given. With plan-defaults
+mode <code>off</code>, nothing is auto-answered.</p>
+<p>With <strong>one</strong> entry, the call answers that question and resumes the run.</p>
+<p>With <strong>several</strong> entries, every one must belong to the run's open question set (the set
+<code>stageAnswers</code> writes to). They are staged as drafts, as <code>stageAnswers</code> would. If that completes
+the set, the run resumes <strong>once</strong> with the whole set, as <code>submitStaged</code> would, and the call
+returns <code>{}</code>. If required questions are still unanswered, nothing is driven and the call returns
+the <code>stageAnswers</code> result (<code>{run_id, staged, missing_required}</code>). If any entry is outside the open
+set, or one question appears twice, the request is rejected with <code>VALIDATION_FAILED</code> and the run is
+left unchanged. A set is accepted whole or refused whole; it is never truncated.</p>
+<p><strong>Idempotent (one answer).</strong> The question stays pending until the resumed turn has been recorded,
+and a claim on the run keeps a concurrent caller out while the turn runs. Re-submitting a question
+that was already answered returns <code>outcome: "already_resumed"</code> and drives no turn; a call
+landing while another caller's turn is still running returns <code>already_resumed</code> too (same
+question) or <code>claimed</code> (a different one). A claim left by a crashed process (dead pid on the
+same host, or older than <code>MINERVA_RESUME_CLAIM_STALE_MS</code>, default 6 h) is released on the next
+read, so the question is answerable again.</p>
+<p><strong>Fallback when the session is gone.</strong> If the recorded drive session no longer resolves, or
+the run never recorded one, the turn is rebuilt from <code>state_ref</code> (the run's worktree): a fresh
+session gets the run's original drive prompt plus the answer. The reply says
+<code>resumed_via: "state"</code>. If the worktree is gone too, the call fails with <code>VALIDATION_FAILED</code>
+and the question stays pending. A multi-answer set resumes through <code>submitStaged</code>, which replays
+the transcript into a fresh session when the old one is gone.</p>
+<p>If the resumed turn fails (timeout after retries, auth, routing), the error is returned and the
+question goes back to <code>pending</code> with the run back in <code>waiting_on_human</code>. The same question can be
+answered again with another <code>submitAnswers</code> call.</p>
+<p><strong>Params:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>run_id</code></td>
+<td>string (UUID)</td>
+<td>The run to advance</td>
+</tr>
+<tr>
+<td><code>channel</code></td>
+<td><code>"agent"</code> | <code>"human"</code></td>
+<td>Must match the enforced <code>channel</code> of every answered question</td>
+</tr>
+<tr>
+<td><code>answers</code></td>
+<td>Answer[]</td>
+<td>One answer, or several answers that all belong to the open question set</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>Answer</code> shape:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>question_id</code></td>
+<td>string</td>
+<td>The question <code>id</code> from <code>getQuestions</code></td>
+</tr>
+<tr>
+<td><code>answer</code></td>
+<td>string | string[]</td>
+<td>The answer text; a string array for <code>multi-select</code> questions</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Returns (one answer):</strong> a ResumeResult. The legacy empty <code>result</code> object is kept for older callers.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>result</code></td>
+<td><code>{}</code></td>
+<td>Legacy field</td>
+</tr>
+<tr>
+<td><code>outcome</code></td>
+<td>string</td>
+<td><code>resumed</code>, <code>already_resumed</code>, <code>stale_handle</code> or <code>claimed</code></td>
+</tr>
+<tr>
+<td><code>run_id</code></td>
+<td>string</td>
+<td></td>
+</tr>
+<tr>
+<td><code>park_epoch</code></td>
+<td>number</td>
+<td>The epoch this call resolved against</td>
+</tr>
+<tr>
+<td><code>resumed_via</code></td>
+<td><code>"session"</code> | <code>"state"</code>?</td>
+<td>Present when <code>outcome</code> is <code>resumed</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Returns (several answers):</strong> <code>{"result": {}}</code> once the run has resumed, or
+<code>{"result": {run_id, staged, missing_required}}</code> when the set is still incomplete.</p>
+<p><strong>Errors:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>WRONG_CHANNEL</code></td>
+<td><code>channel</code> in the request doesn't match the question's enforced <code>channel</code></td>
+</tr>
+<tr>
+<td><code>NOT_FOUND</code></td>
+<td><code>run_id</code> doesn't exist, or <code>question_id</code> is not a pending question on it</td>
+</tr>
+<tr>
+<td><code>VALIDATION_FAILED</code></td>
+<td>Malformed payload (e.g. <code>answers</code> empty, or an entry missing <code>question_id</code>), several answers with one outside the open question set or one question answered twice, an answer that does not fit its question, or the session is gone and the worktree cannot be rebuilt</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Example:</strong>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"submitAnswers","params":{</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="s1">  "run_id":"&lt;run_id&gt;",</span>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="s1">  "channel":"human",</span>
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="s1">  "answers":[{"question_id":"q-001","answer":"Required for all users — no opt-out"}]</span>
+<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="s1">}}'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:{</span><span class="nt">"result"</span><span class="p">:{},</span><span class="nt">"outcome"</span><span class="p">:</span><span class="s2">"resumed"</span><span class="p">,</span><span class="nt">"run_id"</span><span class="p">:</span><span class="s2">"&lt;run_id&gt;"</span><span class="p">,</span><span class="nt">"park_epoch"</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nt">"resumed_via"</span><span class="p">:</span><span class="s2">"session"</span><span class="p">}}</span>
+</code></pre></div></p>
+<hr />
+<h2 id="resumeoncause"><code>resumeOnCause</code><a class="headerlink" href="#resumeoncause" title="Permanent link">&para;</a></h2>
+<p>Resume a run that is parked on <strong>time</strong> or a <strong>signal</strong>, with no answer. One turn is driven
+and the run advances: it completes, parks on a new question, or fails.</p>
+<p><code>cause</code> must fit the open park (<code>getRunStatus</code>'s <code>park.reason</code>). Use <code>"time"</code> for an
+<code>awaiting-time</code> park, once <code>evidence.observed_at</code> is at or after <code>not_before</code>. Use <code>"signal"</code>
+for an <code>awaiting-signal</code> park, with <code>evidence.signal_key</code> equal to the park's <code>signal_key</code>.
+Anything else, including a run parked on a question, returns <code>outcome: "refused"</code> with
+<code>problems</code> and drives nothing. Answers go through <code>submitAnswers</code>. (The bundle <code>resumeRun</code>
+below is a different method: it restores a parked workspace and delivers one answer.)</p>
+<p>The same claim, idempotency and session-gone fallback as <code>submitAnswers</code> apply. A repeat of a
+resume that already ran (same <code>park_epoch</code>) returns <code>already_resumed</code> without a second turn,
+even after the run has moved on to a new park.</p>
+<p><strong>Params:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>run_id</code></td>
+<td>string (UUID)</td>
+<td>The run to resume</td>
+</tr>
+<tr>
+<td><code>cause</code></td>
+<td><code>"time"</code> | <code>"signal"</code></td>
+<td>Why the run is being resumed</td>
+</tr>
+<tr>
+<td><code>evidence</code></td>
+<td>object</td>
+<td><code>{observed_at, signal_key?, detail?}</code>: when the time passed or the signal arrived</td>
+</tr>
+<tr>
+<td><code>park_epoch</code></td>
+<td>number</td>
+<td><strong>Required.</strong> The epoch you read from <code>getRunStatus</code> (<code>park.park_epoch</code>). It is the idempotency key: a repeat with the same epoch returns <code>already_resumed</code>, and an epoch the run has not reached, or has left without being resumed, returns <code>stale_handle</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Returns:</strong> a ResumeResult: <code>{outcome, run_id, park_epoch}</code> plus <code>resumed_via</code> when <code>outcome</code>
+is <code>resumed</code>, <code>problems</code> when it is <code>refused</code>, and <code>claimed_by</code> when it is <code>claimed</code>.</p>
+<p><strong>Errors:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NOT_FOUND</code></td>
+<td><code>run_id</code> doesn't exist</td>
+</tr>
+<tr>
+<td><code>VALIDATION_FAILED</code></td>
+<td>Malformed <code>cause</code> or <code>evidence</code>, missing <code>park_epoch</code>, or the session is gone and the worktree cannot be rebuilt</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Example:</strong>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"resumeOnCause","params":{</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="s1">  "run_id":"&lt;run_id&gt;",</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="s1">  "cause":"time",</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="s1">  "evidence":{"observed_at":"2026-10-31T18:00:00.000Z"},</span>
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="s1">  "park_epoch":2</span>
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="s1">}}'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:{</span><span class="nt">"outcome"</span><span class="p">:</span><span class="s2">"resumed"</span><span class="p">,</span><span class="nt">"run_id"</span><span class="p">:</span><span class="s2">"&lt;run_id&gt;"</span><span class="p">,</span><span class="nt">"park_epoch"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nt">"resumed_via"</span><span class="p">:</span><span class="s2">"session"</span><span class="p">}}</span>
+</code></pre></div></p>
+<hr />
+<h2 id="getoutput"><code>getOutput</code><a class="headerlink" href="#getoutput" title="Permanent link">&para;</a></h2>
+<p>Retrieve the approved epic + stories for a completed run.</p>
+<p><strong>Params:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>run_id</code></td>
+<td>string (UUID)</td>
+<td>The run to retrieve output from</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Returns:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>epic</code></td>
+<td>CompletedEpic</td>
+<td>The first of the run's epics (kept for backward compatibility)</td>
+</tr>
+<tr>
+<td><code>epics</code></td>
+<td>CompletedEpic[]</td>
+<td>All epics the run produced — a single plan can produce several</td>
+</tr>
+<tr>
+<td><code>metrics</code></td>
+<td>RunMetrics | null</td>
+<td>Final run metrics (see <a href="#getrunstatus"><code>getRunStatus</code></a>)</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>CompletedEpic</code> shape:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>epic_id</code></td>
+<td>string</td>
+<td>The epic's id</td>
+</tr>
+<tr>
+<td><code>epic_yaml</code></td>
+<td>string</td>
+<td>Raw epic YAML in plugin-hive's native <code>.pHive/epics/</code> schema</td>
+</tr>
+<tr>
+<td><code>stories</code></td>
+<td><code>{id, content}[]</code></td>
+<td>The epic's stories, each as raw YAML</td>
+</tr>
+<tr>
+<td><code>entry_name</code></td>
+<td>string</td>
+<td>The directory or file name under <code>.pHive/epics/</code></td>
+</tr>
+<tr>
+<td><code>layout</code></td>
+<td><code>"nested"</code> | <code>"flat"</code></td>
+<td><code>&lt;id&gt;/epic.yaml</code> + <code>stories/*.yaml</code>, or one <code>NN-name.yaml</code> file</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Errors:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NOT_READY</code></td>
+<td>The run is not yet <code>complete</code>. Check <code>getRunStatus</code> first.</td>
+</tr>
+<tr>
+<td><code>NOT_FOUND</code></td>
+<td><code>run_id</code> doesn't exist</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Example:</strong>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"getOutput","params":{"run_id":"&lt;run_id&gt;"}}'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
+</code></pre></div></p>
+<hr />
+<h2 id="abortrun"><code>abortRun</code><a class="headerlink" href="#abortrun" title="Permanent link">&para;</a></h2>
+<p>Explicitly abort a run. Records a <code>CleanupLedgerRecord</code> and emits a <code>cleanup_needed</code> event.
+<strong>Does not delete the workspace</strong> — that is an external GC's responsibility.</p>
+<p>Natural run completion (the final <code>submitAnswers</code> that closes a run) triggers the same ledger
+write and event as a side effect.</p>
+<p><strong>Params:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>run_id</code></td>
+<td>string (UUID)</td>
+<td>The run to abort</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Returns:</strong> an empty object on success, wrapped the same way as <code>submitAnswers</code>. Idempotent:
+aborting an already <code>complete</code> or <code>aborted</code> run records nothing new.</p>
+<p><strong>Example:</strong>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"abortRun","params":{"run_id":"&lt;run_id&gt;"}}'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:{</span><span class="nt">"result"</span><span class="p">:{}}}</span>
+</code></pre></div></p>
+<hr />
+<h2 id="getmetrics"><code>getMetrics</code><a class="headerlink" href="#getmetrics" title="Permanent link">&para;</a></h2>
+<p>Summarize planning KPIs across every run in <code>MINERVA_HOME</code>, grouped overall, by driver, and by
+route lane. Read-only. It reads only the local run records (standalone-first), never the
+network.</p>
+<p><strong>Params:</strong> none (pass <code>{}</code>)</p>
+<p><strong>Returns:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>generated_at</code></td>
+<td>string</td>
+<td>ISO 8601 timestamp of this summary</td>
+</tr>
+<tr>
+<td><code>skipped_records</code></td>
+<td>number</td>
+<td>Run records that could not be parsed and were left out</td>
+</tr>
+<tr>
+<td><code>overall</code></td>
+<td>MetricsGroup</td>
+<td>Every run</td>
+</tr>
+<tr>
+<td><code>by_driver</code></td>
+<td><code>{[driver]: MetricsGroup}</code></td>
+<td>Keyed by <code>metrics.driver</code> (<code>spawn</code>, <code>forked</code>, or an agnostic runtime such as <code>opencode</code>)</td>
+</tr>
+<tr>
+<td><code>by_lane</code></td>
+<td><code>{[lane]: MetricsGroup}</code></td>
+<td>Keyed by <code>metrics.lane</code>: the lane the run's first driver turn ran on (core-api's <code>chosen_lane</code>, or <code>"&lt;cli&gt;:&lt;model&gt;"</code> when there was no routing decision)</td>
+</tr>
+</tbody>
+</table>
+<p>Runs recorded before a field existed are grouped under <code>"unknown"</code>. A legacy run with no captured
+lane falls back to <code>metrics.chosen_lane</code>, then to its frozen <code>plan_runtime:plan_model</code>, when present.</p>
+<p><strong><code>MetricsGroup</code> shape:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>runs</code></td>
+<td>number</td>
+<td>Runs in the group</td>
+</tr>
+<tr>
+<td><code>by_status</code></td>
+<td><code>{in_progress, waiting_on_human, complete, aborted}</code></td>
+<td>Run count by current status</td>
+</tr>
+<tr>
+<td><code>completion_rate</code></td>
+<td>number | null</td>
+<td><code>complete / (complete + aborted)</code>. In-flight runs are excluded. <code>null</code> until a run in the group finishes</td>
+</tr>
+<tr>
+<td><code>turns</code></td>
+<td>Distribution</td>
+<td>Driver turns per run</td>
+</tr>
+<tr>
+<td><code>escalations</code></td>
+<td>Distribution</td>
+<td>Human-queue escalations per run (counted once per question)</td>
+</tr>
+<tr>
+<td><code>auto_resolutions</code></td>
+<td>Distribution</td>
+<td>Questions answered from pre-baked defaults per run</td>
+</tr>
+<tr>
+<td><code>time_to_spec_ms</code></td>
+<td>Distribution</td>
+<td>Start-to-finalization wall clock, over <strong>complete</strong> runs only</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>Distribution</code> shape:</strong> <code>{median, p90}</code>, nearest-rank percentiles, so each is an observed
+value. Both are <code>null</code> when the group has no samples.</p>
+<p><strong>Example:</strong>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"getMetrics","params":{}}'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="c1"># or, pretty-printed:</span>
+<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts<span class="w"> </span>metrics
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="p">{</span>
+<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="w">  </span><span class="nt">"result"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="w">    </span><span class="nt">"generated_at"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-09-28T12:00:00.000Z"</span><span class="p">,</span>
+<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="w">    </span><span class="nt">"skipped_records"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="w">    </span><span class="nt">"overall"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="w">      </span><span class="nt">"runs"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
+<a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="w">      </span><span class="nt">"by_status"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"in_progress"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nt">"waiting_on_human"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nt">"complete"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="nt">"aborted"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">},</span>
+<a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="w">      </span><span class="nt">"completion_rate"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a><span class="w">      </span><span class="nt">"turns"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"median"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="nt">"p90"</span><span class="p">:</span><span class="w"> </span><span class="mi">5</span><span class="p">},</span>
+<a id="__codelineno-20-10" name="__codelineno-20-10" href="#__codelineno-20-10"></a><span class="w">      </span><span class="nt">"escalations"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"median"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nt">"p90"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">},</span>
+<a id="__codelineno-20-11" name="__codelineno-20-11" href="#__codelineno-20-11"></a><span class="w">      </span><span class="nt">"auto_resolutions"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"median"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="nt">"p90"</span><span class="p">:</span><span class="w"> </span><span class="mi">4</span><span class="p">},</span>
+<a id="__codelineno-20-12" name="__codelineno-20-12" href="#__codelineno-20-12"></a><span class="w">      </span><span class="nt">"time_to_spec_ms"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"median"</span><span class="p">:</span><span class="w"> </span><span class="mi">184000</span><span class="p">,</span><span class="w"> </span><span class="nt">"p90"</span><span class="p">:</span><span class="w"> </span><span class="mi">412000</span><span class="p">}</span>
+<a id="__codelineno-20-13" name="__codelineno-20-13" href="#__codelineno-20-13"></a><span class="w">    </span><span class="p">},</span>
+<a id="__codelineno-20-14" name="__codelineno-20-14" href="#__codelineno-20-14"></a><span class="w">    </span><span class="nt">"by_driver"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"spawn"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"runs"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="nt">"..."</span><span class="p">:</span><span class="w"> </span><span class="s2">"same MetricsGroup shape"</span><span class="p">}},</span>
+<a id="__codelineno-20-15" name="__codelineno-20-15" href="#__codelineno-20-15"></a><span class="w">    </span><span class="nt">"by_lane"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"claude@ffevents"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"runs"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="nt">"..."</span><span class="p">:</span><span class="w"> </span><span class="s2">"same MetricsGroup shape"</span><span class="p">}}</span>
+<a id="__codelineno-20-16" name="__codelineno-20-16" href="#__codelineno-20-16"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-20-17" name="__codelineno-20-17" href="#__codelineno-20-17"></a><span class="p">}</span>
+</code></pre></div></p>
+<div class="admonition note">
+<p class="admonition-title">Lifecycle telemetry</p>
+<p>Separately from these per-run aggregates, every driver (<code>spawn</code>, <code>forked</code>)
+appends <code>driver_started</code> / <code>driver_succeeded</code> / <code>driver_failed</code> JSONL events to
+<code>&lt;MINERVA_HOME&gt;/events/</code>. Each event carries <code>driver</code>; <code>driver_succeeded</code> also carries
+<code>lane</code> when the turn resolved a route.</p>
+</div>
+<hr />
+<h2 id="parkrun"><code>parkRun</code><a class="headerlink" href="#parkrun" title="Permanent link">&para;</a></h2>
+<p>Export a waiting run by UUID. Set <code>out</code> to choose a bundle directory. The workspace
+branch is pushed by default. Use <code>push: false</code> only when portability is unnecessary
+or the recorded workspace commit is already available to the destination.
+Returns <code>run_id</code>, <code>bundle_path</code>, <code>workspace</code>, <code>pending_questions</code> and <code>transcript_turns</code>.</p>
+<h2 id="stageanswer"><code>stageAnswer</code><a class="headerlink" href="#stageanswer" title="Permanent link">&para;</a></h2>
+<p>Provide <code>run_id</code>, <code>question_id</code>, <code>channel</code> and <code>answer</code> (a string or array of
+strings). Stages one answer without a driver turn, through the same write as
+<code>stageAnswers</code>: it sets the question's <code>draft</code> (actor: the channel), appends to its
+<code>answer_log</code>, and applies the same validation. The question must be pending on that
+channel and in the open question set. <code>questions.yaml</code> is rewritten so the question's
+<code>answer</code> shows the draft. Returns <code>{run_id, question_id}</code>.
+Errors: <code>NOT_FOUND</code> (no pending question in the open set), <code>WRONG_CHANNEL</code>,
+<code>VALIDATION_FAILED</code> (malformed params or an answer that does not fit), <code>NOT_READY</code> (the run is
+not waiting, or is claimed for resume).</p>
+<h2 id="stageanswers"><code>stageAnswers</code><a class="headerlink" href="#stageanswers" title="Permanent link">&para;</a></h2>
+<p>Record answers and edits against a parked run's <strong>open question set</strong> without advancing it.
+Call it any number of times, from any surface: nothing is driven until an explicit submit.</p>
+<p><strong>Params:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>run_id</code></td>
+<td>string (UUID)</td>
+<td>A <code>waiting_on_human</code> run</td>
+</tr>
+<tr>
+<td><code>channel</code></td>
+<td><code>"agent"</code> | <code>"human"</code></td>
+<td>Must match each question's enforced <code>channel</code></td>
+</tr>
+<tr>
+<td><code>answers</code></td>
+<td><code>[{question_id, answer}]</code></td>
+<td>One or more entries, each for a different pending question of the open set. <code>question_id</code> is Minerva's id (<code>q-N</code>) or the envelope <code>qid</code></td>
+</tr>
+<tr>
+<td><code>actor</code></td>
+<td>string?</td>
+<td>Who gave the answers. Defaults to the channel</td>
+</tr>
+</tbody>
+</table>
+<p><code>answer</code> must fit the question: a non-empty string for free-text (and prose questions), one of
+<code>options</code> for <code>single-select</code>, a non-empty array of distinct <code>options</code> for <code>multi-select</code>.</p>
+<p><strong>Returns:</strong> <code>{run_id, staged, missing_required}</code>. <code>staged</code> lists the Minerva ids written;
+<code>missing_required</code> lists the open set's required questions that still have no <code>draft</code>
+(a prose question counts as required).</p>
+<p>Each write sets the question's <code>draft</code> to <code>{answer, actor, staged_at}</code> (a later call replaces it)
+and appends <code>{answer, actor, at}</code> to its <code>answer_log</code>, which is never rewritten. It never changes
+a question's or the run's <code>status</code>, and never drives a turn. The run record's <code>draft</code> is the one
+store of staged answers: <code>stageAnswer</code>, <code>stageAnswers</code> and plan defaults (actor <code>defaults</code>) all
+write it, and an existing <code>questions.yaml</code> is rewritten to show each draft as the question's
+<code>answer</code>.</p>
+<p><strong>Errors</strong> (the whole call is rejected and the record is left unchanged):</p>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NOT_FOUND</code></td>
+<td>No run, or a <code>question_id</code> is not a pending question of the open set</td>
+</tr>
+<tr>
+<td><code>WRONG_CHANNEL</code></td>
+<td>A question is on the other channel</td>
+</tr>
+<tr>
+<td><code>VALIDATION_FAILED</code></td>
+<td>The run is not <code>waiting_on_human</code>, the params are malformed, an answer does not fit its question, or one question appears twice</td>
+</tr>
+<tr>
+<td><code>NOT_READY</code></td>
+<td>The run is claimed for resume</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Example:</strong>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"stageAnswers","params":{"run_id":"&lt;run_id&gt;","channel":"human","actor":"consus","answers":[{"question_id":"q-1","answer":"SQLite"},{"question_id":"db-host","answer":["fly","render"]}]}}'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:{</span><span class="nt">"run_id"</span><span class="p">:</span><span class="s2">"&lt;run_id&gt;"</span><span class="p">,</span><span class="nt">"staged"</span><span class="p">:[</span><span class="s2">"q-1"</span><span class="p">,</span><span class="s2">"q-2"</span><span class="p">],</span><span class="nt">"missing_required"</span><span class="p">:[</span><span class="s2">"q-4"</span><span class="p">]}}</span>
+</code></pre></div></p>
+<h2 id="stageedit"><code>stageEdit</code><a class="headerlink" href="#stageedit" title="Permanent link">&para;</a></h2>
+<p>Provide <code>run_id</code>, <code>question_id</code>, <code>channel</code>, a relative plan-state <code>path</code> and string
+<code>content</code>. Writes the file without a driver turn and returns <code>{run_id, question_id}</code>.
+For a portable run this writes to the bundle's <code>plan-state/</code>.</p>
+<h2 id="submitstaged"><code>submitStaged</code><a class="headerlink" href="#submitstaged" title="Permanent link">&para;</a></h2>
+<p>Provide either the local <code>run_id</code> or a copied <code>bundle</code> directory. Submits the run's
+<strong>open question set</strong> and continues once with one driver call, whichever staging call
+recorded the answers.</p>
+<p>Each open question is answered from its <code>draft</code>. An <code>answer</code> in <code>questions.yaml</code> that differs
+from the draft is a hand edit: it wins, and is appended to <code>answer_log</code> with actor <code>file</code>.
+Every required question (a prose question counts as required) must have an answer. Otherwise
+the call is rejected with <code>VALIDATION_FAILED</code> naming the missing ids, and neither the run record
+nor <code>questions.yaml</code> changes. Optional questions with no answer stay unanswered.</p>
+<p>On success each answered question records its <code>answer</code>. If the driver call fails, every
+question goes back to <code>pending</code> with its draft intact and the run goes back to
+<code>waiting_on_human</code>, so a second <code>submitStaged</code> can retry.</p>
+<p>Returns <code>{run_id, status, resumed_from?}</code>. With a bundle, <code>force: true</code> takes over
+an existing resume lease. <code>resumed_from</code> reports <code>session</code> or <code>replay</code> when known.
+<code>status</code> tells the outcomes apart: <code>complete</code> when the plan finished, <code>waiting_on_human</code> when
+the run parked on a new question set (read it with <code>getQuestions</code>).</p>
+<p><strong>Example:</strong>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"submitStaged","params":{"run_id":"&lt;run_id&gt;"}}'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:{</span><span class="nt">"run_id"</span><span class="p">:</span><span class="s2">"&lt;run_id&gt;"</span><span class="p">,</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"waiting_on_human"</span><span class="p">,</span><span class="nt">"resumed_from"</span><span class="p">:</span><span class="s2">"session"</span><span class="p">}}</span>
+</code></pre></div></p>
+<h2 id="resumerun"><code>resumeRun</code><a class="headerlink" href="#resumerun" title="Permanent link">&para;</a></h2>
+<p>Provide either <code>run_id</code> or <code>bundle</code>, a <code>channel</code> and exactly one
+<code>answers: [{question_id, answer}]</code> entry. Restores the workspace and continues
+with that answer. Returns <code>{run_id, status, resumed_from?}</code>. <code>force: true</code>
+takes over an existing resume lease.</p>
+<h2 id="listpending"><code>listPending</code><a class="headerlink" href="#listpending" title="Permanent link">&para;</a></h2>
+<p>Read the board feed from the current <code>MINERVA_HOME</code>. The default includes runs
+waiting for input. Pass <code>all: true</code> to include every status. Returns
+<code>{runs, skipped}</code>. Each run includes <code>run_id</code>, <code>status</code>, <code>created_at</code>,
+<code>bundle_path</code>, <code>parked_at</code> and pending <code>questions</code> from both channels (full
+question objects, as <code>getQuestions</code> returns them, including <code>set_id</code>, <code>required</code> and <code>draft</code>).
+The two bundle fields are null when there is no current bundle. <code>skipped</code>
+counts unreadable run records.</p>
+<h2 id="starthivebridge"><code>startHiveBridge</code><a class="headerlink" href="#starthivebridge" title="Permanent link">&para;</a></h2>
+<p>Runs a plugin-hive skill headless and, when it stops on a question envelope, parks that envelope
+on a Pantheon ticket through core-api's feed (PANT-1255). One skill turn, no provider session.</p>
+<p><strong>Params:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cwd</code></td>
+<td>string</td>
+<td>Absolute path of the skill's workspace</td>
+</tr>
+<tr>
+<td><code>ticket_id</code></td>
+<td>string</td>
+<td>The run's ticket (id or identifier)</td>
+</tr>
+<tr>
+<td><code>skill_prompt</code></td>
+<td>string</td>
+<td>The skill-invocation prompt. Stored, and re-issued verbatim on every resume</td>
+</tr>
+<tr>
+<td><code>questions_dir</code></td>
+<td>string?</td>
+<td>Envelope dir relative to <code>cwd</code>. Default <code>.pHive/questions</code></td>
+</tr>
+</tbody>
+</table>
+<p>The envelope's unanswered questions go to <code>POST /api/feed/questions</code> with
+<code>run_ref: {runner: "minerva-hive", run_id: &lt;envelope id&gt;}</code> and qids namespaced
+<code>&lt;envelope id&gt;/&lt;qid&gt;</code>. The bridge keeps its record in <code>&lt;cwd&gt;/.minerva/hive-feed-bridge/&lt;ticket&gt;.json</code>.
+It calls no other route: never <code>/api/events/decisions</code>, Consus or the seed repo, so it creates no
+planning seed. Set <code>MINERVA_HIVE_PLUGIN_DIR</code> (until plugin-hive#341 ships): without it the skill writes
+no envelope, and the result carries a <code>warning</code>.</p>
+<p><strong>Returns:</strong> <code>{outcome, ticket_id, park_epoch, ...}</code>. <code>outcome</code> is <code>parked</code> (with <code>envelope_id</code> and
+<code>qids</code>), <code>already_parked</code> (this ticket already waits on that envelope; the skill is not run again),
+<code>complete</code> (the skill finished with no question) or <code>claimed</code> (another process holds the ticket).</p>
+<p><strong>Example:</strong>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"startHiveBridge","params":{"cwd":"/work/repo","ticket_id":"PANT-1255","skill_prompt":"/hive:kickoff plan the widget"}}'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:{</span><span class="nt">"outcome"</span><span class="p">:</span><span class="s2">"parked"</span><span class="p">,</span><span class="nt">"ticket_id"</span><span class="p">:</span><span class="s2">"PANT-1255"</span><span class="p">,</span><span class="nt">"park_epoch"</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nt">"envelope_id"</span><span class="p">:</span><span class="s2">"kickoff-e1"</span><span class="p">,</span><span class="nt">"qids"</span><span class="p">:[</span><span class="s2">"kickoff-e1/q1"</span><span class="p">]}}</span>
+</code></pre></div></p>
+<h2 id="resumehivebridge"><code>resumeHiveBridge</code><a class="headerlink" href="#resumehivebridge" title="Permanent link">&para;</a></h2>
+<p>Run this when the ticket comes back after an answer (submitting the question ticket moves it to
+<code>todo</code>, which re-runs its agent). It reads the ticket's question state once per call. When the
+answers are submitted it writes each <code>answer</code>, and <code>status: answered</code>, onto the envelope, records
+the claim, and re-invokes the stored <code>skill_prompt</code> exactly once. The skill continues from its own
+on-disk state. If it parks again the next envelope is raised on the same ticket (<code>park_epoch</code> + 1).</p>
+<p><strong>Params:</strong> <code>cwd</code>, <code>ticket_id</code>, <code>questions_dir?</code>, as for <code>startHiveBridge</code>.</p>
+<p><strong>Returns:</strong> <code>{outcome, ticket_id, park_epoch, ...}</code>:</p>
+<table>
+<thead>
+<tr>
+<th><code>outcome</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>parked</code> / <code>complete</code></td>
+<td>Resumed once; the skill parked on its next envelope, or finished</td>
+</tr>
+<tr>
+<td><code>waiting</code></td>
+<td>Not submitted yet; <code>open_qids</code> lists questions with no answer. Nothing ran</td>
+</tr>
+<tr>
+<td><code>already_resumed</code></td>
+<td>This park was already resumed. Nothing ran</td>
+</tr>
+<tr>
+<td><code>stale_handle</code></td>
+<td>The envelope is gone or no longer pending, or the ticket now carries another envelope's questions (<code>reason</code>)</td>
+</tr>
+<tr>
+<td><code>refused</code></td>
+<td>A submitted answer is missing or a required question would stay open (<code>problems</code>)</td>
+</tr>
+<tr>
+<td><code>claimed</code></td>
+<td>Another resume of this ticket is running</td>
+</tr>
+</tbody>
+</table>
+<p>A multi-select answer is read as a JSON array of option labels, or as a single label.</p>
+<p><strong>Example:</strong>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"resumeHiveBridge","params":{"cwd":"/work/repo","ticket_id":"PANT-1255"}}'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:{</span><span class="nt">"outcome"</span><span class="p">:</span><span class="s2">"complete"</span><span class="p">,</span><span class="nt">"ticket_id"</span><span class="p">:</span><span class="s2">"PANT-1255"</span><span class="p">,</span><span class="nt">"park_epoch"</span><span class="p">:</span><span class="mi">1</span><span class="p">}}</span>
+</code></pre></div></p>
+<p>The CLI form is <code>minerva hive-bridge start|resume|status --ticket &lt;id&gt; [--cwd &lt;dir&gt;] [--prompt &lt;text&gt;]</code>.</p>
+<h2 id="the-stage-and-submit-commands">The stage and submit commands<a class="headerlink" href="#the-stage-and-submit-commands" title="Permanent link">&para;</a></h2>
+<p>The CLI wraps the stage/submit methods for surfaces that would rather run a command than speak
+JSON over stdin. Each command prints the ABI envelope as JSON and exits <code>0</code> on success (staged,
+listed or resumed) or <code>1</code> with the error <code>code</code> in the envelope.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="c1"># Stage one answer (stageAnswer), or one with an actor (stageAnswers)</span>
+<a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a>minerva<span class="w"> </span>answer<span class="w"> </span>--run<span class="w"> </span>&lt;run_id&gt;<span class="w"> </span>--question<span class="w"> </span>q-1<span class="w"> </span>--answer<span class="w"> </span><span class="s2">"SQLite"</span><span class="w"> </span><span class="o">[</span>--channel<span class="w"> </span>human<span class="p">|</span>agent<span class="o">]</span><span class="w"> </span><span class="o">[</span>--actor<span class="w"> </span>NAME<span class="o">]</span>
+<a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a><span class="c1"># Stage a batch from a file (stageAnswers)</span>
+<a id="__codelineno-29-4" name="__codelineno-29-4" href="#__codelineno-29-4"></a>minerva<span class="w"> </span>answer<span class="w"> </span>--run<span class="w"> </span>&lt;run_id&gt;<span class="w"> </span>--answers-file<span class="w"> </span>answers.json<span class="w"> </span><span class="o">[</span>--channel<span class="w"> </span>human<span class="p">|</span>agent<span class="o">]</span><span class="w"> </span><span class="o">[</span>--actor<span class="w"> </span>NAME<span class="o">]</span>
+<a id="__codelineno-29-5" name="__codelineno-29-5" href="#__codelineno-29-5"></a><span class="c1"># The open set with set_id, required and each question's latest draft (getQuestions)</span>
+<a id="__codelineno-29-6" name="__codelineno-29-6" href="#__codelineno-29-6"></a>minerva<span class="w"> </span>questions<span class="w"> </span>--run<span class="w"> </span>&lt;run_id&gt;<span class="w"> </span><span class="o">[</span>--channel<span class="w"> </span>human<span class="p">|</span>agent<span class="o">]</span><span class="w"> </span><span class="o">[</span>--json<span class="o">]</span>
+<a id="__codelineno-29-7" name="__codelineno-29-7" href="#__codelineno-29-7"></a><span class="c1"># Every parked run with the same per-question fields (listPending)</span>
+<a id="__codelineno-29-8" name="__codelineno-29-8" href="#__codelineno-29-8"></a>minerva<span class="w"> </span>pending<span class="w"> </span><span class="o">[</span>--all<span class="o">]</span><span class="w"> </span><span class="o">[</span>--json<span class="o">]</span>
+<a id="__codelineno-29-9" name="__codelineno-29-9" href="#__codelineno-29-9"></a><span class="c1"># Submit the whole open set once (submitStaged)</span>
+<a id="__codelineno-29-10" name="__codelineno-29-10" href="#__codelineno-29-10"></a>minerva<span class="w"> </span>submit<span class="w"> </span><span class="o">(</span>--run<span class="w"> </span>&lt;run_id&gt;<span class="w"> </span><span class="p">|</span><span class="w"> </span>--bundle<span class="w"> </span>&lt;dir&gt;<span class="o">)</span><span class="w"> </span><span class="o">[</span>--force<span class="o">]</span>
+</code></pre></div>
+<p><code>--channel</code> defaults to <code>human</code>. <code>minerva submit</code> also writes one line to stderr with the new
+status, e.g. <code>Run &lt;run_id&gt;: complete</code>, or <code>Run &lt;run_id&gt;: waiting_on_human (parked on a new
+question set: ...)</code> when the driver raised more questions.</p>
+<h3 id="the-answers-file">The answers file<a class="headerlink" href="#the-answers-file" title="Permanent link">&para;</a></h3>
+<p><code>--answers-file</code> takes the <code>stageAnswers</code> params without <code>run_id</code> and <code>channel</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>answers</code></td>
+<td><code>[{question_id, answer}]</code></td>
+<td>Non-empty. <code>answer</code> is a string, or an array of strings for <code>multi-select</code></td>
+</tr>
+<tr>
+<td><code>actor</code></td>
+<td>string?</td>
+<td>Who gave the answers. <code>--actor</code> overrides it; both default to the channel</td>
+</tr>
+</tbody>
+</table>
+<p>Any other field, an empty <code>answers</code> array, or an entry without a string <code>question_id</code> and a
+string or string-array <code>answer</code> is rejected with <code>VALIDATION_FAILED</code> before the run is read.
+<code>stageAnswers</code> then checks each entry against the open set as usual.</p>
+<p><strong>Example</strong> (<code>answers.json</code>):
+<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="p">{</span><span class="nt">"answers"</span><span class="p">:[{</span><span class="nt">"question_id"</span><span class="p">:</span><span class="s2">"q-4"</span><span class="p">,</span><span class="nt">"answer"</span><span class="p">:</span><span class="s2">"Postgres later"</span><span class="p">}],</span><span class="nt">"actor"</span><span class="p">:</span><span class="s2">"consus"</span><span class="p">}</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>minerva<span class="w"> </span>answer<span class="w"> </span>--run<span class="w"> </span>&lt;run_id&gt;<span class="w"> </span>--answers-file<span class="w"> </span>answers.json
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:{</span><span class="nt">"run_id"</span><span class="p">:</span><span class="s2">"&lt;run_id&gt;"</span><span class="p">,</span><span class="nt">"staged"</span><span class="p">:[</span><span class="s2">"q-4"</span><span class="p">],</span><span class="nt">"missing_required"</span><span class="p">:[]}}</span>
+</code></pre></div></p>
+<p><code>minerva-plan</code> reports the same fields when it exits <code>2</code>: each entry of <code>pending_questions</code> has
+<code>id</code>, <code>text</code>, <code>channel</code>, <code>set_id</code>, <code>required</code> and <code>draft</code>.</p>
+<h2 id="the-minerva-report-command">The <code>minerva report</code> command<a class="headerlink" href="#the-minerva-report-command" title="Permanent link">&para;</a></h2>
+<p><code>minerva report</code> is a CLI command rather than an ABI method. It is read-only and offline, reads only
+<code>MINERVA_HOME</code>, and never writes, moves or deletes anything (it does not even create a missing home).
+<code>--output json</code> (or <code>--json</code>) prints one object that a caller such as a Pantheon adapter can parse.
+The default text view and <code>--output html</code> (<code>--html</code>, a single self-contained file on stdout) render
+that same object.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts<span class="w"> </span>report<span class="w"> </span>--output<span class="w"> </span>json<span class="w"> </span>--stale-hours<span class="w"> </span><span class="m">6</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>report_format</code></td>
+<td>number</td>
+<td>Shape version of this object (currently <code>1</code>)</td>
+</tr>
+<tr>
+<td><code>generated_at</code></td>
+<td>string</td>
+<td>ISO 8601</td>
+</tr>
+<tr>
+<td><code>stale_threshold_hours</code></td>
+<td>number</td>
+<td><code>--stale-hours</code> (default <code>6</code>)</td>
+</tr>
+<tr>
+<td><code>instance</code></td>
+<td>object</td>
+<td><code>home</code>, <code>home_exists</code>, <code>host</code>, <code>cli_version</code>, <code>default_driver</code> (<code>MINERVA_DRIVER</code>, else <code>spawn</code>), <code>drivers_used</code>, <code>runtimes_used</code>, <code>lanes_used</code></td>
+</tr>
+<tr>
+<td><code>runs</code></td>
+<td>object</td>
+<td><code>total</code>, <code>by_status</code> (as stored), <code>by_effective_status</code> (with stale <code>in_progress</code> runs moved to <code>stuck</code>), <code>newest_created_at</code>, <code>unreadable: [{run_id, error}]</code></td>
+</tr>
+<tr>
+<td><code>parked</code></td>
+<td>ReportRun[]</td>
+<td>Every <code>waiting_on_human</code> run</td>
+</tr>
+<tr>
+<td><code>stuck</code></td>
+<td>ReportRun[]</td>
+<td>Every <code>in_progress</code> run idle longer than the threshold</td>
+</tr>
+<tr>
+<td><code>disk</code></td>
+<td>object</td>
+<td><code>workspaces_on_disk</code>, <code>workspaces_missing</code>, <code>workspace_bytes</code> (<code>null</code> with <code>--skip-bytes</code>), <code>ledger_entries</code>, <code>ledger_malformed_lines</code>, <code>ledger_unconsumed</code> (ledger entries whose workspace is still on disk), <code>terminal_without_ledger</code> (run ids)</td>
+</tr>
+<tr>
+<td><code>attention</code></td>
+<td>object</td>
+<td><code>unanswered_questions</code>, <code>parked_runs</code>, <code>stuck_runs</code>, <code>sessionless_runs</code> (open runs with neither a session nor a transcript to replay), <code>unreadable_runs</code>, <code>unconsumed_cleanup_signals</code></td>
+</tr>
+<tr>
+<td><code>all_runs</code></td>
+<td>ReportRun[]</td>
+<td>Every readable run</td>
+</tr>
+</tbody>
+</table>
+<p>A <strong>ReportRun</strong> has <code>run_id</code>, <code>status</code>, <code>effective_status</code> (<code>stuck</code> or the stored status), <code>created_at</code>, <code>age_hours</code>,
+<code>last_touched_at</code> / <code>idle_hours</code> (the newest mtime of <code>run.yaml</code>, <code>transcript.jsonl</code> and the run
+directory), <code>driver</code>, <code>runtime</code>, <code>lane</code>, <code>tool_id</code>, <code>target_repo</code>, <code>session_present</code>,
+<code>transcript_turns</code>, <code>workspace_path</code>, <code>workspace_on_disk</code>, <code>workspace_bytes</code>, <code>in_cleanup_ledger</code>,
+<code>park_bundle</code>, <code>open_questions: [{id, text, channel, required, escalated_at}]</code>, and
+<code>resume: {kind, continues_from, command}</code>. <code>kind</code> is <code>answer</code> (answer the open question),
+<code>resume-stuck</code> (nothing will move it; <code>command</code> is the <code>abortRun</code> call) or <code>none</code>. <code>continues_from</code>
+is <code>session</code>, <code>replay</code> (from the transcript) or <code>none</code>. A stuck run also carries <code>stuck_reason</code>.</p>
+<h2 id="error-codes">Error codes<a class="headerlink" href="#error-codes" title="Permanent link">&para;</a></h2>
+<p>Closed enum — all possible codes:</p>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NOT_FOUND</code></td>
+<td><code>run_id</code> doesn't exist in <code>MINERVA_HOME</code></td>
+</tr>
+<tr>
+<td><code>VALIDATION_FAILED</code></td>
+<td>Malformed request — missing required fields, invalid <code>run_id</code> (must be UUID-shaped), etc. Also <code>submitStaged</code> (or a multi-answer <code>submitAnswers</code>) with a required question of the open set unanswered, naming the missing ids</td>
+</tr>
+<tr>
+<td><code>WRONG_CHANNEL</code></td>
+<td><code>submitAnswers</code> <code>channel</code> doesn't match the question's enforced <code>channel</code></td>
+</tr>
+<tr>
+<td><code>NOT_READY</code></td>
+<td><code>getOutput</code> called before the run is <code>complete</code>; staging against a run that is not waiting or is claimed for resume</td>
+</tr>
+<tr>
+<td><code>UPSTREAM_ERROR</code></td>
+<td>An upstream dependency (e.g. Heimdall routing) failed</td>
+</tr>
+<tr>
+<td><code>UNKNOWN_METHOD</code></td>
+<td>Method name not recognized, or an unexpected internal error</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/mdostal/minerva" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "search.highlight", "search.suggest", "content.code.copy", "content.code.annotate"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

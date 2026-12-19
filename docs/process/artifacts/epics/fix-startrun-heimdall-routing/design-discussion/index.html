@@ -1,0 +1,1884 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Turns an idea into a spec and a plan, headless. The Pantheon's Planner.">
+      
+      
+        <meta name="author" content="Mathew Dostal">
+      
+      
+        <link rel="canonical" href="https://mdostal.github.io/minerva/docs/process/artifacts/epics/fix-startrun-heimdall-routing/design-discussion/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../../../assets/favicon.ico">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Design Discussion: Fix Minerva's startRun (Heimdall Routing Failure Chain) - Minerva</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../../../../stylesheets/brand.css">
+    
+    <script>__md_scope=new URL("../../../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#design-discussion-fix-minervas-startrun-heimdall-routing-failure-chain" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../../../.." title="Minerva" class="md-header__button md-logo" aria-label="Minerva" data-md-component="logo">
+      
+  <img src="../../../../../assets/icon.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Minerva
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Design Discussion: Fix Minerva's startRun (Heimdall Routing Failure Chain)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/mdostal/minerva" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mdostal/minerva
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../quickstart/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Quickstart
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../abi-reference/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  ABI Reference
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../mcp-server/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  MCP Server
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../integrations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Integrations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../configuration/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Configuration
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../vision/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Vision & Roadmap
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../../" class="md-tabs__link">
+          
+  
+  
+  Process & Design
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../contributing/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Contributing
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../changelog/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../../../.." title="Minerva" class="md-nav__button md-logo" aria-label="Minerva" data-md-component="logo">
+      
+  <img src="../../../../../assets/icon.svg" alt="logo">
+
+    </a>
+    Minerva
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/mdostal/minerva" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mdostal/minerva
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../abi-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ABI Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../mcp-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP Server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../integrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../vision/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vision & Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Process & Design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Process & Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How Minerva was designed
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_2" id="__nav_9_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Planning chain
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Planning chain
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../north-star/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    North star
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../discovery-brief/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Discovery brief
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../product-brief/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product brief
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../prd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PRD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../architecture-decisions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture and decisions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_3" id="__nav_9_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Review and decisions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Review and decisions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../decisions/kickoff-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kickoff review
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../spike-plugin-hive-drivability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Drivability spike
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../decisions/002-pr341-production-dependency/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    002: forked driver dependency
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../decisions/003-docs-site-generator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    003: docs site generator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../scope-forked-driver-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Forked driver scope
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Epics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../brand-system/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Brand system
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-what-are-we-doing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. What Are We Doing?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-what-i-found" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. What I Found
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-my-proposed-approach" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. My Proposed Approach
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-what-could-go-wrong" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. What Could Go Wrong
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-dependencies-and-constraints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Dependencies and Constraints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-open-questions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Open Questions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-verification-strategy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Verification Strategy
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-scale-assessment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Scale Assessment
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="design-discussion-fix-minervas-startrun-heimdall-routing-failure-chain">Design Discussion: Fix Minerva's <code>startRun</code> (Heimdall Routing Failure Chain)<a class="headerlink" href="#design-discussion-fix-minervas-startrun-heimdall-routing-failure-chain" title="Permanent link">&para;</a></h1>
+<div class="admonition quote">
+<p class="admonition-title">Planning artifact</p>
+<p>Published as written from <a href="https://github.com/mdostal/minerva/blob/main/.pHive/epics/fix-startrun-heimdall-routing/docs/design-discussion.md"><code>.pHive/epics/fix-startrun-heimdall-routing/docs/design-discussion.md</code></a>. It records the thinking at the time and is not kept in step with the code; the reference pages are the current behaviour.</p>
+</div>
+<p><strong>Epic:</strong> <code>fix-startrun-heimdall-routing</code></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>NORTH STAR
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>Goal: Enable the idea -&gt; plan -&gt; ticket-decomposition -&gt; Multica-execution pipeline to run fully async under agentic harnesses -- Minerva drives any Hive command headlessly (pause at a question, forward it out, resume from an answer). This epic exists because that entire premise was found to be unverifiable: startRun itself doesn't complete in a stock environment.
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>Audience: Human operator + other Pantheon services (Auriga-style routing). Minerva itself must stay harness/UI-agnostic.
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>Scale: Low concurrency per instance, but must support many parallel Minerva instances (one per repo / one per idea-intake session).
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>Pain points: Prior --resume-based approaches hit real production issues -- the fix in progress is making plugin-hive itself runner-agnostic, and separately Minerva's own agnostic-plan-driver already established a fail-open pattern for planning routes. Neither of those fixed startRun's own routing call, which this epic addresses.
+</code></pre></div>
+<hr />
+<h2 id="1-what-are-we-doing">1. What Are We Doing?<a class="headerlink" href="#1-what-are-we-doing" title="Permanent link">&para;</a></h2>
+<p>We're fixing a real, live-tested, reproducible break in Minerva's most basic ABI method. This
+isn't a research epic — the prior epic in this lineage was about establishing whether the async
+pipeline premise even held up, and it did the job of surfacing this. This one is different in
+kind: we already know exactly what's broken, we have file/line citations for all four defects, and
+two independent live black-box runs confirmed the failure chain against a real Heimdall instance.
+The job now is to design the fix, not discover the problem.</p>
+<p>Four defects, coupled into one failure chain: <code>resolveRuntimeRoute()</code> isn't fail-open, so any
+Heimdall hiccup throws straight through; the hardcoded <code>task-type=kickoff</code> value is invalid
+against Heimdall's real API (<code>planning</code>/<code>build</code>/<code>review</code> only); <code>dispatch.ts</code>'s catch-all relabels
+every handler-thrown error as <code>UNKNOWN_METHOD</code>, so an operator staring at logs can't tell "bad
+method name" from "Heimdall is down"; and because <code>allocateRun()</code> durably writes the run record
+and stands up the workspace before the first drive turn runs, every one of these failures leaves
+an orphaned run sitting at <code>status: "in_progress"</code> forever with no ledger trail.</p>
+<p>I want to be upfront that fixing all four mechanically doesn't fully unblock a live run today —
+see §5. But that's a deployment/config fact about this specific Heimdall instance, not a reason to
+scope this epic down. The four defects are genuinely Minerva's to fix regardless of what
+Heimdall's lane status says on any given day, and getting them right is what makes the pipeline
+testable once the environment catches up.</p>
+<p>There is one real embedded design decision here — not four independent bug tickets. That's what §3
+is for.</p>
+<h2 id="2-what-i-found">2. What I Found<a class="headerlink" href="#2-what-i-found" title="Permanent link">&para;</a></h2>
+<p><strong>What Heimdall actually is, first.</strong> This doc uses "Heimdall" as an established routing service,
+but it isn't one of the four sibling gods <code>.pHive/CONTEXT.md</code>'s Terminology lists (Auriga, Vulcan,
+Delphi, Multica), and the North Star above hedges with "Auriga-style routing" instead of naming it
+directly — worth resolving, not leaving implicit. Heimdall is confirmed to be its own real,
+standalone Pantheon service, a sibling repo (<code>pantheon/heimdall</code>), not a rename or subsystem of
+Auriga. Its own README: <em>"The health-aware lane gateway for Pantheon. Heimdall watches every
+LLM/runtime lane — a provider × account × runtime triple like claude@demo-lane, codex, or
+gemini-3-pro — reports whether each one is up, down, out of credit, or degraded, and actuates on
+that signal... Today Heimdall is the gateway plus advisory-router half of that vision: it senses
+lane health across 6 providers, actuates by toggling Multica agent concurrency, keeps each
+installation's own live model catalog."</em> So it's a distinct, real component — a lane-health-aware
+advisory router sitting below/alongside Auriga — and CONTEXT.md's god list omitting it is a
+doc-staleness gap (the same kind this session already caught with Consus, renamed from Delphi),
+not evidence it's unofficial here. That's a real follow-up, but a documentation correction to
+Pantheon's shared vocabulary substrate, not a code fix — flagged here, deliberately <strong>left out of
+this epic's story scope</strong>.</p>
+<p><strong>Does the "behind a contract" convention apply to <code>driver.ts</code>'s Heimdall calls?</strong> CONTEXT.md's
+v1/v2 Terminology convention says a not-yet-built god's callers live "behind a contract, so it
+swaps in cleanly once that god exists." Heimdall <em>does</em> exist, but <code>driver.ts</code>'s calls to it
+(<code>resolveRuntimeRoute()</code>, <code>availableRouteUrl()</code>) are direct, unwrapped <code>fetch()</code> calls, not calls
+through any contract/interface layer Minerva defines and could swap an implementation behind — the
+same is true of the sibling <code>resolvePlanningRoute()</code> in <code>agnostic-plan-driver.ts</code>. This epic's fix
+modifies <code>resolveRuntimeRoute()</code> in place — a typed error, an optional operator-declared fallback —
+without introducing any such abstraction layer. My position: that's acceptable in-scope simplicity
+for a bug-fix epic, not a gap this epic needs to close. Wrapping Heimdall access behind a contract
+is a real architectural investment (an interface, a second implementation or seam to justify it, a
+place to put it), and none of this epic's four defects stem from Heimdall being unwrapped — they
+stem from missing error handling and a bad literal, both fixable in place. But it's worth flagging
+rather than silently absorbing: leaving these calls unwrapped means a future need to substitute a
+mock, a different transport, or multiple Heimdall-like backends will have to introduce that seam
+from scratch, retrofitted onto call sites this epic is about to touch anyway. I'd record this as
+acknowledged architectural debt worth a line in a future epic's backlog, not as work this epic
+should take on now.</p>
+<p>The core defect: <code>resolveRuntimeRoute()</code> (<code>src/driver.ts:153-178</code>) throws on any fetch failure,
+non-2xx, non-JSON, or missing-field payload, with no try/catch anywhere between it and the ABI
+caller. <code>SpawnDriver.runTurn()</code> calls it unguarded at <code>driver.ts:595</code> — that's the default-driver
+exposure the requirement names directly.</p>
+<p>But it's not just <code>SpawnDriver</code>. <code>SubagentDriver.runTurn()</code> calls the identical unguarded
+<code>resolveRuntimeRoute()</code> at <code>driver.ts:670</code>, and <code>ForkedHiveDriver</code> calls it twice more, in
+<code>dispatchFresh()</code> (<code>driver.ts:871</code>) and <code>classify()</code> (<code>driver.ts:949</code>). So
+<code>MINERVA_DRIVER=subagent</code> and <code>MINERVA_DRIVER=forked</code> are exposed to the exact same failure mode
+as the default <code>spawn</code> driver, not just incidentally similar to it — same function, same call
+shape, same missing guard. On top of that, <code>submitAnswers()</code> (<code>kickoff-engine.ts:418</code>) calls
+<code>runTurnResumable()</code> with <code>driverForRecord()</code>, which falls back to the same module-level default
+<code>SpawnDriver</code> whenever a run wasn't routed through the agnostic planning driver — so a resume-turn
+hits this identically to a first turn.</p>
+<p>Task-type: <code>availableRouteUrl()</code> (<code>driver.ts:119-124</code>) hardcodes <code>task-type=kickoff</code> in the query
+string. The live diagnostic corroborated against a running Heimdall instance that this returns
+HTTP 400 <code>{"error":"invalid_task_type","allowed_task_types":["planning","build","review"]}</code>.
+<code>kickoff</code> isn't even a candidate in Heimdall's own allowed list — this was never going to work,
+Heimdall running or not.</p>
+<p>Debuggability: <code>dispatch.ts</code> already has two structurally distinct branches — "no such method" at
+lines 60-69, and "handler threw" at lines 71-85 — but the second branch coerces <em>any</em>
+non-<code>MinervaError</code> exception to <code>{code: "UNKNOWN_METHOD"}</code> (<code>dispatch.ts:78-84</code>). <code>startRun</code> is
+correctly dispatched and correctly recognized; it just throws inside its own handler. The two
+cases are currently indistinguishable to a caller.</p>
+<p>Orphan cleanup: <code>allocateRun()</code> (<code>run-manager.ts:281-330</code>) writes <code>run.yaml</code> with <code>status:
+"in_progress"</code> and creates the workspace at line 309, before <code>startRun()</code> (<code>kickoff-engine.ts</code>)
+even attempts the first turn at line 320 — no try/catch wraps that call. The fix-shaped mechanism
+already exists and is unused here: <code>abortRun()</code>/<code>recordCleanup()</code> (<code>cleanup-ledger.ts:43-77</code>) does
+exactly "transition to <code>aborted</code>, write one ledger record, emit one <code>cleanup_needed</code> event," and
+is already idempotent on an already-terminal run.</p>
+<p>Two things I want to flag before anyone reaches for the obvious fix. First,
+<code>driver-route.test.ts:97-103</code> already has an <code>assert.rejects(...)</code> that asserts today's
+throw-through behavior. This is not an "oops, nobody wrote a test" gap — someone deliberately
+encoded fail-loud as the intended contract, and the codebase has a repeated house style of "fail
+loudly, never guess" (<code>MINERVA_DRIVER</code>, <code>MINERVA_TURN_TIMEOUT_MS</code>, <code>MINERVA_TURN_RETRY_LIMIT</code> all
+throw on bad input rather than defaulting). Any fix that changes this needs to consciously rewrite
+that test, not just happen to pass or fail differently.</p>
+<p>Second, there's a sibling that looks like a ready-made template:
+<code>agnostic-plan-driver.ts:80-102</code>'s <code>resolvePlanningRoute()</code> is explicitly fail-open, with a doc
+comment literally titled "BULLETPROOF CLAUDE FALLBACK" that returns <code>null</code> on any doubt. It calls
+the same kind of endpoint, the same base-URL env resolution, even the same query shape
+(<code>task-type=planning</code>, which is a <em>valid</em> Heimdall value, unlike <code>kickoff</code>). It's tempting to just
+copy this pattern into <code>resolveRuntimeRoute()</code>. My take on why that's not obviously right is in
+§3.</p>
+<h2 id="3-my-proposed-approach">3. My Proposed Approach<a class="headerlink" href="#3-my-proposed-approach" title="Permanent link">&para;</a></h2>
+<p><strong>(a) What should <code>resolveRuntimeRoute()</code> do on failure?</strong> I don't think straight fail-open is
+right here, and I want to argue against it specifically rather than default to "copy the sibling
+pattern." Planning's fallback is safe <em>because</em> the fallback target is safe: if Heimdall can't be
+reached, <code>resolvePlanningRoute()</code> returns <code>null</code> and the caller silently keeps using the built-in
+<code>claude</code> driver — Claude is always spawnable, so "fail open" really means "fail into a known-good
+state Minerva itself decided was safe." <code>resolveRuntimeRoute()</code> has no such target: no documented
+"if Heimdall is unreachable, spawn X with model Y" default anywhere in the Driver contract
+(<code>driver.ts:191-198</code>), so <em>Minerva inventing one</em> would mean guessing a CLI/model pair with zero
+evidence it's a safe choice for a live drive turn — risking either unintended infrastructure or,
+worse, a false success while nothing real happens underneath.</p>
+<p>But "no safe fallback target exists" and "no safe fallback target could ever be defined" are
+different claims. This codebase already has a working precedent for the second kind:
+<code>MINERVA_TURN_TIMEOUT_MS</code>/<code>MINERVA_TURN_RETRY_LIMIT</code> fail loudly on bad or absent input, but use
+the operator's explicit value when present — not "guessing," because nothing is inferred, the
+operator states a value and the code either honors it verbatim or rejects it. I'm revising my
+recommendation to add that same shape: an optional <code>MINERVA_FALLBACK_CLI</code>/<code>MINERVA_FALLBACK_MODEL</code>
+pair, unset by default. Unset, <code>resolveRuntimeRoute()</code> behaves exactly as fail-fast describes below
+— a typed error, nothing guessed. If an operator has explicitly set <em>both</em>, a Heimdall failure
+falls back to that declared pair instead of throwing; if only one is set, that's malformed config
+and fails loudly the same way an invalid <code>MINERVA_TURN_TIMEOUT_MS</code> does, not silently ignored. This
+is categorically different from copying <code>resolvePlanningRoute()</code> verbatim: planning's fallback
+target is a value <em>Minerva</em> decided was universally safe; this one is a value the <em>operator</em>
+decided was safe for their own deployment — the same authority relationship the timeout/retry-limit
+precedent already establishes, not a new pattern invented for this epic.</p>
+<p>So my recommendation, <strong>locked for this epic</strong> rather than left open pending outside input, is:
+fail-fast is the default and only behavior when no fallback is configured — <code>resolveRuntimeRoute()</code>
+keeps throwing on Heimdall failure, same as today at the boundary, but with a typed, recognizable
+error (not an untyped <code>Error</code>) so the layers above can label it correctly instead of mislabeling it
+as <code>UNKNOWN_METHOD</code>. When an operator has explicitly configured
+<code>MINERVA_FALLBACK_CLI</code>/<code>MINERVA_FALLBACK_MODEL</code>, that declared pair is used instead. This satisfies
+"fail loudly, never guess" in both branches — unset never substitutes anything, configured never
+infers anything, only honors an explicit operator statement — respects the existing test's intent
+(never really "fail-open is wrong," just today's exact throw shape, which still holds for the
+unset-fallback default), and directly resolves what used to be Open Question 2 (§6): the "real safe
+fallback runtime" that question asked about doesn't need to come from outside Minerva or wait on
+Heimdall's owners, because the operator can declare it the same way they already declare timeout
+and retry values. A future epic where Minerva itself ships a built-in default with no operator
+declaration is a separate decision with its own justification, not something to smuggle in here.</p>
+<p><strong><code>getAdapter(cli)</code>'s silent fallback undermines the "used verbatim" framing above, and needs to be
+part of (a)'s design.</strong> <code>getAdapter()</code> (<code>driver.ts:583-591</code>) is a closed three-way switch —
+<code>"opencode"</code> and <code>"codex"</code> map to their adapters, and <em>anything else</em>, including a typo or
+unsupported value, silently falls through to <code>ClaudeAdapter</code>. If an operator sets
+<code>MINERVA_FALLBACK_CLI</code> to anything other than exactly <code>opencode</code>, <code>codex</code>, or <code>claude</code>, the
+fallback path this section just designed doesn't fail loudly the way the rest of it promises — it
+silently hands back <code>ClaudeAdapter</code>, which formats args assuming Claude's flag surface, and would
+spawn the wrong binary with the wrong argument shape while looking like it worked. This is a
+concrete, decidable addition to (a)'s design, not a new open question: <strong>validate
+<code>MINERVA_FALLBACK_CLI</code> against <code>getAdapter</code>'s known CLI set (<code>opencode</code>/<code>codex</code>/<code>claude</code>) at
+config-read time, and fail loudly on an unrecognized value</strong>, the same way an invalid
+<code>MINERVA_TURN_TIMEOUT_MS</code> fails loudly today. I'm picking that over the alternative — changing
+<code>getAdapter()</code> itself to throw on an unrecognized CLI — because <code>getAdapter()</code> is an existing,
+shared function with callers beyond this new fallback path; changing its default behavior touches
+all of them and is a bigger, less-contained blast radius than validating one new env var at the
+single new call site that reads it. The fix belongs at the boundary where the new config is read,
+not inside a general-purpose helper that predates this epic.</p>
+<p><strong>(b) Scope: all three drivers + <code>submitAnswers</code>, or just <code>SpawnDriver</code>/<code>startRun</code>?</strong> The
+requirement text names <code>startRun (default SpawnDriver)</code> specifically, but I think scoping the fix
+to just that call site would be a mistake, and I'd push back on reading the requirement that
+literally. The unguarded call is the exact same function, called the exact same unguarded way,
+from four call sites (<code>driver.ts:595</code>, <code>:670</code>, <code>:871</code>, <code>:949</code>) plus one more path (<code>submitAnswers</code>
+via <code>driverForRecord()</code> falling back to the same default driver). If we fix
+<code>SpawnDriver.runTurn()</code> only, <code>MINERVA_DRIVER=subagent</code>/<code>forked</code> and any resumed run stay exposed
+to the identical bug we just spent this epic diagnosing — that's not a hypothetical edge case,
+it's the same line of code reached from a different entry point. The actual fix — wrap the call,
+throw a typed error instead of an untyped one — is small enough per call site that doing it once
+(as close to <code>resolveRuntimeRoute()</code> itself as possible) covers all of them for free. I'd rather
+fix it at the root and verify all four/five call sites inherit the fix than patch <code>SpawnDriver</code>
+alone and leave a known gap on record. If there's a reason to explicitly defer
+<code>subagent</code>/<code>forked</code>, that should be a stated tradeoff in the epic, not an accident of reading the
+requirement narrowly.</p>
+<p>This scope call is safe specifically <em>because</em> of what §3(a) resolved to, not independent of it —
+worth stating explicitly rather than leaving the two decisions looking unrelated. A root-scoped
+fail-fast-with-typed-error fix only changes error <em>classification</em> everywhere it lands, and a
+root-scoped optional fallback only substitutes an <em>operator-declared</em> value everywhere — both
+uniform, low/declared risk regardless of call-site count. Had §3(a) instead resolved to an
+undeclared, Minerva-invented fail-open default, root-scoping this same way would propagate the
+"masking 'no runtime available' as false success" risk (§4, High) to every driver and
+<code>submitAnswers</code> simultaneously instead of containing it to one call site — a materially different
+blast radius. Fix-at-the-root is right given §3(a)'s actual resolution, and would need
+re-examination, not just re-application, if §3(a) were ever revisited toward an undeclared
+fail-open default.</p>
+<p><strong>(c) Debuggability fix — new <code>ErrorCode</code> vs. restructured dispatch response?</strong> I'd add a new
+<code>ErrorCode</code> value rather than restructure the <code>Response</code> type. <code>dispatch.ts</code> already has the two
+branches split structurally (lines 60-69 vs. 71-85); the only thing missing is a code that means
+"a recognized handler failed against an internal/upstream dependency," distinct from "no such
+method." Something like <code>UPSTREAM_ERROR</code> or <code>INTERNAL_ERROR</code> added to the 5-value union in
+<code>errors.ts:1-6</code>, with <code>dispatch.ts</code>'s handler-catch branch mapping any <code>MinervaError</code>-typed
+routing failure (from part (a)) to that code, and falling back to <code>UNKNOWN_METHOD</code> only for
+genuinely-uncaught unexpected exceptions if we want to be conservative about the blast radius of
+this change. This is deliberately the smallest change that fixes the actual complaint — an
+operator can now tell "bad method" from "Heimdall's down" — without touching the dispatch
+architecture.</p>
+<p><strong>(d) Orphaned-run cleanup — what should it do, and when?</strong> Hook <code>startRun()</code> to call
+<code>abortRun()</code>/<code>recordCleanup()</code> automatically when the first turn throws, wrapping the
+<code>runTurnResumable()</code> call at <code>kickoff-engine.ts:320</code> in a try/catch that catches exactly this
+failure and transitions the run to <code>aborted</code> before re-throwing (or before returning a structured
+failure — see open question in §6 on whether <code>startRun</code> should still surface the error to the
+caller after cleanup, which I believe it must, otherwise the caller never learns the run failed).
+This is AD-4-compliant by construction since <code>abortRun</code>/<code>recordCleanup</code> only records and signals,
+never deletes — the worktree <code>allocateWorktreeWorkspace</code> already created stays exactly where AD-4
+says it should, for an external system to reap. I don't think this should be scoped narrower (e.g.
+"just leave it for a human to call <code>abortRun</code> manually") — that's effectively not fixing the gap,
+just documenting it, and the mechanism is already sitting there unused specifically for this kind
+of situation.</p>
+<p>This needs to be checked against AD-5 directly: AD-5 says the stall invariant has no timeout and a
+held run must never auto-resolve into "a guessed or default answer." AD-5 governs a run that
+reached <code>waiting_on_human</code> — a real, human-facing pause where a question exists and is sitting
+unanswered. What this section handles is different in kind: an <em>orphan</em>, a run whose first turn
+never got far enough to reach <code>waiting_on_human</code> or surface any question at all. There's no
+human-facing state to preserve and no answer being guessed at — <code>aborted</code> here isn't standing in
+for an answer, it's recording that the run's own attempt to start failed before question-asking
+ever began. Transitioning an orphan to <code>aborted</code> doesn't auto-resolve a stall, because there was
+never a stall to resolve.</p>
+<p>That same distinction reconciles this against <code>docs/architecture.md</code>'s "No Autonomous Progress"
+section and the API Contract table's description of <code>abortRun</code> as an "Explicit cleanup trigger"
+(AD-4) — both describe a system where nothing advances a run except an explicit external call, and
+auto-invoking <code>abortRun</code>/<code>recordCleanup()</code> from inside <code>startRun()</code> looks, on its face, like the
+internal auto-advancement that principle rules out. But "No Autonomous Progress" is about a run
+continuing to move <em>forward</em> on its own between calls — a component polling, waiting, or advancing
+state without a caller asking it to, the failure mode <code>pollAndResumeConsusAnswers</code> is carefully
+scoped to avoid. An orphaned run isn't progressing at all, and terminating it is not forward
+motion; it happens synchronously inside the same <code>startRun()</code> call that failed, not on a later
+autonomous tick — closer to <code>dispatch.ts</code> rejecting a call to an unrecognized method than to a
+background process silently advancing state on its own schedule. That's a legitimate, narrow
+exception to "explicit cleanup trigger," but it's an exception, and should be stated as one here
+rather than left for an implementer to notice or miss.</p>
+<h2 id="4-what-could-go-wrong">4. What Could Go Wrong<a class="headerlink" href="#4-what-could-go-wrong" title="Permanent link">&para;</a></h2>
+<p><strong>High: masking "no runtime available" as false success.</strong> This is the reason I'm arguing against
+straight fail-open in §3(a), and it's still the risk to guard even with the revised
+optional-fallback recommendation: an implementer who skips validating that <em>both</em>
+<code>MINERVA_FALLBACK_CLI</code>/<code>MINERVA_FALLBACK_MODEL</code> are present before using either could make
+<code>resolveRuntimeRoute()</code> return a half-configured default silently, and a caller would see
+<code>startRun</code> "succeed" against something never actually confirmed to work. That's strictly worse than
+today's loud failure. This needs to be caught in review, not just in this doc.</p>
+<p><strong>Medium: breaking <code>driver-route.test.ts:97-103</code> without updating it consciously.</strong> The test
+currently asserts throw-through as intentional. My proposed fix (typed error, still throws) should
+keep this test mostly intact modulo the error shape, but if someone's fix instinct is "make it
+fail-open," this test breaks and if it's just deleted or loosely patched to pass, the codebase
+loses its only documented signal that this behavior was deliberate. Whoever implements needs to
+touch this test with intent, and the story description should say so explicitly.</p>
+<p><strong>Medium: accidentally widening or narrowing <code>runTurnResumable()</code>'s retry scope.</strong> It retries only
+<code>TurnTimeoutError</code> today (<code>kickoff-engine.ts:96</code>), with an explicit comment that everything else
+propagates immediately, unchanged. If we introduce a new typed routing error and don't think
+carefully about whether it should also extend <code>TurnTimeoutError</code> or be retried, we either
+accidentally make routing failures retry (masking a real Heimdall outage as transient) or leave it
+correctly excluded but need to say so on purpose rather than by omission. I lean toward explicitly
+<em>not</em> retrying routing failures — a Heimdall 400 or connection refusal isn't going to fix itself
+on a retry the way a slow turn timeout might — but this should be a stated decision in the story,
+not an implicit side effect of the type hierarchy chosen.</p>
+<p><strong>High: task-type guessing risk.</strong> If the story picks a value among <code>planning</code>/<code>build</code>/<code>review</code>
+without confirming it against Heimdall's actual contract, it doesn't fail loudly — it silently
+misroutes into the wrong capacity/eligibility pool on Heimdall's side. That's a materially worse
+failure mode than today's clean 400, because today's failure is at least legible; a
+wrong-but-valid task-type would look like it's working. This is the one defect in the set where
+"just ship something" is actively dangerous rather than merely incomplete. See §5/§6 — I think
+this needs an answer from outside Minerva's own code before it's implemented.</p>
+<p><strong>Low: partial-state cleanup touching an already-real worktree.</strong> <code>allocateWorktreeWorkspace</code> may
+have already created a git worktree by the time cleanup runs. <code>abortRun</code>/<code>recordCleanup</code> doesn't
+touch the worktree at all (record + signal only), so this is low risk mechanically, but it's worth
+calling out that the fix must resist the temptation to "helpfully" delete the half-created
+worktree — that would violate AD-4 outright.</p>
+<h2 id="5-dependencies-and-constraints">5. Dependencies and Constraints<a class="headerlink" href="#5-dependencies-and-constraints" title="Permanent link">&para;</a></h2>
+<p><strong>AD-4</strong> (<code>cleanup-ledger.ts:1-5</code>): Minerva never deletes <code>workspace_path</code> or <code>state_path</code> itself
+— record and signal only, external system does the reaping. Any orphan-cleanup design that reaches
+for <code>rm -rf</code> or equivalent is out of bounds by standing decision, not by this epic's own judgment.</p>
+<p><strong>The <code>ErrorCode</code> union is closed at 5 values today</strong> (<code>errors.ts:1-6</code>: <code>NOT_FOUND</code>,
+<code>VALIDATION_FAILED</code>, <code>WRONG_CHANNEL</code>, <code>NOT_READY</code>, <code>UNKNOWN_METHOD</code>). Adding a 6th is a real, if
+small, API surface change — anything consuming Minerva's dispatch responses and pattern-matching
+on the current 5 values should be checked for exhaustiveness assumptions.</p>
+<p><strong>Even a fully correct fix does not unblock a live run in this environment today.</strong> The
+live-tested Heimdall instance reports the <code>claude@demo-lane</code> execution lane as <code>"down"</code> /
+unconfigured. That's a Heimdall-side deployment/config gap, not a Minerva code defect, and it's
+explicitly out of this epic's scope — worth stating plainly so nobody treats "the live re-test in
+§7 still doesn't fully succeed end-to-end" as evidence the code fix failed.</p>
+<p><strong>The correct Heimdall task-type value is a real external dependency, not a research gap.</strong> None
+of <code>planning</code>/<code>build</code>/<code>review</code> is self-evidently "the kickoff/drive-turn one" from Minerva's side
+alone — <code>agnostic-plan-driver.ts</code> already claimed <code>planning</code> for its own turn kind, so it's
+plausible but not certain that <code>startRun</code>'s turn maps to <code>build</code>. This needs to be confirmed
+against Heimdall's actual contract or its owners before implementation locks in a value; guessing
+here is the one place in this epic where "ship something reasonable" is worse than blocking on an
+answer.</p>
+<h2 id="6-open-questions">6. Open Questions<a class="headerlink" href="#6-open-questions" title="Permanent link">&para;</a></h2>
+<ol>
+<li>
+<p><strong>What is the correct Heimdall task-type value for <code>startRun</code>'s drive turn?</strong> <code>kickoff</code> is
+confirmed invalid. <code>build</code> is my best guess by elimination (planning is taken, review implies an
+already-produced artifact), but I want to flag this as a guess, not a finding — this should be
+confirmed with Heimdall's API owners before it's hardcoded, given the misrouting risk in §4.</p>
+</li>
+<li>
+<p><strong>~~Is fail-fast-with-a-typed-error the right call, or is there a real safe fallback runtime I'm
+not aware of?~~ Resolved in §3(a), not left open.</strong> The original framing assumed a safe fallback
+had to be one Minerva itself could guess, or a pre-existing deploy convention I'd missed. §3(a)
+reframes this: an operator-declared <code>MINERVA_FALLBACK_CLI</code>/<code>MINERVA_FALLBACK_MODEL</code> pair (unset by
+default, fail-fast when absent, used verbatim when present) answers this from inside Minerva's own
+config surface, on the same precedent as <code>MINERVA_TURN_TIMEOUT_MS</code>/<code>MINERVA_TURN_RETRY_LIMIT</code>. No
+outside confirmation needed for this one — Open Question 1 (task-type) remains the genuinely
+external question.</p>
+</li>
+<li>
+<p><strong>Is there an ADR or story doc explaining why <code>resolveRuntimeRoute()</code> was made non-fail-open
+while <code>resolvePlanningRoute()</code> was made fail-open?</strong> <code>driver-route.test.ts:97-103</code> confirms it's
+tested and intentional, but nothing in <code>driver.ts</code> explains <em>why</em> the two diverge. Worth a check
+of <code>docs/architecture.md</code> and prior epic/story notes before this epic overrides or reaffirms that
+divergence — if a prior decision already reasoned through this exact question, we should cite it
+rather than re-derive it.</p>
+</li>
+<li>
+<p><strong>Should <code>startRun</code> still return a failure to its ABI caller after running automatic cleanup,
+or does successful cleanup change what gets surfaced?</strong> I've assumed yes (cleanup is a side
+effect, not a way to swallow the original error) but this should be an explicit decision in the
+story, not implicit in whoever writes the try/catch.</p>
+</li>
+<li>
+<p><strong>Are <code>SubagentDriver</code>/<code>ForkedHiveDriver</code>/<code>submitAnswers</code> genuinely in scope for this epic, or
+deliberately deferred?</strong> I've argued for "in scope, fix at the root" in §3(b). If the epic owner
+disagrees and wants to scope strictly to the literal requirement text, that's a legitimate call,
+but I'd want it stated as a conscious tradeoff with the known gap left on record, not discovered
+later as an oversight.</p>
+</li>
+<li>
+<p><strong>Does the new <code>ErrorCode</code> value need any downstream consumer sign-off</strong> — i.e. do other
+Pantheon services (Auriga-style routers, per the North Star) pattern-match on Minerva's current
+5-value <code>ErrorCode</code> union in a way that adding a 6th could break? Not established either way in
+the research; worth a quick check before treating this as purely additive.</p>
+</li>
+</ol>
+<h2 id="7-verification-strategy">7. Verification Strategy<a class="headerlink" href="#7-verification-strategy" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>VERIFICATION PLAN
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>Unit / existing suite:
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>  - driver-route.test.ts:97-103 must be consciously rewritten (not left to incidentally pass/fail) to assert the NEW intended behavior of resolveRuntimeRoute() on Heimdall failure -- specifically, that it throws a typed/distinguishable error rather than a generic Error, per the §3(a) decision.
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>  - New test for resolveRuntimeRoute()'s optional MINERVA_FALLBACK_CLI/MINERVA_FALLBACK_MODEL path (§3a, locked decision): unset means throw the typed error (default, unchanged from above); only one of the pair set fails loudly the same way an invalid MINERVA_TURN_TIMEOUT_MS does today, not silently ignored; both set uses the declared pair instead of throwing on Heimdall failure.
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>  - New coverage needed for SubagentDriver.runTurn() and ForkedHiveDriver's dispatchFresh()/classify() exercising the identical Heimdall-failure path, if §3(b)'s "fix at the root, verify all call sites" scope is adopted -- confirming the fix at resolveRuntimeRoute() actually propagates correctly through all four/five call sites rather than assuming it by inspection.
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>  - New test for dispatch.ts's handler-catch branch distinguishing the new ErrorCode (routing/upstream failure) from real UNKNOWN_METHOD (unrecognized method name) -- both branches already exist structurally (dispatch.ts:60-69 vs 71-85), so this is a targeted addition, not new infrastructure.
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>  - New test for startRun's first-turn-failure path asserting abortRun()/recordCleanup() fires exactly once and the run transitions to "aborted" with a CleanupLedgerRecord + cleanup_needed event -- reusing cleanup-ledger.ts's existing idempotency guarantees rather than re-testing them.
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>  - Regression check on runTurnResumable() (kickoff-engine.ts:90-101) confirming the new routing-error type does NOT get swept into the TurnTimeoutError retry path, per the §4 medium risk.
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>Live / integration (secondary, environment-permitting):
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>  - Once task-type + fail-fast decisions land, re-run the same live black-box startRun invocation used in this epic's research (npx tsx bin/minerva.ts against dev) to confirm the first drive turn now gets PAST resolveRuntimeRoute() -- i.e. either a valid Heimdall route response, or a clean, correctly-labeled error instead of today's UNKNOWN_METHOD-mislabeled throw.
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>  - Full end-to-end success (an actual completed turn) is expected to still be blocked by the out-of-scope Heimdall claude@demo-lane lane status ("down") -- this is a known, accepted limit on what "verified" can mean for this epic, not a fix failure.
+</code></pre></div>
+<h2 id="8-scale-assessment">8. Scale Assessment<a class="headerlink" href="#8-scale-assessment" title="Permanent link">&para;</a></h2>
+<p><strong>Suggested story sequencing (TPM review).</strong> The recommended split is four stories, not four
+independent tickets: <strong>S1</strong> = fail-fast-by-default + operator fallback config (§3a, including the
+<code>getAdapter</code> validation addition above) + root-scoping across all three drivers (§3b), as <em>one</em>
+story — (b)'s root-scoping isn't separate work, it's inherited for free once (a) is fixed at
+<code>resolveRuntimeRoute()</code> itself rather than at a single call site. <strong>S2</strong> = the new <code>ErrorCode</code> +
+<code>dispatch.ts</code> debuggability fix (§3c), depends on S1 because it needs S1's typed error to exist
+before it can be mapped. <strong>S3</strong> = auto-cleanup via <code>abortRun</code>/<code>recordCleanup</code> (§3d), also depends
+on S1 — it needs S1's typed error to distinguish an orphan cleanly from other failures. <strong>S4</strong> =
+the task-type value fix (§6 Q1), an independent/parallel track, externally blocked pending an
+answer from Heimdall's owners.</p>
+<p>Two escalations to track against this sequencing, neither resolved by this doc: (1) there's no
+named owner or timeline yet for getting the task-type answer from Heimdall's owners (S4) — worth
+flagging explicitly so it doesn't drift indefinitely without one; (2) whether the new <code>ErrorCode</code>'s
+6th union value (S2) needs sign-off from downstream Pantheon consumers that pattern-match on the
+current 5-value union is already Open Question 6 above — cross-referenced here, not re-litigated,
+but worth the epic owner tracking against S2 specifically, since that's the story where it becomes
+real.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>SCALE ASSESSMENT
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>Files touched: src/driver.ts (resolveRuntimeRoute + 3 driver classes' call sites), src/dispatch.ts (catch-all branch), src/errors.ts (ErrorCode union), src/kickoff-engine.ts (startRun's first-turn wrapping + submitAnswers), src/run-manager.ts / src/cleanup-ledger.ts (wiring, not new mechanism), src/driver-route.test.ts (conscious rewrite) plus new tests across driver classes and dispatch.
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>Design decisions embedded: one real one -- fail-fast-by-default, with an optional operator-declared MINERVA_FALLBACK_CLI/MINERVA_FALLBACK_MODEL fallback, for resolveRuntimeRoute() (§3a). This is genuine architectural judgment, not a coin flip, and it's the crux of the whole epic -- but it is a decision this doc locks in, not one left open for implementation to re-litigate; the open question that used to gate it (§6 Q2) is resolved by the fallback-config reasoning in §3(a) itself, via the same precedent MINERVA_TURN_TIMEOUT_MS/MINERVA_TURN_RETRY_LIMIT already establish. The other three defects (task-type, debuggability, cleanup) are comparatively mechanical once the task-type value is confirmed externally (Open Question 1 -- still genuinely open, the only one of the six still gated on an outside party) and the error-handling shape from (a) is applied, since (b)/(c)/(d) all build on top of (a)'s decision.
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>Coupling: high internal coupling -- (b)'s scope call is contingent on (a) having resolved to fail-fast (see §3b), determining how many call sites (c)'s new ErrorCode needs to be threaded through, and (d)'s cleanup hook needs (a)'s typed error to know what to catch. These aren't four independent fixes landing in parallel; they're one fix with three riders that only make sense after the core decision in (a) is applied. That argues for keeping this as one epic rather than fragmenting into unrelated tickets, even though the individual code changes per file are each small.
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>External dependency and sizing risk: the task-type value (Open Question 1) is a hard blocker on truly finishing the mechanical portion of the fix with confidence -- implementation can proceed on (a)/(c)/(d) in parallel with that inquiry, but shouldn't hardcode a guessed task-type value without it being flagged as provisional. That's a distinct risk dimension from Small/Medium/Large sizing, worth naming explicitly: "Medium" assumes the task-type answer arrives on a timeline compatible with story sequencing. If confirmation stalls, scope doesn't grow -- no new files, no new mechanism -- but sequencing does: (b)'s call-site propagation ships fine without it, but the task-type story plus §7's live-integration step would hold at "implemented but blocked on confirmation" rather than close. Track that as a schedule risk on the task-type story specifically, not a reason to inflate Medium to Large.
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>Recommendation: Medium. Not Small -- §3(a) required real architectural reasoning (fail-open vs. fail-fast vs. operator-declared fallback) even though it's now a locked decision rather than an open one, and §3(b)'s scope call has real technical consequences contingent on that decision (see §3b). Not Large -- no new subsystems, no new mechanisms (cleanup-ledger already exists and just needs wiring), and the total file footprint is bounded and well-understood from the research brief's citations. This is a well-scoped bug-fix epic with one genuine architecture call embedded in it -- decompose into stories roughly along the four defects, sequenced so (a)'s decision lands before (b)/(c)/(d)'s implementation, with the task-type external dependency (§6.1) tracked as a story-blocking, sequencing-risk question rather than guessed around.
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>SCOPE_CLASS: single-epic
+</code></pre></div>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/mdostal/minerva" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../../../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "search.highlight", "search.suggest", "content.code.copy", "content.code.annotate"], "search": "../../../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

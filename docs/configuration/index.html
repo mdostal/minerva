@@ -1,0 +1,2145 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Turns an idea into a spec and a plan, headless. The Pantheon's Planner.">
+      
+      
+        <meta name="author" content="Mathew Dostal">
+      
+      
+        <link rel="canonical" href="https://mdostal.github.io/minerva/docs/configuration/">
+      
+      
+        <link rel="prev" href="../architecture/">
+      
+      
+        <link rel="next" href="../vision/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/favicon.ico">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Configuration - Minerva</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/brand.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#configuration" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Minerva" class="md-header__button md-logo" aria-label="Minerva" data-md-component="logo">
+      
+  <img src="../assets/icon.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Minerva
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Configuration
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/mdostal/minerva" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mdostal/minerva
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../quickstart/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Quickstart
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../abi-reference/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  ABI Reference
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp-server/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  MCP Server
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../integrations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Integrations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="./" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Configuration
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../vision/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Vision & Roadmap
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../process/" class="md-tabs__link">
+          
+  
+  
+  Process & Design
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../contributing/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Contributing
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../changelog/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Minerva" class="md-nav__button md-logo" aria-label="Minerva" data-md-component="logo">
+      
+  <img src="../assets/icon.svg" alt="logo">
+
+    </a>
+    Minerva
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/mdostal/minerva" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mdostal/minerva
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../abi-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ABI Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP Server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../integrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#environment-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Environment variables
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Environment variables">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pantheon-caller-token" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pantheon caller token
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#claude-credential-for-spawned-children" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Claude credential for spawned children
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#driver-selection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Driver selection
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#heimdall-routing-fallback" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Heimdall routing fallback
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pre-baked-plan-defaults" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pre-baked plan defaults
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Pre-baked plan defaults">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Modes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#config-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Config file
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#per-run-override" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Per-run override
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#operator-defaults-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Operator defaults file
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hiveconfigyaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        hive.config.yaml
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-minerva_allowed_target_repos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security: MINERVA_ALLOWED_TARGET_REPOS
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vision/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vision & Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Process & Design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Process & Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How Minerva was designed
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_2" id="__nav_9_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Planning chain
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Planning chain
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/artifacts/north-star/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    North star
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/artifacts/discovery-brief/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Discovery brief
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/artifacts/product-brief/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product brief
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/artifacts/prd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PRD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/artifacts/architecture-decisions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture and decisions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_3" id="__nav_9_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Review and decisions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Review and decisions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/artifacts/decisions/kickoff-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kickoff review
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/artifacts/spike-plugin-hive-drivability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Drivability spike
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/artifacts/decisions/002-pr341-production-dependency/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    002: forked driver dependency
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/artifacts/decisions/003-docs-site-generator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    003: docs site generator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/artifacts/scope-forked-driver-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Forked driver scope
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/artifacts/epics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Epics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/brand-system/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Brand system
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#environment-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Environment variables
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Environment variables">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pantheon-caller-token" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pantheon caller token
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#claude-credential-for-spawned-children" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Claude credential for spawned children
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#driver-selection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Driver selection
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#heimdall-routing-fallback" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Heimdall routing fallback
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pre-baked-plan-defaults" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pre-baked plan defaults
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Pre-baked plan defaults">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Modes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#config-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Config file
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#per-run-override" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Per-run override
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#operator-defaults-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Operator defaults file
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hiveconfigyaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        hive.config.yaml
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-minerva_allowed_target_repos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security: MINERVA_ALLOWED_TARGET_REPOS
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">&para;</a></h1>
+<h2 id="environment-variables">Environment variables<a class="headerlink" href="#environment-variables" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Purpose</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MINERVA_DRIVER</code></td>
+<td>Driver selection: <code>spawn</code> or <code>forked</code></td>
+<td><code>spawn</code></td>
+</tr>
+<tr>
+<td><code>MINERVA_DRIVE_MODEL</code></td>
+<td>Model used to drive a planning turn</td>
+<td><code>claude-haiku-4-5-20251001</code></td>
+</tr>
+<tr>
+<td><code>MINERVA_TURN_TIMEOUT_MS</code></td>
+<td>Per-turn ceiling in milliseconds</td>
+<td><code>600000</code> (10 min)</td>
+</tr>
+<tr>
+<td><code>MINERVA_HOME</code></td>
+<td>Run-state root directory</td>
+<td><code>~/.minerva</code></td>
+</tr>
+<tr>
+<td><code>MINERVA_GIT_EMAIL</code></td>
+<td>Author email on the commit Minerva makes when it commits a finished plan into the target repo</td>
+<td><code>minerva@users.noreply.github.com</code></td>
+</tr>
+<tr>
+<td><code>MINERVA_GIT_NAME</code></td>
+<td>Author name on that commit</td>
+<td><code>minerva</code></td>
+</tr>
+<tr>
+<td><code>PANTHEON_API_URL</code></td>
+<td>Pantheon core-api base URL, used for route selection (<code>/api/route/select</code>) and backlog reads/writes (<code>/api/backlog/issues</code>). The Pantheon runtime exports it.</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>PANTHEON_CORE_API_URL</code></td>
+<td>Overrides <code>PANTHEON_API_URL</code></td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>MINERVA_PANTHEON_CORE_API_URL</code></td>
+<td>Minerva-only override; wins over both of the above</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>MINERVA_PANTHEON_ROUTE_SELECT_URL</code></td>
+<td>Exact route-select URL; bypasses the core-api base URL for route selection only</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>MINERVA_OPERATOR_TOKEN_TAGS</code></td>
+<td>Portunus tag selector of Minerva's own caller token, sent as <code>x-pantheon-operator-token</code> on every core-api write (see <a href="#pantheon-caller-token">Pantheon caller token</a>). Never the operator token.</td>
+<td><code>provider=pantheon,kind=caller-token,caller=runtime-agent</code></td>
+</tr>
+<tr>
+<td><code>PANTHEON_SECRETS_SHARED_DIR</code></td>
+<td>Secrets dir core-api injects that token into; in Pantheon, the runtime's own dir</td>
+<td><code>/pantheon-secrets</code></td>
+</tr>
+<tr>
+<td><code>MINERVA_OPERATOR_TOKEN_INJECT</code></td>
+<td><code>off</code> skips the token inject (the test suite sets it)</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>MINERVA_CLAUDE_TOKEN_TAGS</code></td>
+<td>Portunus tag selector of the Claude credential handed to spawned <code>claude</code> children when neither <code>CLAUDE_CODE_OAUTH_TOKEN</code> nor <code>~/.zshrc</code> provides one (see <a href="#claude-credential-for-spawned-children">Claude credential for spawned children</a>). Injected via <code>POST /api/secrets/inject</code> once per process, read, deleted; the value goes only into the child's env. Unresolvable: the child spawns as before and the reason is logged once</td>
+<td><code>$MULTICA_RUNTIME_CLAUDE_TOKEN_TAGS</code>, else <code>provider=anthropic,project=ffevents</code></td>
+</tr>
+<tr>
+<td><code>MINERVA_CLAUDE_CREDENTIAL_INJECT</code></td>
+<td><code>off</code> skips the Claude credential inject (the test suite sets it)</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>MINERVA_PLAN_DEFAULTS</code></td>
+<td>Path to a plan-defaults YAML/JSON config file</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>MINERVA_PLAN_DEFAULTS_MODE</code></td>
+<td>Quick mode switch: <code>off</code>, <code>agent</code>, or <code>auto</code></td>
+<td><code>off</code></td>
+</tr>
+<tr>
+<td><code>MINERVA_HIVE_PLUGIN_DIR</code></td>
+<td>Path to a local <code>plugin-hive-fork</code> checkout — required for <code>MINERVA_DRIVER=forked</code> until plugin-hive#341 merges</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>MINERVA_ALLOWED_TARGET_REPOS</code></td>
+<td>Comma-separated list of allowed <code>target_repo</code> values (slugs and/or absolute paths). Unset = no restriction.</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>MINERVA_GIT_SIDE_EFFECTS</code></td>
+<td>The one switch for git network side effects. <code>off</code>: Minerva never clones, fetches, commits or pushes; <code>target_repo</code> must be a local path to an existing checkout, and the finished run reports the plan files it wrote and their branch (<code>plan_artifacts</code>) for the caller to commit and push. <code>on</code>: Minerva clones a slug/URL target on demand, commits the plan and pushes it. Any other value is an error</td>
+<td><code>off</code> when a Pantheon core-api URL is set (<code>PANTHEON_API_URL</code> and its overrides), otherwise <code>on</code></td>
+</tr>
+<tr>
+<td><code>MINERVA_RUN_EVENTS</code></td>
+<td><code>off</code> stops the terminal-run event (PANT-2086). Otherwise, when a run completes or is aborted and a Pantheon core-api URL is set, Minerva makes one <code>POST /api/gods/minerva/run-events</code> (<code>schema_version: 1</code>: status, <code>duration_ms</code>, question and escalation counts, and <code>kpis</code> <code>turns</code>, <code>escalations</code>, <code>auto_resolutions</code>, <code>time_to_spec_ms</code>) with its caller token; core-api forwards it to Argus. One attempt, 5 s timeout, no retry; the outcome is kept on the run record as <code>run_event</code> and a failure is logged without changing the run. No core-api URL: nothing is sent (the test suite also sets <code>off</code>)</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>MINERVA_PANTHEON_ADAPTER</code></td>
+<td><code>on</code> or <code>off</code> overrides whether <code>minerva-plan --ticket</code> parks onto its Pantheon ticket (PANT-705). Unset: on only when a core-api URL is set and <code>GET /api/plugins/minerva</code> reports the plugin enabled; then an exit-2 park posts its questions to <code>POST /api/feed/questions</code> on the ticket, and a rerun resumes the run once the answers are submitted</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>MINERVA_GIT_CLONE_PROTOCOL</code></td>
+<td>How a bare <code>owner/repo</code> <code>target_repo</code> slug is cloned: <code>https</code> (<code>https://github.com/&lt;slug&gt;.git</code>) or <code>ssh</code> (<code>git@github.com:&lt;slug&gt;.git</code>). Explicit URLs are always used as given.</td>
+<td><code>https</code></td>
+</tr>
+<tr>
+<td><code>MINERVA_REPO_CHECKOUT_BASE</code></td>
+<td>Where a slug/URL <code>target_repo</code> is cloned on demand (<code>&lt;base&gt;/&lt;repo&gt;</code>) when git side effects are on. Blank is treated as unset</td>
+<td><code>$MINERVA_HOME/repos</code> (<code>~/.minerva/repos</code>)</td>
+</tr>
+<tr>
+<td><code>MINERVA_SEED_REPO</code></td>
+<td>Opt-in seed for greenfield runs: a local git repo that a run with no resolved target repo is cut from as a worktree. Unset, such a run starts from a fresh empty git repo (<code>git init</code>) in its own workspace. Set but missing: <code>startRun</code> fails with <code>VALIDATION_FAILED</code></td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>HIVE_PLAN_AGNOSTIC_CLI</code></td>
+<td>Path to plugin-hive's <code>hive/agnostic/plan-agnostic.mjs</code>, the planner CLI used when planning is routed to a non-Claude runtime. Unset, Minerva looks in the installed plugin (<code>~/.claude/plugins/plugin-hive/</code>, then the newest <code>~/.claude/plugins/cache/plugin-hive/plugin-hive/&lt;version&gt;/</code>). When neither resolves (or the variable names a missing file), resolution fails with a <code>agnostic_plan_cli_unresolved</code> warning on stderr that names this variable, and the run plans with the built-in Claude driver</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>MINERVA_PLAN_AGNOSTIC</code></td>
+<td><code>off</code> disables routing planning to a non-Claude runtime</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>OPENCODE_BIN</code></td>
+<td><code>opencode</code> binary the non-Claude planner runs through</td>
+<td><code>opencode</code></td>
+</tr>
+<tr>
+<td><code>MINERVA_FALLBACK_CLI</code></td>
+<td>Fallback CLI command if Heimdall routing fails</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>MINERVA_FALLBACK_MODEL</code></td>
+<td>Fallback model if Heimdall routing fails (requires <code>MINERVA_FALLBACK_CLI</code>)</td>
+<td>unset</td>
+</tr>
+</tbody>
+</table>
+<h3 id="pantheon-caller-token">Pantheon caller token<a class="headerlink" href="#pantheon-caller-token" title="Permanent link">&para;</a></h3>
+<p>Pantheon's core-api guard refuses a write without a known token. Minerva runs as a dispatched
+board agent in the Pantheon runtimes, so it sends that runtime's agent token: the <code>runtime-agent</code>
+caller in Pantheon's <code>config/pantheon-callers.yaml</code>, whose route scope is what Minerva writes
+(<code>POST /api/route/select</code> and the <code>/api/backlog/issues</code> writes in plan-runner). Before each write
+(at most once a minute) Minerva asks core-api to inject the token selected by
+<code>MINERVA_OPERATOR_TOKEN_TAGS</code> into <code>$PANTHEON_SECRETS_SHARED_DIR</code> (<code>POST /api/secrets/inject</code>),
+reads the file, deletes it, and sends the value as <code>x-pantheon-operator-token</code>. The header name is
+historical; it carries any token the guard knows.</p>
+<p>Minerva never requests the operator token. A <code>MINERVA_OPERATOR_TOKEN_TAGS</code> carrying
+<code>kind=operator-token</code> is refused with a warning on stderr and nothing is injected; there is no
+fallback to it. A token that can't be resolved leaves the write unauthenticated, with the reason
+logged once: core-api then answers 401 under <code>enforce</code>.</p>
+<h3 id="claude-credential-for-spawned-children">Claude credential for spawned children<a class="headerlink" href="#claude-credential-for-spawned-children" title="Permanent link">&para;</a></h3>
+<p>Every driver spawns the runtime CLI as a child process (<code>claude -p</code>, the agnostic
+planner CLI). In Pantheon's Multica runtime the provider credential is injected into the agent's
+own process only, so a child inherits none and answers <code>Not logged in</code>. Minerva builds each
+child's env with this precedence: <code>CLAUDE_CODE_OAUTH_TOKEN</code> already set, then the token exported in
+<code>~/.zshrc</code>, then a token it asks core-api to inject (<code>MINERVA_CLAUDE_TOKEN_TAGS</code>) into
+<code>$PANTHEON_SECRETS_SHARED_DIR</code>. The file is deleted as soon as it is read; the value stays in memory
+and goes only into the child's env, never into Minerva's own. Only a <code>claude</code> route asks for it.
+When core-api or the secrets dir is missing (standalone use) nothing changes and the reason is
+logged once; a failed inject is retried at most once a minute.</p>
+<h3 id="driver-selection">Driver selection<a class="headerlink" href="#driver-selection" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># Default: spawn each turn as a claude -p / --resume subprocess</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nv">MINERVA_DRIVER</span><span class="o">=</span>spawn
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1"># Experimental: drive plugin-hive's headless-question protocol</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="c1"># Requires MINERVA_HIVE_PLUGIN_DIR until plugin-hive#341 merges</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="nv">MINERVA_DRIVER</span><span class="o">=</span>forked
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="nv">MINERVA_HIVE_PLUGIN_DIR</span><span class="o">=</span>/path/to/plugin-hive-fork
+</code></pre></div>
+<h3 id="heimdall-routing-fallback">Heimdall routing fallback<a class="headerlink" href="#heimdall-routing-fallback" title="Permanent link">&para;</a></h3>
+<p>If Heimdall routing is unavailable, set a fallback pair:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nv">MINERVA_FALLBACK_CLI</span><span class="o">=</span>claude
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nv">MINERVA_FALLBACK_MODEL</span><span class="o">=</span>claude-haiku-4-5-20251001
+</code></pre></div>
+<p>Both must be set or neither — partial config fails loudly.</p>
+<hr />
+<h2 id="pre-baked-plan-defaults">Pre-baked plan defaults<a class="headerlink" href="#pre-baked-plan-defaults" title="Permanent link">&para;</a></h2>
+<p>By default (<code>MINERVA_PLAN_DEFAULTS_MODE=off</code>), every question parks and waits for an explicit
+<code>submitAnswers</code> call. Pre-baked defaults let a run auto-answer predictable questions so it can
+drive itself to completion unattended.</p>
+<h3 id="modes">Modes<a class="headerlink" href="#modes" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>off</code></td>
+<td>All questions park — classic behavior (default)</td>
+</tr>
+<tr>
+<td><code>agent</code></td>
+<td>Auto-answer <code>agent</code>-channel questions; still park <code>human</code>-channel questions</td>
+</tr>
+<tr>
+<td><code>auto</code></td>
+<td>Auto-answer every question a default resolves; only truly unresolvable questions park</td>
+</tr>
+</tbody>
+</table>
+<p>Quick switch via environment:
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nv">MINERVA_PLAN_DEFAULTS_MODE</span><span class="o">=</span>agent<span class="w">   </span><span class="c1"># recommended headless posture</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nv">MINERVA_PLAN_DEFAULTS_MODE</span><span class="o">=</span>auto<span class="w">    </span><span class="c1"># fully unattended</span>
+</code></pre></div></p>
+<h3 id="config-file">Config file<a class="headerlink" href="#config-file" title="Permanent link">&para;</a></h3>
+<p>For richer control, point <code>MINERVA_PLAN_DEFAULTS</code> at a YAML or JSON file:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nv">MINERVA_PLAN_DEFAULTS</span><span class="o">=</span>/path/to/plan-defaults.yaml
+</code></pre></div>
+<p>Example config (<code>docs/plan-defaults.example.yaml</code> in the repo):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1"># off / agent / auto</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">agent</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="c1"># Answer sign-off / "ready to proceed?" gates affirmatively</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="nt">skip_sign_off</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="c1"># Answer tech-stack questions with this string</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="nt">tech_stack</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">TypeScript / Node.js</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="c1"># How to pick from a select option list: "recommended", "first", or "park" (never pick)</span>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="nt">select_strategy</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">recommended</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a>
+<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="c1"># Default for free-text questions. {idea} is interpolated with the run's idea brief.</span>
+<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="nt">free_text_default</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">&gt;-</span>
+<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="w">  </span><span class="no">Use your best judgment consistent with the idea brief and proceed with sensible,</span>
+<a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="w">  </span><span class="no">conventional defaults.</span>
+<a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a>
+<a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a><span class="c1"># Hard ceiling on auto-answers per drive sequence (loop guardrail)</span>
+<a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="nt">max_auto_answers</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">40</span>
+<a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a>
+<a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a><span class="c1"># Operator-pre-decided answers: matched by qid (exact) or question text (case-insensitive</span>
+<a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a><span class="c1"># substring, or a list of substrings); first match wins, overrides all generic rules above.</span>
+<a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a><span class="nt">answers</span><span class="p">:</span>
+<a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"metrics"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"telemetry"</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a><span class="w">    </span><span class="nt">answer</span><span class="p">:</span><span class="w"> </span><span class="s">"Yes,</span><span class="nv"> </span><span class="s">enable</span><span class="nv"> </span><span class="s">metrics."</span>
+<a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="s">"database"</span>
+<a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a><span class="w">    </span><span class="nt">answer</span><span class="p">:</span><span class="w"> </span><span class="s">"Postgres"</span>
+<a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a>
+<a id="__codelineno-4-29" name="__codelineno-4-29" href="#__codelineno-4-29"></a><span class="c1"># Optional suffix appended to the initial kickoff drive prompt</span>
+<a id="__codelineno-4-30" name="__codelineno-4-30" href="#__codelineno-4-30"></a><span class="nt">drive_prompt_suffix</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">null</span>
+</code></pre></div>
+<h3 id="per-run-override">Per-run override<a class="headerlink" href="#per-run-override" title="Permanent link">&para;</a></h3>
+<p>Pass a <code>defaults</code> object directly to <code>startRun</code> to override for a single run:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"startRun","params":{</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="s1">  "idea":"scaffold a new TypeScript library",</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="s1">  "defaults":{"mode":"auto","tech_stack":"TypeScript / Node.js"}</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="s1">}}'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
+</code></pre></div>
+<p>Precedence, highest first: inline per-run <code>defaults</code> fields, then the per-run <code>defaults.file</code>,
+then <code>MINERVA_PLAN_DEFAULTS_MODE</code>, then the <code>MINERVA_PLAN_DEFAULTS</code> file, then the built-in
+defaults. <code>answers</code> accumulate across layers, with the higher layer's rules checked first.</p>
+<h3 id="operator-defaults-file">Operator defaults file<a class="headerlink" href="#operator-defaults-file" title="Permanent link">&para;</a></h3>
+<p>An operator defaults file records answers the operator has already given (git flow,
+verification policy, CI, cross-god boundaries). A planning run that gets this file answers those
+questions itself, and still parks on every question the file does not cover. The repo ships one at
+<code>config/operator-defaults.yaml</code>.</p>
+<p>Hand it to a run in any of three ways:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1"># Headless plan entry</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva-plan.ts<span class="w"> </span>--idea<span class="w"> </span><span class="s2">"..."</span><span class="w"> </span>--defaults-file<span class="w"> </span>config/operator-defaults.yaml
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="c1"># startRun ABI: a per-run file, plus optional inline overrides on top</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"startRun","params":{</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="s1">  "idea":"scaffold a new TypeScript library",</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="s1">  "defaults":{"file":"config/operator-defaults.yaml"}</span>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="s1">}}'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="c1"># Per deployment</span>
+<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="nv">MINERVA_PLAN_DEFAULTS</span><span class="o">=</span>/abs/path/to/operator-defaults.yaml
+</code></pre></div>
+<p>A relative <code>file</code> path resolves against the Minerva process's working directory. A per-run file
+that is missing or invalid fails the <code>startRun</code> call with <code>VALIDATION_FAILED</code>, because it was
+asked for explicitly. The <code>MINERVA_PLAN_DEFAULTS</code> file is the exception: if it is broken, Minerva
+logs a warning and ignores it. If <code>--defaults-file</code> is given without <code>--mode</code>, <code>minerva-plan</code>
+uses the file's <code>mode</code> and doesn't force <code>auto</code>.</p>
+<p><strong>Format.</strong> It's the same plan-defaults schema as above, in YAML or JSON. Every field is optional. To get
+"answer what's known, park the rest", the file switches off every generic fallback so that only
+its <code>answers</code> rules can fire:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mode</code></td>
+<td><code>auto</code></td>
+<td>Explicit answers apply to <code>human</code>-channel questions too (<code>agent</code> mode ignores them there)</td>
+</tr>
+<tr>
+<td><code>skip_sign_off</code></td>
+<td><code>false</code></td>
+<td>Sign-off gates aren't rubber-stamped</td>
+</tr>
+<tr>
+<td><code>select_strategy</code></td>
+<td><code>park</code></td>
+<td>No option is picked on the operator's behalf</td>
+</tr>
+<tr>
+<td><code>free_text_default</code></td>
+<td><code>null</code></td>
+<td>No generic free-text answer</td>
+</tr>
+<tr>
+<td><code>tech_stack</code></td>
+<td><code>null</code></td>
+<td>Decided per idea</td>
+</tr>
+</tbody>
+</table>
+<p>Each <code>answers</code> rule has:</p>
+<ul>
+<li><code>qid</code> (string, optional): exact match on the question envelope's <code>qid</code>.</li>
+<li><code>match</code> (string or non-empty list of strings, optional): case-insensitive substrings of the
+  question text. Any one of them matching counts as a match.</li>
+<li><code>answer</code> (string or list of strings, required): the text sent back through the same path as
+  <code>submitAnswers</code>.</li>
+</ul>
+<p>A rule needs <code>qid</code>, <code>match</code>, or both. The first matching rule wins. Keep <code>match</code> phrases
+specific, because they're plain substrings: <code>"ci"</code> would also match "de<strong>ci</strong>sion", so the shipped
+file uses phrases like <code>"ci pipeline"</code> and <code>"continuous integration"</code>.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">auto</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="nt">skip_sign_off</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="nt">select_strategy</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">park</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="nt">free_text_default</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">null</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="nt">answers</span><span class="p">:</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"git</span><span class="nv"> </span><span class="s">flow"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"base</span><span class="nv"> </span><span class="s">branch"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"rebase"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"pull</span><span class="nv"> </span><span class="s">request"</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">    </span><span class="nt">answer</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">&gt;-</span>
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">      </span><span class="no">Branch off `dev`; `main` is release-only. Merge `origin/dev` to update, never rebase.</span>
+<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="w">      </span><span class="no">Open the PR against `dev`.</span>
+<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"ci</span><span class="nv"> </span><span class="s">pipeline"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"continuous</span><span class="nv"> </span><span class="s">integration"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"wait</span><span class="nv"> </span><span class="s">for</span><span class="nv"> </span><span class="s">ci"</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="w">    </span><span class="nt">answer</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CI is never a gate. Local tests plus the live check are the evidence.</span>
+</code></pre></div>
+<p>Every auto-answer counts toward the run's <code>metrics.auto_resolutions</code>. Questions that no rule
+answers park as <code>waiting_on_human</code> and show up in <code>getQuestions</code> like any other gate.</p>
+<hr />
+<h2 id="hiveconfigyaml"><code>hive.config.yaml</code><a class="headerlink" href="#hiveconfigyaml" title="Permanent link">&para;</a></h2>
+<p>The repo root <code>hive.config.yaml</code> configures plugin-hive's own settings (used when Minerva drives
+kickoff+plan):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nt">metrics</span><span class="p">:</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">          </span><span class="c1"># Emit per-run planning metrics</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="nt">git_flow</span><span class="p">:</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="w">  </span><span class="nt">default_pr_base</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dev</span><span class="w">   </span><span class="c1"># Minerva cuts worktrees off dev, not main</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="w">  </span><span class="nt">branch_strategy</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">per-epic</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="nt">execution</span><span class="p">:</span>
+<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="w">  </span><span class="nt">default_methodology</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tdd</span><span class="w">   </span><span class="c1"># TDD discipline across all planning runs</span>
+</code></pre></div>
+<hr />
+<h2 id="security-minerva_allowed_target_repos">Security: <code>MINERVA_ALLOWED_TARGET_REPOS</code><a class="headerlink" href="#security-minerva_allowed_target_repos" title="Permanent link">&para;</a></h2>
+<p>In environments where <code>startRun</code>'s <code>target_repo</code> could come from untrusted input (e.g. a
+Multica ticket description), restrict which repos Minerva may target:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="c1"># Allow only specific repos (comma-separated slugs or absolute paths)</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="nv">MINERVA_ALLOWED_TARGET_REPOS</span><span class="o">=</span>example-org/billing-app,/home/ci/repos/api
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="c1"># Unset (default) = no restriction</span>
+</code></pre></div>
+<p>This prevents git-clone-injection attacks where a crafted <code>target_repo</code> value reaches <code>git</code>
+with <code>ext::</code> or similar transport-helper injections. See <code>src/target-repo-signal.ts</code> for the
+implementation.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/mdostal/minerva" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "search.highlight", "search.suggest", "content.code.copy", "content.code.annotate"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

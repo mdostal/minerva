@@ -1,0 +1,1581 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Turns an idea into a spec and a plan, headless. The Pantheon's Planner.">
+      
+      
+        <meta name="author" content="Mathew Dostal">
+      
+      
+        <link rel="canonical" href="https://mdostal.github.io/minerva/docs/process/artifacts/epics/fix-startrun-heimdall-routing/grill-record/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../../../assets/favicon.ico">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Grill Record — fix-startrun-heimdall-routing - Minerva</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../../../../stylesheets/brand.css">
+    
+    <script>__md_scope=new URL("../../../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#grill-record-fix-startrun-heimdall-routing" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../../../.." title="Minerva" class="md-header__button md-logo" aria-label="Minerva" data-md-component="logo">
+      
+  <img src="../../../../../assets/icon.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Minerva
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Grill Record — fix-startrun-heimdall-routing
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/mdostal/minerva" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mdostal/minerva
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../quickstart/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Quickstart
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../abi-reference/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  ABI Reference
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../mcp-server/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  MCP Server
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../integrations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Integrations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../configuration/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Configuration
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../vision/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Vision & Roadmap
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../../" class="md-tabs__link">
+          
+  
+  
+  Process & Design
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../contributing/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Contributing
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../changelog/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../../../.." title="Minerva" class="md-nav__button md-logo" aria-label="Minerva" data-md-component="logo">
+      
+  <img src="../../../../../assets/icon.svg" alt="logo">
+
+    </a>
+    Minerva
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/mdostal/minerva" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mdostal/minerva
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../abi-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ABI Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../mcp-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP Server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../integrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../vision/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vision & Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Process & Design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Process & Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How Minerva was designed
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_2" id="__nav_9_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Planning chain
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Planning chain
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../north-star/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    North star
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../discovery-brief/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Discovery brief
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../product-brief/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product brief
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../prd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PRD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../architecture-decisions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture and decisions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_3" id="__nav_9_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Review and decisions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Review and decisions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../decisions/kickoff-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kickoff review
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../spike-plugin-hive-drivability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Drivability spike
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../decisions/002-pr341-production-dependency/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    002: forked driver dependency
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../decisions/003-docs-site-generator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    003: docs site generator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../scope-forked-driver-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Forked driver scope
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Epics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../brand-system/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Brand system
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Summary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#vocabulary-mismatches" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Vocabulary mismatches
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hidden-assumptions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hidden assumptions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#unresolved-tensions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unresolved tensions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#convention-violations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Convention violations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#posture-mismatches" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Posture mismatches
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#out-of-scope-this-pass" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Out of scope (this pass)
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="grill-record-fix-startrun-heimdall-routing">Grill Record — fix-startrun-heimdall-routing<a class="headerlink" href="#grill-record-fix-startrun-heimdall-routing" title="Permanent link">&para;</a></h1>
+<div class="admonition quote">
+<p class="admonition-title">Planning artifact</p>
+<p>Published as written from <a href="https://github.com/mdostal/minerva/blob/main/.pHive/epics/fix-startrun-heimdall-routing/docs/grill-record.md"><code>.pHive/epics/fix-startrun-heimdall-routing/docs/grill-record.md</code></a>. It records the thinking at the time and is not kept in step with the code; the reference pages are the current behaviour.</p>
+</div>
+<p><strong>Source draft:</strong> <code>.pHive/epics/fix-startrun-heimdall-routing/docs/design-discussion.md</code>
+<strong>CONTEXT.md substrate:</strong> present
+<strong>inconsistency_risk_signals:</strong> absent (heuristic pass)
+<strong>round_number:</strong> 1
+<strong>unresolved_count:</strong> 7
+<strong>Generated:</strong> 2026-08-14T05:00:00Z</p>
+<h2 id="summary">Summary<a class="headerlink" href="#summary" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Vocabulary mismatches: 1 finding</li>
+<li>Hidden assumptions: 3 findings</li>
+<li>Unresolved tensions: 2 findings</li>
+<li>Convention violations: 1 finding</li>
+<li>Posture mismatches: clean</li>
+</ul>
+<h2 id="vocabulary-mismatches">Vocabulary mismatches<a class="headerlink" href="#vocabulary-mismatches" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>V1</strong> — "Heimdall" is used throughout as an established, well-known Pantheon routing service, but it does not appear anywhere in <code>.pHive/CONTEXT.md</code> — the canonical domain-vocabulary substrate lists exactly four sibling gods (Auriga, Vulcan, Delphi, Multica) and Heimdall is not among them. The draft's own North Star block hedges with "Auriga-style routing" rather than naming Heimdall as Auriga itself, implying Heimdall may be a distinct, unlisted component — but this is never resolved anywhere in the draft.</li>
+<li>Draft location: line 9 ("Audience: Human operator + other Pantheon services (Auriga-style routing)"); pervasive thereafter (e.g. lines 24-25, 43-52, 85-91, 210-222)</li>
+<li>Reference: <code>.pHive/CONTEXT.md</code> Terminology (Pantheon sibling gods: Auriga, Vulcan, Delphi, Multica — no Heimdall) and Conventions ("v1/v2 split: every god-integration ... is v2, each behind a contract, so it swaps in cleanly once that god exists")</li>
+<li>Question for planner: Is Heimdall a Pantheon "god" CONTEXT.md hasn't been updated to list, a subsystem/rename of Auriga, or an external/pre-Pantheon service outside the god model entirely — and if it is a god-integration, does the v1/v2 "behind a contract" convention apply to <code>driver.ts</code>'s direct <code>fetch()</code> calls to it (currently unwrapped, unlike the god-contract pattern CONTEXT.md describes)?</li>
+</ul>
+<h2 id="hidden-assumptions">Hidden assumptions<a class="headerlink" href="#hidden-assumptions" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>H1</strong> — §3(a)'s case against fail-open assumes "no safe fallback target exists" is equivalent to "no safe fallback target could be defined." It never evaluates an operator-configured fallback route (an explicit <code>MINERVA_FALLBACK_CLI</code>/<code>MINERVA_FALLBACK_MODEL</code>-style env var, fail-loud if unset) as a middle path between "guess a default" and "fail fast." This pattern already exists in the same file for <code>MINERVA_TURN_TIMEOUT_MS</code>/<code>MINERVA_TURN_RETRY_LIMIT</code> (fail loudly on bad/absent input, else use the operator's explicit value) — it is not "guessing," which is the specific objection §3(a) raises against fail-open.</li>
+<li>Draft location: lines 95-105 ("inventing one now would mean guessing a CLI/model pair with zero evidence it's a safe choice")</li>
+<li>Why this matters: If a config-declared fallback is viable, it decouples the fail-fast/fail-open decision from needing external Heimdall-side confirmation (Open Question 2, lines 231-235) — the answer would live entirely within Minerva's own config surface instead of waiting on an outside party.</li>
+<li>
+<p>Question for planner: Was an explicit, operator-declared fallback route considered and rejected, or simply not on the table — and if rejected, what makes it unsafe in a way <code>claude</code> isn't for the planning driver's fallback?</p>
+</li>
+<li>
+<p><strong>H2</strong> — §3(d) proposes automatically transitioning a first-turn-failed run to <code>aborted</code> (no human confirmation) but never checks this against AD-5's specific language ("stall... unbounded by design — never times out into a guessed or default answer") or the "never guess" ethos the draft itself invokes elsewhere (lines 80-83, citing <code>MINERVA_DRIVER</code>/<code>MINERVA_TURN_TIMEOUT_MS</code>/<code>MINERVA_TURN_RETRY_LIMIT</code> as house style). The draft treats "orphan" (first-turn infra failure, never reached a question) as self-evidently distinct from "stall" (successfully reached <code>waiting_on_human</code>, AD-5-governed) but never states that distinction explicitly or cites AD-5 to preempt the natural objection.</p>
+</li>
+<li>Draft location: lines 146-157 (§3d)</li>
+<li>Why this matters: A reviewer steeped in AD-5's "never auto-resolve" framing could reasonably read auto-abort-on-failure as the same category of automatic, un-human-confirmed state transition AD-5 exists to prevent, and push back on §3(d) as written.</li>
+<li>
+<p>Question for planner: Should the design explicitly distinguish "orphan" from "stall" and cite AD-5 directly, stating why auto-abort-on-first-turn-failure is not the kind of auto-resolution AD-5 forbids?</p>
+</li>
+<li>
+<p><strong>H3</strong> — §8's Scale Assessment asserts "Medium" by elimination ("Not Small... Not Large...") without weighing the task-type external dependency — which §5/§8 itself calls "a hard blocker on truly finishing the mechanical portion of the fix with confidence" — against the sizing framework. A genuinely blocking external unknown is a distinct scope-class dimension (can this be fully scoped/estimated right now at all?) that Small/Medium/Large doesn't capture on its own; the draft's hedge ("tracked as a story-blocking question rather than guessed around," line 288) softens but doesn't resolve this.</p>
+</li>
+<li>Draft location: lines 210-222 (§5 external-dependency framing), lines 282-288 (§8 Scale Assessment / Recommendation)</li>
+<li>Why this matters: If the task-type answer is slow to arrive, the epic's "Medium" sizing and story sequencing (§8: "(a)'s decision lands before (b)/(c)/(d)'s implementation") could stall on an external dependency the Scale Assessment doesn't explicitly flag as a sizing risk, only as a tracked blocker.</li>
+<li>Question for planner: Should the Scale Assessment state explicitly that "Medium" assumes the task-type answer arrives on a timeline compatible with story sequencing, and what happens to sizing if it doesn't?</li>
+</ul>
+<h2 id="unresolved-tensions">Unresolved tensions<a class="headerlink" href="#unresolved-tensions" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>U1</strong> — The draft is inconsistent about whether §3(a)'s fail-fast-with-typed-error call is a locked decision or a proposal still gated on external confirmation. §3(a) itself is framed as "my recommendation" (argued at length); §8 calls it "genuine architectural judgment... the crux of the whole epic" needing "deliberate resolution"; §6 Open Question 2 reopens it pending confirmation of whether an undocumented safe fallback exists; but §7's Verification Plan already writes test changes "per the §3(a) decision" as if it were settled.</li>
+<li>Draft location: lines 95-116 (§3a, "my recommendation"), lines 231-235 (§6 Q2, framed as open), lines 264-266 (§7, "per the §3(a) decision"), lines 282-284 (§8, "needs deliberate resolution")</li>
+<li>Tension: Is §3(a) a decision this design-discussion is locking in, or a recommendation still contingent on Open Question 2's external check before implementation may proceed?</li>
+<li>
+<p>Question for planner: State explicitly whether Open Question 2 is a pre-implementation gate or a lower-priority sanity check that doesn't block starting on §3(a) as written.</p>
+</li>
+<li>
+<p><strong>U2</strong> — §3(b)'s "fix at the root... covers all of them for free" argument treats the scope decision (all 3 drivers + <code>submitAnswers</code>) as low-risk and independent of which way §3(a) resolves. But a root-scoped fix has categorically different blast radius depending on §3(a)'s outcome: fail-fast-at-the-root only changes error <em>classification</em> everywhere (low behavioral risk); fail-open-at-the-root would propagate the exact "masking 'no runtime available' as false success" failure mode §4 already flags as High — simultaneously across every driver and <code>submitAnswers</code>, not just <code>SpawnDriver</code>. The draft never states that §3(b)'s scope recommendation is contingent on §3(a) landing on fail-fast, even though §6 Q2 leaves that door open.</p>
+</li>
+<li>Draft location: lines 118-132 (§3b), cf. lines 161-166 (§4 High risk item), lines 231-235 (§6 Q2)</li>
+<li>Tension: §3(b) argues root-scoping is safe/self-evidently correct on its own merits, but that safety property is actually inherited from §3(a)'s fail-fast conclusion, not independent of it.</li>
+<li>Question for planner: Should §3(b) explicitly state that root-scoping is safe <em>because</em> the underlying fix is fail-fast — and that this scope call would need to be re-examined if §3(a) is ever revisited toward fail-open?</li>
+</ul>
+<h2 id="convention-violations">Convention violations<a class="headerlink" href="#convention-violations" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>C1</strong> — §3(d)'s proposal to have <code>startRun()</code> automatically invoke <code>abortRun()</code>/<code>recordCleanup()</code> internally on first-turn failure is not reconciled against <code>docs/architecture.md</code>'s own framing of <code>abortRun</code> as an "Explicit cleanup trigger" in its API Contract table, or against the codebase's stated "No Autonomous Progress" principle ("nothing polls or advances a run on its own... No component in this architecture should be built to expect, or wait for, autonomous movement between calls"). The draft checks AD-4 compliance (record + signal, no deletion) but never checks whether internally auto-invoking the cleanup mechanism — rather than requiring an external caller to explicitly call the <code>abortRun</code> ABI method, as the API contract table's wording implies — is itself a deviation from this codebase's otherwise-strict "explicit trigger, never silent/automatic" posture (the same posture that makes <code>submitAnswers</code> "the only method that advances a run").</li>
+<li>Draft location: lines 146-157 (§3d)</li>
+<li>Convention: <code>docs/architecture.md</code> lines 36-42 ("No Autonomous Progress") and line 200 (API Contract table: <code>abortRun</code> — "Explicit cleanup trigger — see AD-4")</li>
+<li>Question for planner: Is auto-invoking cleanup on first-turn failure a sanctioned exception to "Explicit cleanup trigger" / "No Autonomous Progress" (on the theory that terminating a run that never successfully started is not "advancing" or "progress"), and should that reasoning be stated explicitly in the epic rather than left implicit?</li>
+</ul>
+<h2 id="posture-mismatches">Posture mismatches<a class="headerlink" href="#posture-mismatches" title="Permanent link">&para;</a></h2>
+<p>Clean — no findings. The draft stays within Minerva's "only plans, never executes/routes/provisions" and "harness/UI-agnostic" posture; nothing proposed reaches outside Minerva's own run-lifecycle bookkeeping into execution, routing, or provisioning territory.</p>
+<h2 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Source-code cross-check (requested verification): all four defects and the core "same unguarded function, same call shape" claim hold up exactly as stated.</strong> Direct read of <code>src/driver.ts</code> confirms <code>SpawnDriver.runTurn()</code> (line 595), <code>SubagentDriver.runTurn()</code> (line 670), and <code>ForkedHiveDriver</code>'s <code>dispatchFresh()</code> (line 871) and <code>classify()</code> (line 949) all call the identical unguarded <code>resolveRuntimeRoute()</code> with no try/catch between it and the caller. <code>dispatch.ts:78-84</code>'s catch-all, <code>errors.ts</code>'s closed 5-value <code>ErrorCode</code> union, <code>kickoff-engine.ts</code>'s unwrapped <code>runTurnResumable()</code> call at <code>startRun()</code> (matching the draft's cited line numbers), <code>run-manager.ts</code>'s <code>allocateRun()</code> writing <code>status: "in_progress"</code> before any turn is attempted, and <code>cleanup-ledger.ts</code>'s idempotent, record-and-signal-only <code>abortRun</code>/<code>recordCleanup</code> were all confirmed to match the draft's citations. <code>agnostic-plan-driver.ts</code>'s <code>resolvePlanningRoute()</code> is confirmed genuinely fail-open (try/catch returning <code>null</code> on any doubt) and structurally distinct from <code>resolveRuntimeRoute()</code>'s exposure — the draft's argument that the "claude fallback" safety property doesn't transfer (because it's a fallback to a <em>different driver class</em> upstream of runtime routing, not a fallback <em>within</em> <code>resolveRuntimeRoute()</code> itself) is technically sound.</li>
+<li><strong>Stress-test on smuggled assumptions (requested verification): clean.</strong> §3(a)-(d) and §7/§8 were checked for any place that quietly assumes a specific Heimdall task-type value (e.g. <code>build</code>) despite Open Question 1 flagging it as unconfirmed. No such leak was found — every section that could plausibly need a task-type value either avoids naming one or explicitly labels it a guess (§6 Q1). This is a genuine strength of the draft, not a gap.</li>
+<li>The draft's own §2 ("Two things I want to flag before anyone reaches for the obvious fix") and §4 risk framing already anticipate and partially defend against several of this pass's angles (notably the fail-open temptation and the existing test's intentionality) — this pass's findings sharpen rather than contradict that self-awareness.</li>
+</ul>
+<h2 id="out-of-scope-this-pass">Out of scope (this pass)<a class="headerlink" href="#out-of-scope-this-pass" title="Permanent link">&para;</a></h2>
+<p>Grill does NOT propose solutions, score quality, gate work, or prioritize findings. Each finding ends with a question for the planner; the planner's job is to revise the draft (or document accepted deviations) before stories are written.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/mdostal/minerva" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../../../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "search.highlight", "search.suggest", "content.code.copy", "content.code.annotate"], "search": "../../../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

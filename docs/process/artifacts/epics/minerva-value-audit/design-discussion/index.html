@@ -1,0 +1,1743 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Turns an idea into a spec and a plan, headless. The Pantheon's Planner.">
+      
+      
+        <meta name="author" content="Mathew Dostal">
+      
+      
+        <link rel="canonical" href="https://mdostal.github.io/minerva/docs/process/artifacts/epics/minerva-value-audit/design-discussion/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../../../assets/favicon.ico">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Design Discussion — minerva-value-audit - Minerva</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../../../../stylesheets/brand.css">
+    
+    <script>__md_scope=new URL("../../../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#design-discussion-minerva-value-audit" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../../../.." title="Minerva" class="md-header__button md-logo" aria-label="Minerva" data-md-component="logo">
+      
+  <img src="../../../../../assets/icon.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Minerva
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Design Discussion — minerva-value-audit
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/mdostal/minerva" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mdostal/minerva
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../quickstart/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Quickstart
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../abi-reference/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  ABI Reference
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../mcp-server/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  MCP Server
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../integrations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Integrations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../configuration/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Configuration
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../vision/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Vision & Roadmap
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../../" class="md-tabs__link">
+          
+  
+  
+  Process & Design
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../contributing/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Contributing
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../../changelog/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../../../.." title="Minerva" class="md-nav__button md-logo" aria-label="Minerva" data-md-component="logo">
+      
+  <img src="../../../../../assets/icon.svg" alt="logo">
+
+    </a>
+    Minerva
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/mdostal/minerva" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mdostal/minerva
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../abi-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ABI Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../mcp-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP Server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../integrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../vision/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vision & Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Process & Design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Process & Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How Minerva was designed
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_2" id="__nav_9_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Planning chain
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Planning chain
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../north-star/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    North star
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../discovery-brief/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Discovery brief
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../product-brief/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product brief
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../prd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PRD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../architecture-decisions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture and decisions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_3" id="__nav_9_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Review and decisions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Review and decisions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../decisions/kickoff-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kickoff review
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../spike-plugin-hive-drivability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Drivability spike
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../decisions/002-pr341-production-dependency/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    002: forked driver dependency
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../decisions/003-docs-site-generator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    003: docs site generator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../scope-forked-driver-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Forked driver scope
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Epics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../brand-system/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Brand system
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#0-context-prelude" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        §0. Context Prelude
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-what-are-we-doing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        §1. What Are We Doing?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-what-i-found" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        §2. What I Found
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-my-proposed-approach" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        §3. My Proposed Approach
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-what-could-go-wrong" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        §4. What Could Go Wrong
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-dependencies-and-constraints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        §5. Dependencies and Constraints
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="design-discussion-minerva-value-audit">Design Discussion — minerva-value-audit<a class="headerlink" href="#design-discussion-minerva-value-audit" title="Permanent link">&para;</a></h1>
+<div class="admonition quote">
+<p class="admonition-title">Planning artifact</p>
+<p>Published as written from <a href="https://github.com/mdostal/minerva/blob/main/.pHive/epics/minerva-value-audit/docs/design-discussion.md"><code>.pHive/epics/minerva-value-audit/docs/design-discussion.md</code></a>. It records the thinking at the time and is not kept in step with the code; the reference pages are the current behaviour.</p>
+</div>
+<h2 id="0-context-prelude">§0. Context Prelude<a class="headerlink" href="#0-context-prelude" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>NORTH STAR
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>Goal: Enable the idea -&gt; plan -&gt; ticket-decomposition -&gt; Multica-execution pipeline to run fully async under agentic harnesses -- Minerva drives any Hive command headlessly (pause at a question, forward it out, resume from an answer). Open strategic question (unresolved, explicitly deferred by the user 2026-08-13): now that plugin-hive itself is gaining native agnostic pause/resume, whether Minerva still needs to exist as a separate layer is an open judgment call -- THIS EPIC IS THE INVESTIGATION TOWARD THAT CALL.
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>Audience: Human operator + other Pantheon services (Auriga-style routing). Minerva itself must stay harness/UI-agnostic -- it provides pause/resume/question-extraction only, never couples to Consus (renamed Delphi) or any specific surface; that integration is entirely Pantheon's responsibility.
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>Scale: Low concurrency per instance, but must support many parallel Minerva instances (one per repo / one per idea-intake session).
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>Pain points: (1) Manual per-idea kickoff via SSH doesn't scale. (2) Needs async execution with compute pushed via Multica. (3) Prior --resume-based approaches hit real production issues -- the fix in progress is making plugin-hive itself runner-agnostic (agnostic-plan-driver + Heimdall route, landed 2026-08-12) -- which is also what raises the open strategic question above.
+</code></pre></div>
+<p>No PRIOR DECISIONS section — a kg_why query against the knowledge graph for this topic returned zero relevant results, clean slate.</p>
+<p><strong>Branch/evidence correction (mid-draft, before grill):</strong> this epic's branch was initially created off <code>main</code>; <code>origin/dev</code> turned out to be
+<strong>20 commits ahead</strong>, two of which overturn findings in §2 below. The branch has been rebased onto <code>origin/dev</code>; §2 and downstream sections
+are corrected in place, with corrections clearly marked. A second correction pass, made during this grill-response revision, folds in
+direct-source reads of <code>src/driver.ts</code> and related files that reshape §2/§3/§5 further — also marked in place.</p>
+<h2 id="1-what-are-we-doing">§1. What Are We Doing?<a class="headerlink" href="#1-what-are-we-doing" title="Permanent link">&para;</a></h2>
+<p>This isn't a code-change epic, it's a decision epic. The user asked us to dig into the real state of <code>firefly-events/plugin-hive</code>, our fork
+(<code>mdostal/plugin-hive-fork</code>), and the PRs we've sent back upstream, and answer a genuinely uncomfortable question: does plugin-hive's own
+progress toward runner-agnostic, headless pause/resume already make Minerva redundant? And if not, what exactly is left that only Minerva
+provides?</p>
+<p>The framing in the request has two halves. First, "pause and resume on the overall commands" — not just kickoff and plan, but execute, test,
+review, ship, standup, the whole surface. Second, "integrating well into more full agentic environments to wrap and force the usage of the
+plugin hive... across the board." That second half is asking whether Minerva is the thing that lets an external harness — a scheduler,
+another LLM, a CI job, Auriga — drive Hive without holding a terminal open and without being Claude Code itself.</p>
+<p><strong>Vocabulary note:</strong> CONTEXT.md's canonical term for this role is "driving agent" — the agent, Claude or otherwise, that programmatically
+starts a run, answers agent-channel questions, and polls status (v1's async mechanism). Where this document says "external harness," "actor,"
+or "orchestrator," it means that same v1 role. "Auriga-style router" is used deliberately as a broader example of who might eventually
+<em>occupy</em> that role once Auriga's own contract exists — a v2-scoped instantiation (see §3), not a synonym for the term itself.</p>
+<p>"Done" here doesn't mean shipped code. It means a defensible, evidence-grounded position: "Minerva is redundant, sunset it"; "Minerva's value
+is narrower than north_star claims, here's the honest scope"; or "Minerva's value is intact, here's precisely why the three plugin-hive
+efforts don't cover it." I don't think this is a coin-flip once you read the PR states rather than the headline narrative — the evidence
+leans one direction — but I want to walk the reasoning and flag which parts are still soft rather than papering over them. This epic is not
+a mandate to rebuild Minerva's ABI or to write the "wrap and force usage across the board" tooling — those are real follow-on efforts if the
+value proposition holds; this document establishes whether they're worth doing at all.</p>
+<h2 id="2-what-i-found">§2. What I Found<a class="headerlink" href="#2-what-i-found" title="Permanent link">&para;</a></h2>
+<p>There isn't one plugin-hive effort to compare Minerva against — there are three, at three different maturities, and conflating them is the
+easiest way to get this wrong.</p>
+<p><strong>Upstream PR #341</strong> (<code>firefly-events/plugin-hive#341</code>) adds a headless question protocol: <code>runtime_mode</code> detects headless mode from
+explicit env signals only (<code>HIVE_HEADLESS</code>, else <code>CI=true</code>, else interactive); <code>question_gateway</code> batches questions at a phase boundary into
+<code>.pHive/questions/&lt;skill&gt;-&lt;invocation-id&gt;.yaml</code>, prints <code>AWAITING_ANSWERS</code>, and exits — an external orchestrator writes the answer back onto
+the same file, and envelopes are deleted on consume. The author's own text says this "mirrors Minerva's own <code>submitAnswers</code> shape." Scope is
+narrow — kickoff (7 wiring points), design (2), plan (2) — not execute/test/review/ship. The PR has been open 18+ days with zero human
+review, only automated CodeRabbit rounds and the author's own replies. "OPEN" should not be read as "actively being reviewed."</p>
+<p><strong>Fork-only runner-agnostic dispatch work</strong> — fork PRs #3/#6/#11/#12, covering codex/opencode/Gemini backends and the agnostic PLAN port at
+<code>hive/agnostic/plan-agnostic.mjs</code> — is merged to the fork's <code>dev</code> but gated behind fork PR #10 ("Promote: dev -&gt; main," open since
+2026-08-02) from reaching even the fork's own <code>main</code>. This is the code Minerva's <code>src/agnostic-plan-driver.ts</code> spawns as the "runner-agnostic
+PLAN driver." Plugin-hive already had a multi-substrate execution concept before this (<code>hive/references/dispatch-parity.md</code>) — the fork work
+generalizes it, doesn't invent it from scratch.</p>
+<p><strong>The native DAG-executor <code>pause</code> node type</strong> is already shipped (plugin cache v2.15.0): <code>wait_for_signal()</code> polls for an
+<code>.approve</code>/<code>.reject</code> sentinel file or a hard 30-day ceiling. Security is solid (HMAC-SHA256 resume tokens). But architecturally it's a
+synchronous blocking poll loop inside one live process, not a resumable, cold-start-friendly primitive, and it's opt-in per workflow
+(<code>executor_default: false</code>), graduated only for <code>ui-design</code>, <code>design-review</code>, <code>daily-ceremony</code> — not kickoff or plan. The generic
+<code>--resume &lt;run-id&gt;</code> CLI explicitly raises on a <code>SUSPENDED</code> run, delegating "by design" to the separate pause-resume path — confirmation
+these are two genuinely separate mechanisms.</p>
+<p>The sharpest finding is about Minerva itself, and needed correcting mid-draft. The original pass read <code>agnosticPlanCliPath()</code> on stale
+<code>main</code>, where it checks three hardcoded candidates and returns <code>null</code> silently otherwise — concluding the "bulletproof claude fallback" was
+doing all the work with no error surfaced. <strong>That was accurate for <code>main</code>, but <code>main</code> is 20 commits stale.</strong> On <code>dev</code>, commit <code>4298ec8</code>
+("PAN-7734: fix agnostic PLAN driver never selected") fixes exactly this — its message confirms the failure was real: "Planning always fell
+back to the weekly-capped Claude SpawnDriver... the build lane starved." Two stacked bugs: a missing candidate directory name, and a
+symlink-realpath mismatch in <code>plan-agnostic.mjs</code>'s <code>main()</code> guard that made the CLI exit 0 with no plan and no error. The fix adds the
+candidate and canonicalizes paths with <code>realpathSync()</code>, and the commit documents production verification on the "hive" host (<code>PAN-8604</code>
+routes through Heimdall to Gemini, files 4 child stories with 0 errors). That said, the fix's candidate list still doesn't include this
+analyst's own checkout name — on <em>this</em> machine the driver would still likely resolve to <code>null</code>. That's now a naming-convention/environment
+gap, not a fundamental unknown: the mechanism is verified working on at least one production host, materially different from "may never have
+executed for real" — but it's one host, not a general guarantee (§4).</p>
+<p>A second, larger correction: <strong><code>ForkedHiveDriver</code> is not a stub on <code>dev</code>.</strong> The (stale, <code>main</code>-run) project profile calls it "an intentional
+stub, throws until plugin-hive-fork exists." On <code>dev</code> it's fully implemented — <code>dispatchFresh()</code> spawns any runtime via
+<code>resolveRuntimeRoute()</code>/an adapter pattern; <code>answerAndContinue()</code> writes an answer onto a pending envelope and re-dispatches the <em>original</em>
+skill prompt once every required question is answered (a spike confirmed re-issuing the original prompt, not a generic "continue," is what
+makes the skill re-check its own on-disk state); <code>surfaceNextQuestion()</code> extracts and classifies the next unanswered question. Its
+<code>session_id</code> encodes an envelope pointer, not a live process handle — a cold-start-tolerant, runtime-agnostic pause/resume mechanism,
+already e2e tested (<code>PAN-8613</code>/<code>PAN-8619</code>) and covered for instantiation (<code>PAN-8616</code>).</p>
+<p><strong>Third correction, found after the grill pass via direct reads of <code>driver.ts</code>/<code>envelope-detection.ts</code>:</strong> <code>ForkedHiveDriver</code> is not an
+independently-evolved lookalike of PR #341's protocol — it's a direct client of it. The class's own header says it "drives the real
+headless-question-protocol shipped in <code>firefly-events/plugin-hive#341</code>." <code>envelope-detection.ts</code>'s header agrees: the envelope format's
+"Full schema: <code>hive/references/question-envelope-schema.md</code> in plugin-hive-fork," flagged "LOAD-BEARING (confirmed via the epic's own spike
++ PR #341's review)" — Minerva's spike work and #341's review process were directly connected, not parallel. <code>run-manager.ts</code>,
+<code>kickoff-engine.ts</code>, and <code>deadline-renewal-ownership.test.ts</code> all cross-reference the same schema doc. <code>driver.ts</code>'s comments spell out the
+production consequence: the intended path is <code>MINERVA_HIVE_PLUGIN_DIR</code> unset, relying on "whatever plugin-hive is installed via the normal
+marketplace mechanism (the production case, once PR #341 ships)"; setting that env var at a local fork checkout is explicitly labeled a
+<em>testing</em> stopgap, "before PR #341 ships in a real release." Today, with #341 unmerged, the intended production path doesn't carry the
+protocol — only the local-checkout testing path does.</p>
+<p>That's one half of an independence question the grill pass raised. The other half — whether the <em>runtime-dispatch</em> layer shares any of that
+coupling — resolves the opposite way: <code>grep -n "^import" src/driver.ts</code> shows only stdlib, <code>yaml</code>, and two local Minerva modules; a
+repo-wide <code>grep</code> for <code>plugin-hive|codex-backend|hive/agnostic</code> across <code>driver.ts</code>/<code>agnostic-plan-driver.ts</code> finds plugin-hive references
+only in comments, never in an import. <code>resolveRuntimeRoute()</code>/<code>getAdapter()</code> and the <code>ClaudeAdapter</code>/<code>OpencodeAdapter</code>/<code>CodexAdapter</code>
+implementations are Minerva's own, from-scratch invention, zero code shared with the fork's runner-dispatch work. §3 treats these as two
+separate claims, not one blanket one.</p>
+<p>Last piece: <code>escalation-classification.ts</code> — composed into the same <code>claude -p</code>/<code>--json-schema</code> call as question extraction, citing AD-2
+directly — implements the agent/human channel split (<code>suggested_channel: "agent"|"human"</code>, defaulting to <code>human</code> on any parse failure, per
+AD-2/AD-5's "never guess" rule). Neither the <code>Envelope</code>/<code>EnvelopeQuestion</code> interfaces nor the file format itself carry a channel field, so
+this looks like Minerva-side logic layered on top of #341's format, not something #341 defines — best available evidence, not full
+certainty; confirming fully needs a direct read of #341's schema doc (§6 Q9).</p>
+<h2 id="3-my-proposed-approach">§3. My Proposed Approach<a class="headerlink" href="#3-my-proposed-approach" title="Permanent link">&para;</a></h2>
+<p>None of the three plugin-hive efforts is the thing Minerva claims to be. Minerva's own description is a <code>startRun</code>/<code>getRunStatus</code>/
+<code>submitAnswers</code> ABI — this is CONTEXT.md's "Pantheon subprocess ABI" per AD-1, the JSON-over-stdio RPC contract Minerva's CLI interface
+reuses, not a term this document coins fresh. PR #341 operates one layer down from that RPC surface: a file-based question-envelope format,
+not an RPC contract, and per §2's direct-source evidence it isn't merely "close in spirit" to Minerva's design — it's the literal protocol
+<code>ForkedHiveDriver</code> implements as a client. Stated explicitly: Minerva's external ABI (AD-1) is what other Pantheon services call;
+<code>ForkedHiveDriver</code> is the internal mechanism, built directly against #341's schema, that makes that ABI's pause/resume promise real for
+kickoff/plan today. The fork dispatch work is about <em>which runner</em> executes a step — orthogonal to pause/resume, relevant only insofar as
+Minerva's agnostic-plan-driver depends on it. The native <code>pause</code> node is real pause/resume but the opposite of cold-start-tolerant: a live
+process blocking up to 30 days, precisely the constraint Minerva exists to route around — AD-5 defines this exactly, "stall" as unbounded by
+design, never timing out into a guessed answer, the opposite operating assumption from a bounded-but-long blocking poll loop — and it only
+covers three graduated workflows that aren't the ones Minerva primarily drives.</p>
+<p><strong>Positioning: Minerva should narrow, not broaden, and should not fold</strong> — the <code>dev</code>-branch correction plus the direct-source evidence in §2
+make this a stronger claim than the first pass found, though more specific than "independent of all three efforts." There are now two
+distinct, separately-evidenced claims where the earlier draft made one blanket one. On the runtime-dispatch layer, independence holds and is
+directly confirmed (zero imports from fork dispatch code, from-scratch, e2e-tested). On the question/pause/envelope layer, independence does
+<em>not</em> hold: <code>ForkedHiveDriver</code> is Minerva's own, working, tested client implementation of PR #341's exact protocol, built in direct
+reference to that PR's design and review. Still a materially stronger position than "the design is sound but nothing proves it" — a real,
+e2e-tested implementation exists — but the honest framing is "strong, demonstrated evidence for a design built on a specific, named external
+dependency," not "proof of full independence." A softer independence claim, paired with a sharper dependency to manage (§4/§5).</p>
+<p>The request bundles two ambitions. On pause/resume "across the overall commands": Minerva doesn't currently have full-command-surface
+pause/resume either — only kickoff/plan-shaped flows — and none of the three plugin-hive efforts gets any driving agent there for
+execute/test/review/ship. Not a reason to abandon Minerva; a shared gap both sides need to close, and Minerva remains the only one of the
+four actors whose stated design goal is cross-command, cross-runner ABI stability rather than one workflow's interactive UX.</p>
+<p>On "wrap and force usage... across the board": two clarifications the grill pass surfaced as missing. First, "stable seam" here means an ABI
+other services call for planning output and hand-off — start a run, poll it, answer its questions, get back a decomposed plan — not a
+routing or execution gate; CONTEXT.md is explicit Minerva must "never execute, route, or provision — it only plans," and nothing in this
+differentiator crosses that line. Second, per CONTEXT.md's v1/v2 split, every god-integration (Auriga included) is v2, "behind a contract,
+so it swaps in cleanly once that god exists" — v1 is standalone. So the Auriga-style-router framing is a v2-scope aspiration named as a
+reason not to fold Minerva, not a present-tense capability: Minerva has no Auriga contract today, and this document isn't recommending it
+build one as part of this epic's follow-on work. Once that v2 contract exists, that's Minerva's real differentiator: not re-implementing
+pause/resume internals, but becoming the stable seam other Pantheon services integrate against for planning output, regardless of which
+internal mechanism plugin-hive happens to be using — question-gateway files, DAG-executor sentinels, or neither.</p>
+<p>Concretely, four recommendations, two revised here from the pre-grill draft. <strong>First</strong>, do not deprecate Minerva — the gap it fills is real,
+none of the three efforts closes it. <strong>Second</strong>, explicitly reframe north_star's "runner-agnostic planning" claim to match the fallback-only
+reality in §2/§4 — an unqualified claim of unreachable infrastructure is worse than a qualified, accurate one. <strong>Third, corrected:</strong> Minerva
+doesn't need to <em>decide whether to adopt</em> PR #341's envelope format if it lands — it already has, today, as its live implementation
+(<code>ForkedHiveDriver</code>). The open question isn't "should we converge," it's "what happens to that implementation if #341 never merges" (§4).
+What #341 landing <em>would</em> still change: moving Minerva off the <code>MINERVA_HIVE_PLUGIN_DIR</code> testing stopgap onto the normal
+marketplace-installed path <code>driver.ts</code> calls "the production case." It doesn't hand Minerva execute/test/review/ship coverage — #341 doesn't
+touch those skills, and Minerva's own protocol-translation code still has to. <strong>Fourth, corrected — where the grill's contradiction finding
+(U1) most changes the picture:</strong> fork PR #10 is <em>not</em> a hard precondition for anything Minerva's kickoff/plan pause/resume path depends on;
+treating it as one, as an earlier draft did, conflated the fork's <em>runner-dispatch</em> work with the <em>question/envelope</em> work — different PRs,
+different repos, different Minerva subsystems. The dependency actually worth naming as a precondition is upstream PR #341 itself: until it
+ships (or an equivalent reaches the normal marketplace mechanism), <code>ForkedHiveDriver</code>'s intended production path doesn't exist, and Minerva
+runs its pause/resume-capable driver only via the local-checkout testing stopgap. Minerva shouldn't describe question/envelope pause-resume
+as fully production-ready externally until that's resolved.</p>
+<p>One thing I'd deliberately resist: having Minerva "absorb" the DAG-executor's <code>pause</code> primitive wholesale. Wrong tool for cold-start dispatch
+by design, not oversight — conceptual validation to take (pause/resume-as-a-concept, HMAC-signed tokens as a security pattern), not code to
+reuse, given the fundamentally different process-lifetime assumption.</p>
+<h2 id="4-what-could-go-wrong">§4. What Could Go Wrong<a class="headerlink" href="#4-what-could-go-wrong" title="Permanent link">&para;</a></h2>
+<p><strong>Downgraded to Medium (was High pre-correction) — Minerva's agnostic-plan-driver fallback can still silently mask a broken dependency on
+hosts whose checkout doesn't match the candidate-path naming convention.</strong> The bug was real (confirmed by <code>PAN-7734</code>'s commit) and is now
+fixed and production-verified on at least one host. Residual risk: the candidate list is still a fixed set of directory names, and any host
+— including this analyst's own machine — with a different local checkout name resolves to <code>null</code> with the same silent fallback. The fix
+didn't add the loud log-line/metric this document still recommends for every fallback firing, so a <em>new</em> naming mismatch on a <em>different</em>
+host reproduces the same silent failure PAN-7734 just spent effort diagnosing. Worth doing now that the mechanism is proven to matter.</p>
+<p><strong>Medium — conflating the three plugin-hive efforts in any external comms.</strong> PR #341 (questions), fork dispatch work (runner selection), and
+native <code>pause</code> (DAG executor) are unrelated in mechanism and maturity. If this epic's conclusion gets summarized as "plugin-hive now has
+agnostic pause/resume" without caveats, someone will reasonably ask why Minerva still exists from an inaccurate premise.</p>
+<p><strong>Upgraded to High (was Medium) — PR #341 stalling indefinitely, now that §2's direct-source evidence shows Minerva's production pause/resume
+path is directly gated on it landing.</strong> 18+ days open, zero human review — unchanged facts, but changed weight: not "if we ever want to
+converge formats, that plan is hostage to an unowned PR," but "the intended production path for <code>ForkedHiveDriver</code> doesn't exist until #341
+ships or an equivalent lands." Today every real invocation runs through the <code>MINERVA_HIVE_PLUGIN_DIR</code> local-checkout path <code>driver.ts</code> itself
+documents as testing-only. If #341 stalls indefinitely, that stopgap either becomes the de facto production mechanism (undocumented as such)
+or Minerva needs its own way to install/vendor the protocol independent of the marketplace. This is now the single most load-bearing
+external dependency in this document.</p>
+<p><strong>Sharper still, per architect review:</strong> running with <code>MINERVA_HIVE_PLUGIN_DIR</code> unset against a real marketplace-installed plugin-hive that
+predates #341 doesn't error at all — <code>dispatchFresh()</code> runs the skill, no envelope ever gets written (the underlying plugin-hive has no code
+to write one), and <code>surfaceNextQuestion()</code> falls through to the <code>NO_PENDING_SENTINEL</code> "run may be complete" placeholder, which is silently
+indistinguishable from a legitimate completion. That means the failure mode isn't just "the stopgap becomes de facto production" — it's that
+running the intended production configuration <em>today</em>, before #341 ships, looks exactly like success while silently never pausing for a
+single question. Same root dependency, but this sharpens why observability (§4's first risk item) needs to cover this path specifically, not
+just the agnostic-plan-driver fallback it was originally scoped to.</p>
+<p><strong>Downgraded to Low (was Medium; corrected per §5 and the U1 grill finding) — fork PR #10 staying open indefinitely.</strong> Not the blocker on
+Minerva's agnostic-plan-driver path — §5 already established <code>PAN-7734</code>'s fix resolves the <code>plugin-hive-fork-dev</code> candidate directly,
+independent of PR #10 — and it's a separate PR, in the fork repo, gating a separate subsystem (runtime-dispatch, not question/envelope
+pause-resume) from the PR #341 risk above. Remaining risk is upstream visibility only. Real, not urgent, not blocking.</p>
+<p><strong>Low — native <code>pause</code>'s fail-closed-by-default behavior surprising a non-interactive caller.</strong> <code>under_scheduler.auto_approve</code> needs explicit
+configuration or the executor fails closed for a caller that isn't the one that originally blocked — matters if Minerva or another Pantheon
+service ever drives DAG-executor-backed workflows directly instead of through Minerva's own ABI.</p>
+<p><strong>Low — scope creep in "across the board."</strong> Neither Minerva nor any of the three plugin-hive efforts covers all Hive commands today. A
+real, large gap worth naming, but future-scope — not silently assumed as already solved here.</p>
+<h2 id="5-dependencies-and-constraints">§5. Dependencies and Constraints<a class="headerlink" href="#5-dependencies-and-constraints" title="Permanent link">&para;</a></h2>
+<p><strong>Correction:</strong> the pre-correction draft treated fork PR #10 as a hard precondition for Minerva's runner-agnostic planning claim. Weaker
+than stated — <code>PAN-7734</code>'s fix resolves <code>plugin-hive-fork-dev</code> as a candidate directly, independent of whether <code>dev</code> has been promoted to
+the fork's own <code>main</code>. PR #10 matters for other reasons (upstream visibility) but isn't the single blocker — that was PAN-7734's two bugs,
+now fixed. The remaining real dependency: whichever host runs Minerva needs <em>some</em> local fork checkout (any of five candidate names) with
+<code>plan-agnostic.mjs</code> present — a deployment/provisioning concern, not an upstream-PR-timeline one. (Distinct PR, distinct repo, from the PR</p>
+<h1 id="341-dependency-below-not-substitutes-for-one-another">341 dependency below — not substitutes for one another.)<a class="headerlink" href="#341-dependency-below-not-substitutes-for-one-another" title="Permanent link">&para;</a></h1>
+<p>Separately, and sharper than the pre-grill draft had it: Minerva's production pause/resume path for kickoff/plan is not merely "would
+benefit from converging with" PR #341's envelope format — per §2, it <em>is</em> PR #341's envelope format, implemented client-side in
+<code>ForkedHiveDriver</code>. That makes PR #341 landing upstream (or an equivalent reaching the normal marketplace mechanism) the real dependency
+gating <code>ForkedHiveDriver</code>'s intended production path, not an optional nice-to-have. No human reviewer engagement in 18+ days — an external,
+unowned timeline. Until it resolves, Minerva's only working path is the <code>MINERVA_HIVE_PLUGIN_DIR</code> local-checkout testing stopgap <code>driver.ts</code>
+itself documents as pre-production.</p>
+<p>The native DAG-executor <code>pause</code> primitive is constrained to whichever workflows are graduated onto the executor (<code>ui-design</code>,
+<code>design-review</code>, <code>daily-ceremony</code>) — opt-in per workflow, not a platform-wide default, so it can't be relied on as a general substrate.</p>
+<p>There's also an environment constraint worth naming: the reachability gap in §2/§4 was found on one researcher's machine. Before treating it
+as universal, it's worth confirming the same lookup paths are absent in Minerva's actual deployment environment(s) — the fix is cheap
+either way, but the framing changes if it's local-only.</p>
+<h2 id="6-open-questions">§6. Open Questions<a class="headerlink" href="#6-open-questions" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Does <code>plan-agnostic.mjs</code> (fork PR #12) actually substitute for Minerva's own kickoff/plan question-and-answer loop end-to-end, or only
+   handle the single-shot DECOMPOSE write? Only the PR description/proof snippet was checked, not the full <code>adapters.mjs</code>/<code>plan-agnostic.mjs</code>
+   source — materially changes how much of Minerva's plan-flow logic could ever be delegated to it (see §8's qualification of this).</li>
+<li>Can <code>node_type: pause</code>'s sentinel-file protocol actually be driven end-to-end by a non-Claude-Code, non-interactive harness, or does
+   <code>under_scheduler.auto_approve</code>'s fail-closed default mean it effectively can't without custom integration work? No real non-interactive
+   caller example was found.</li>
+<li><strong>Sharper post-correction:</strong> does #341's own <code>question-envelope-schema.md</code> document its schema as a supported, stable external-consumer
+   contract, or is <code>ForkedHiveDriver</code>'s reliance on it an informal coupling to an unstable, unmerged branch schema that could still change
+   before merge? Matters more now — Minerva isn't choosing whether to adopt this format, it's already built against it.</li>
+<li><strong>Now the single most urgent open question, given §4's upgraded risk:</strong> what is actual maintainer sentiment on PR #341 — stalled awaiting
+   a specific reviewer, deprioritized, or genuinely expected to land soon? Only GitHub PR comments were checked; Minerva's production
+   readiness now hinges on the answer.</li>
+<li><strong>Revised:</strong> given the coupling in §2 is already real, should Minerva proactively engage on PR #341 — flagging that a downstream consumer
+   already implements its schema — to get advance notice of breaking changes, rather than silently depending on an unmerged branch it
+   doesn't influence?</li>
+<li>Given the reachability gap in §2/§4, should north_star language be corrected now, independent of this epic's broader recommendation?</li>
+<li>Is there an owner and timeline for fork PR #10? Smaller blocking role than first assessed (§5), now clearly the lower-stakes of the two
+   open-PR dependencies (§4) — but still the path to upstream visibility.</li>
+<li><code>.pHive/project-profile.yaml</code> still describes <code>ForkedHiveDriver</code> as "an intentional stub" and doesn't reflect <code>dev</code>'s actual,
+   fully-implemented state. Corrected as a direct follow-up, or left for the next kickoff re-run? Leaving it stale risks under-scoping future
+   driver-layer work.</li>
+<li><strong>New, from the <code>escalation-classification.ts</code> read in §2 (H5):</strong> is the agent/human channel split (AD-2) fully and only a Minerva-side
+   concern layered on top of #341's envelope format, or does #341's own schema carry a channel-adjacent field this pass missed?
+   Best-available evidence says the former, but full certainty needs a direct read of <code>question-envelope-schema.md</code> and
+   <code>escalation-classification.ts</code> in full, out of this revision's scope.</li>
+</ol>
+<h2 id="7-verification-strategy">§7. Verification Strategy<a class="headerlink" href="#7-verification-strategy" title="Permanent link">&para;</a></h2>
+<p>This is a research/decision epic — "verification" means validating the conclusions above rather than leaving them as one pass of research,
+and specifically closing the reachability-gap risk from §4.</p>
+<p><strong>Partially resolved.</strong> <code>PAN-7734</code>'s commit message already documents the load-bearing check this section originally proposed — an actual
+invocation on the "hive" host, confirmed working. Real evidence from a real run, not an inference from static path checks. Still unverified:
+<em>this</em> analyst's/machine's behavior, and any future deployment host's, since the candidate list doesn't cover every checkout name. <strong>Also
+resolved by the grill-driven direct-source read:</strong> the independence question (H3) and "is #341 actually load-bearing" (U1) are no longer
+open items needing separate verification — answered by directly reading <code>driver.ts</code>, <code>envelope-detection.ts</code>, and
+<code>escalation-classification.ts</code> on <code>dev</code>, cited throughout §2/§3. What's genuinely still unverified: #341's maintainer sentiment/timeline (§6
+Q4, now the most urgent item), and whether its schema doc documents Minerva's usage as a supported contract (§6 Q3/Q9).</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>VERIFICATION PLAN:
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>  Tools: Manual invocation of Minerva's plan flow with a temporary log line at resolveAgnosticPlanDriver() in src/agnostic-plan-driver.ts; gh CLI re-checks of PR #341 / fork PR #10 / fork PR #12 status at decision time; direct read of hive/agnostic/adapters.mjs and plan-agnostic.mjs source (Open Question 1); direct read of firefly-events/plugin-hive#341's question-envelope-schema.md source itself (Open Question 3/9) to confirm external-consumer support and any channel-classification field.
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>  Platforms: N/A -- documentation/protocol investigation, not a UI or multi-platform surface.
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>  Automated: None planned -- one-time decision investigation, not a recurring test surface.
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>  Manual: (1) [Superseded by PAN-7734's own production verification on "hive" -- see §2/§5.] Confirm instead, per production host, whether its local checkout name matches one of agnosticPlanCliPath()'s five candidates. (2) Re-check PR #341 status immediately before finalizing any recommendation -- now the single highest-priority re-check given §4's upgraded risk, distinct from and more urgent than fork PR #10. (3) Read the full plan-agnostic.mjs/adapters.mjs source to resolve Open Question 1. (4) Update .pHive/project-profile.yaml's stale "intentional stub" description (Open Question 8). (5) Read question-envelope-schema.md and escalation-classification.ts in full to close Open Question 9 (H5) with certainty.
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>  Not verifying: Maintainer sentiment on PR #341 beyond visible PR comments (Open Question 4) -- no access to private review channels; whether node_type: pause can be driven by a real non-Claude-Code caller (Open Question 2) -- out of scope unless it turns out to gate the recommendation itself.
+</code></pre></div>
+<h2 id="8-scale-assessment">§8. Scale Assessment<a class="headerlink" href="#8-scale-assessment" title="Permanent link">&para;</a></h2>
+<p>This epic is a research-and-decide exercise. The deliverable is this document plus whatever follow-on decision it produces — narrowing
+north_star claims, documenting the PR #341 production-path dependency explicitly, adding a fallback-visibility log line — not a feature
+build. Any code touched as a direct consequence is small and localized.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>SCALE ASSESSMENT:
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>  Files affected: ~2-3 (project-profile.yaml north_star correction, agnostic-plan-driver.ts fallback-visibility logging, possibly this design-discussion.md itself as the decision record)
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>  Subsystems: Minerva's agnostic-plan-driver / Heimdall routing layer, plus documentation-only corrections to how driver.ts/ForkedHiveDriver's PR #341 dependency is described externally -- no plugin-hive code changes proposed here, that work belongs upstream and in the fork
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>  Migration required: no
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>  Cross-team coordination: no new infra required, but the recommendation's durability depends on external, unowned timelines -- PR #341 landing is now the sharpest of these (§4/§5), fork PR #10 much less so
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>  Unknowns: 9 (see §6 open questions)
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>  RECOMMENDATION: Proceed to stories
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>  RATIONALE: The core decision is answerable from this document -- the evidence doesn't support deprecating Minerva. After the dev-branch correction and the direct-source evidence folded in during grill revision, the case is stronger than the initial pass found, but on more specific grounds than "independent of all three efforts": ForkedHiveDriver is strong, demonstrated evidence -- e2e-tested, production-adjacent -- that Minerva's cold-start-tolerant, runtime-agnostic dispatch layer is a genuine, independent invention, while its question/pause/envelope layer is a working, tested client implementation of PR #341's own protocol, not independent of it. That reframing sharpens which follow-on work matters rather than weakening "don't fold, don't broaden." Follow-on work stays small and mechanical: correcting north_star/project-profile.yaml claims, adding fallback-visibility observability, and -- new relative to the pre-grill draft -- documenting the PR #341 production-path dependency explicitly rather than leaving it implicit in code comments. On architecture specifically: Open Question 1 (whether plan-agnostic.mjs substitutes for Minerva's plan-flow loop) remains genuinely unread and could in principle change how much of that flow gets delegated -- "doesn't touch architecture" describes the stories recommended here (documentation/observability only), not a guarantee about what a future epic might find once Q1 is resolved. None of this stories batch is gated on Q1, so it can be answered in parallel without blocking this handoff. A structured outline would be overkill for work this contained; a handful of stories decomposed directly from this document is sufficient to carry it forward.
+</code></pre></div>
+<p><strong>Story sequencing note (from TPM collaborative review):</strong> the follow-on stories this document recommends are content-coupled, not
+independent, so they should not be decomposed as unordered parallel tickets. The north_star/project-profile.yaml correction depends on the
+PR #341 production-path dependency being documented first (or in the same story) — otherwise it ships an incomplete "corrected" claim and
+needs immediate rework. Similarly, the fallback-visibility observability story changes the fact pattern the profile correction describes
+(silent fallback → logged fallback), so it should land before or alongside the profile correction, not after. Separately: since §4 upgraded
+PR #341 to this document's single highest external risk with no natural resolution date, Phase C should add a lightweight checkpoint (a
+dated re-check, not just "monitor an unowned PR" left implicit) so the risk doesn't silently go stale if #341 is still open in 30-60 days.
+And Open Question 1 should be filed as its own tracked, owned item rather than left as prose in this document — if <code>plan-agnostic.mjs</code> turns
+out to substitute for Minerva's plan-flow loop, that finding should surface as a new epic, not get lost once this one closes.</p>
+<p>SCOPE_CLASS: single-epic</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/mdostal/minerva" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../../../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "search.highlight", "search.suggest", "content.code.copy", "content.code.annotate"], "search": "../../../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

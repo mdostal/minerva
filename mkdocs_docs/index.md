@@ -1,6 +1,6 @@
 # What is Minerva?
 
-<img src="../assets/icon.svg" width="80" height="80" align="right" alt="Minerva">
+<img src="assets/icon.svg" width="80" height="80" align="right" alt="Minerva">
 
 > Turns an idea into a spec and a plan, headless. Free & open source.
 
@@ -83,3 +83,4 @@ flowchart TB
 - [Architecture](architecture.md) — internals and design decisions
 - [Configuration](configuration.md) — env vars and plan defaults
 - [Vision & Roadmap](vision.md) — where Minerva is going
+- [Process & Design](process/index.md) — how Minerva was planned: the brief, PRD, decisions and epics

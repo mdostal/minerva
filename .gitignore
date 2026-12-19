@@ -15,5 +15,11 @@ node_modules/
 
 graphify-out/
 
-# MkDocs built output — deployed to gh-pages /docs/ by the docs deploy workflow
-site/
+
+# Staged by scripts/docs_sync.py before every docs build (sources live in docs/, .pHive/, assets/)
+mkdocs_docs/process/artifacts/
+mkdocs_docs/process/brand/
+mkdocs_docs/assets/
+# MkDocs build output (site/ holds the tracked landing page, so the build goes elsewhere)
+.docs-site/
+__pycache__/

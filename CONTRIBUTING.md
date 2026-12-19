@@ -35,6 +35,25 @@ logged in. `npm run test:hermetic` proves it with a tripwire `claude` that fails
 Opt into live integration with `MINERVA_TEST_REAL_CLAUDE=1`; the plugin-hive-fork tests also
 need `MINERVA_HIVE_PLUGIN_DIR` pointing at a local checkout and skip without it.
 
+### Building the docs site
+
+The docs site (<https://mdostal.github.io/minerva/docs/>) is MkDocs Material, built from
+`mkdocs_docs/`. Its Process & Design section is staged at build time from `docs/`, `.pHive/epics/`
+and `.pHive/brand/` by `scripts/docs_sync.py`; the staged copies are gitignored, so edit the
+sources. To add a planning doc to the site, add it to `PAGES` in that script and to `nav` in
+`mkdocs.yml`.
+
+```bash
+python3 -m venv .venv-docs && .venv-docs/bin/pip install -r requirements.txt
+PYTHON=.venv-docs/bin/python npm run docs:build   # stage + strict build into .docs-site/
+PYTHON=.venv-docs/bin/python npm run docs:serve   # live preview
+npm run docs:test                                 # unit tests for the staging script
+```
+
+`.github/workflows/docs.yml` runs the same build on every push to `main` and publishes it under
+`/docs/` on the `gh-pages` branch. It never touches the landing page at the root of that branch.
+See [decision 003](docs/decisions/003-docs-site-generator.md) for why the site stays on MkDocs.
+
 `npm run test:contract` runs pantheon-v2's shared L1 interaction-lifecycle conformance suite
 against `MinervaLifecycle` (`src/interaction-lifecycle.ts`) under vitest
 (`tests/contract/*.vitest.ts`). The suite is consumed unmodified from `pantheon-v2`, an optional

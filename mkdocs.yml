@@ -8,7 +8,9 @@ repo_name: mdostal/minerva
 repo_url: https://github.com/mdostal/minerva
 
 docs_dir: mkdocs_docs
-site_dir: site
+# site/ holds the tracked landing page (site/index.html) and `mkdocs build` empties
+# its output dir first, so the docs build goes to its own directory.
+site_dir: .docs-site
 
 extra_css:
   - stylesheets/brand.css
@@ -72,6 +74,22 @@ nav:
   - Architecture: architecture.md
   - Configuration: configuration.md
   - Vision & Roadmap: vision.md
+  - Process & Design:
+      - How Minerva was designed: process/index.md
+      - Planning chain:
+          - North star: process/artifacts/north-star.md
+          - Discovery brief: process/artifacts/discovery-brief.md
+          - Product brief: process/artifacts/product-brief.md
+          - PRD: process/artifacts/prd.md
+          - Architecture and decisions: process/artifacts/architecture-decisions.md
+      - Review and decisions:
+          - Kickoff review: process/artifacts/decisions/kickoff-review.md
+          - Drivability spike: process/artifacts/spike-plugin-hive-drivability.md
+          - "002: forked driver dependency": process/artifacts/decisions/002-pr341-production-dependency.md
+          - "003: docs site generator": process/artifacts/decisions/003-docs-site-generator.md
+          - Forked driver scope: process/artifacts/scope-forked-driver-integration.md
+      - Epics: process/artifacts/epics.md
+      - Brand system: process/brand-system.md
   - Contributing: contributing.md
   - Changelog: changelog.md
 

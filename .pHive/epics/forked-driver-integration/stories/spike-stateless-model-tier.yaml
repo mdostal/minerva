@@ -34,7 +34,7 @@ description: |
   complex multi-round flows need a stronger tier than kickoff's simpler linear flow needed.
 
   TESTING MECHANISM (both sub-questions): use `claude --plugin-dir
-  /Users/dostal/Documents/work/dostal/code/plugin-hive-fork ...` to test against the fork's
+  /Users/example/Documents/work/dostal/code/plugin-hive-fork ...` to test against the fork's
   feat/headless-question-protocol branch directly -- confirmed working (loads the fork's real
   skills/hooks, bypasses the marketplace install). Do NOT wait for PR #341 to merge upstream --
   there is no reason this spike needs to block on an unrelated review/merge timeline.
@@ -75,7 +75,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/dostal/Documents/work/dostal/code/minerva
+  codebase: /Users/example/Documents/work/dostal/code/minerva
   tech_stack:
     languages: [typescript]
     runtime: "node >=20.19, claude --plugin-dir, claude --bg"

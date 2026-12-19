@@ -460,7 +460,7 @@ test("fileStoriesToMultica: stamps opts.targetRepo onto each child story (descri
         { id: "s2", content: "id: s2\ntitle: Second\ndepends_on: []\n" },
       ],
     } as any;
-    const r = await fileStoriesToMultica("SEED", epic, { targetRepo: "mdostal/cron-maker" });
+    const r = await fileStoriesToMultica("SEED", epic, { targetRepo: "example-org/cron-maker" });
     assert.equal(r.errors.length, 0, JSON.stringify(r.errors));
 
     // Every filed story's DESCRIPTION carried the build-lane target_repo signal.
@@ -468,9 +468,9 @@ test("fileStoriesToMultica: stamps opts.targetRepo onto each child story (descri
     assert.equal(creates.length, 2);
     for (const c of creates) {
       const b = c.body as Record<string, unknown>;
-      assert.match(String(b.description ?? ""), /target_repo:\s*mdostal\/cron-maker/, `desc must carry target_repo`);
+      assert.match(String(b.description ?? ""), /target_repo:\s*example-org\/cron-maker/, `desc must carry target_repo`);
       // target_repo also carried as ticket metadata (the build lane's secondary signal).
-      assert.equal((b.metadata as Record<string, unknown> | undefined)?.target_repo, "mdostal/cron-maker");
+      assert.equal((b.metadata as Record<string, unknown> | undefined)?.target_repo, "example-org/cron-maker");
     }
   } finally {
     __setPantheonFetchForTest(prev);

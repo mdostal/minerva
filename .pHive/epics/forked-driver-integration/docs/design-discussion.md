@@ -25,7 +25,7 @@ Full detail: `docs/scope/forked-driver-integration-next-phase.md` and
 - **PR #341 is converged but not merged upstream** — 17 commits, 4 CodeRabbit rounds, 63/63
   tests, no open findings. Not a blocker: `claude --plugin-dir <path>` loads a plugin from a
   local checkout for one session, confirmed directly against this fork's actual branch. Every
-  story tests against the local checkout at `/Users/dostal/Documents/work/dostal/code/plugin-hive-fork`,
+  story tests against the local checkout at `/Users/example/Documents/work/dostal/code/plugin-hive-fork`,
   not the marketplace install, until the PR ships in a release.
 - **Two empirical findings from direct testing** (this repo, not in the upstream PR): (a)
   headless-routing compliance is model-capability-dependent — Haiku 4.5 does not reliably follow
@@ -102,7 +102,7 @@ design-decision sub-step, not to this discussion:
 ## 7. Verification Strategy
 
 Every story tests against a local checkout of `plugin-hive-fork` via `claude --plugin-dir
-/Users/dostal/Documents/work/dostal/code/plugin-hive-fork ...` — real, live `claude -p` calls,
+/Users/example/Documents/work/dostal/code/plugin-hive-fork ...` — real, live `claude -p` calls,
 same "no mocking the CLI boundary" discipline as every prior epic (AD-1). Story 7's final
 regression re-runs the same `src/types.test.ts` contract every other Driver implementation is
 validated against, confirming the driver swap doesn't change observable behavior.

@@ -110,8 +110,8 @@ a run only moves when a caller invokes `submitAnswers` (or `resumeOnCause` for a
 
 ## How it fits
 
-- **Host:** [pantheon-v2](https://github.com/mdostal/pantheon-v2) is the core host that assembles
-  the gods; Minerva is the planner slot.
+- **Host:** Pantheon's core host (a private repo) assembles the gods; Minerva is the planner
+  slot. Minerva runs fine without it.
 - **Substrate:** Minerva is built on [plugin-hive](https://firefly-events.github.io/plugin-hive/)'s
   `kickoff` + `plan` skills, invoked programmatically, and speaks
   [Multica](https://github.com/firefly-events/multica)'s adapter-ABI wire format.
@@ -124,8 +124,12 @@ a run only moves when a caller invokes `submitAnswers` (or `resumeOnCause` for a
 Minerva is a subprocess: one JSON request in on stdin, one JSON response out on stdout, exit `0`
 on `result` / `1` on `error`. No server to start.
 
+Needs **Node.js >= 20.19**, `git`, and, for real planning runs, the [`claude` CLI](https://docs.anthropic.com/en/docs/claude-code) signed in
+(Minerva drives it as a subprocess).
+
 ```bash
-npm install
+git clone https://github.com/mdostal/minerva.git && cd minerva
+npm install   # the optional `pantheon-v2` dependency is private; if npm cannot fetch it, it is skipped
 
 # Discover the ABI version
 echo '{"method":"capabilities"}' | npx tsx bin/minerva.ts
@@ -299,6 +303,10 @@ _Discipline: TypeScript default over the Pantheon subprocess ABI (interchangeabl
 named → interfaced → full TDD → locked; `npm run ci` is the authoritative gate — GitHub Actions
 (`.github/workflows/ci.yml`, `promote.yml`) layer shared cross-repo scaffolding on top, not a
 replacement for it._
+
+## License
+
+MIT. See [LICENSE](LICENSE). Copyright (c) 2026 Mathew Dostal.
 
 <!-- shared:support -->
 ## Support this project

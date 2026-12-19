@@ -327,8 +327,8 @@ export function commitAndPushPlan(
 
   const msg = `plan(${record.run_id}): commit planned work so build agents can execute`;
   const committed = gitCapture(cwd, [
-    "-c", "user.email=minerva@dostal.dev",
-    "-c", "user.name=minerva",
+    "-c", `user.email=${process.env.MINERVA_GIT_EMAIL || "minerva@users.noreply.github.com"}`,
+    "-c", `user.name=${process.env.MINERVA_GIT_NAME || "minerva"}`,
     "commit", "-q", "-m", msg,
   ]);
   if (committed.code !== 0) {

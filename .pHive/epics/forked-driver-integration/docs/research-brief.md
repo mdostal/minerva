@@ -18,7 +18,7 @@ driver-independent contract in `src/types.test.ts`.
 
 Wire `ForkedHiveDriver` to the real headless-question-protocol shipped in
 `firefly-events/plugin-hive#341` (branch `feat/headless-question-protocol`, checked out locally
-at `/Users/dostal/Documents/work/dostal/code/plugin-hive-fork`). That protocol replaces the
+at `/Users/example/Documents/work/dostal/code/plugin-hive-fork`). That protocol replaces the
 `AskUserQuestion`-unavailable-headlessly workaround `SubagentDriver` exists for
 (`--bg`/poll/stop/resume-extract) with a file-based handoff: `.pHive/questions/*.yaml` envelopes
 that a skill writes-and-exits on, and an orchestrator answers by writing directly onto the file.

@@ -40,7 +40,7 @@ description: |
   forward from `swappable-driver`: "tests are the fixed contract; driver swaps SpawnDriver ->
   SubagentDriver -> ForkedHiveDriver, each validated against the same type tests."
 
-  ALL testing uses `claude --plugin-dir /Users/dostal/Documents/work/dostal/code/plugin-hive-fork`
+  ALL testing uses `claude --plugin-dir /Users/example/Documents/work/dostal/code/plugin-hive-fork`
   against the local fork checkout -- not the marketplace-installed plugin-hive, and not waiting
   on PR #341 to merge upstream.
 
@@ -91,7 +91,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/dostal/Documents/work/dostal/code/minerva
+  codebase: /Users/example/Documents/work/dostal/code/minerva
   tech_stack:
     languages: [typescript]
     runtime: "node >=20.19, claude --plugin-dir, claude --bg (if the spike concludes session-tracking is still needed)"

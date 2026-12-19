@@ -1,6 +1,6 @@
 name: forked-driver-integration
 title: Wire ForkedHiveDriver to the real headless-question-protocol
-target_codebase: /Users/dostal/Documents/work/dostal/code/minerva
+target_codebase: /Users/example/Documents/work/dostal/code/minerva
 methodology: tdd
 version_bump: minor
 sidecar_retention: committed
@@ -27,7 +27,7 @@ planning_team:
 source:
   upstream_pr: firefly-events/plugin-hive#341
   upstream_branch: feat/headless-question-protocol
-  local_fork_checkout: /Users/dostal/Documents/work/dostal/code/plugin-hive-fork
+  local_fork_checkout: /Users/example/Documents/work/dostal/code/plugin-hive-fork
   scope_doc: docs/scope/forked-driver-integration-next-phase.md
   multica_epic: PAN-3988
 

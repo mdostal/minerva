@@ -17,7 +17,7 @@ test("fetch to a live Consus address is refused in-process", async () => {
     "http://localhost:8722/api/decisions",
     "http://127.0.0.1:8722/api/questions/import",
     "http://consus:8722/api/decisions",
-    "https://hive.tail9a130d.ts.net/api/consus/decisions",
+    "https://consus.example.ts.net/api/consus/decisions",
   ]) {
     await assert.rejects(fetch(url), GUARD, url);
   }

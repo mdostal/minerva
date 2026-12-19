@@ -8,6 +8,8 @@
 | `MINERVA_DRIVE_MODEL` | Model used to drive a planning turn | `claude-haiku-4-5-20251001` |
 | `MINERVA_TURN_TIMEOUT_MS` | Per-turn ceiling in milliseconds | `600000` (10 min) |
 | `MINERVA_HOME` | Run-state root directory | `~/.minerva` |
+| `MINERVA_GIT_EMAIL` | Author email on the commit Minerva makes when it commits a finished plan into the target repo | `minerva@users.noreply.github.com` |
+| `MINERVA_GIT_NAME` | Author name on that commit | `minerva` |
 | `PANTHEON_API_URL` | Pantheon core-api base URL, used for route selection (`/api/route/select`) and backlog reads/writes (`/api/backlog/issues`). The Pantheon runtime exports it. | unset |
 | `PANTHEON_CORE_API_URL` | Overrides `PANTHEON_API_URL` | unset |
 | `MINERVA_PANTHEON_CORE_API_URL` | Minerva-only override; wins over both of the above | unset |
@@ -262,7 +264,7 @@ Multica ticket description), restrict which repos Minerva may target:
 
 ```bash
 # Allow only specific repos (comma-separated slugs or absolute paths)
-MINERVA_ALLOWED_TARGET_REPOS=mdostal/billing-app,/home/ci/repos/api
+MINERVA_ALLOWED_TARGET_REPOS=example-org/billing-app,/home/ci/repos/api
 
 # Unset (default) = no restriction
 ```

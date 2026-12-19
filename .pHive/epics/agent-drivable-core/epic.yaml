@@ -1,6 +1,6 @@
 name: agent-drivable-core
 title: Minerva v1 — agent-drivable idea-to-spec engine
-target_codebase: /Users/dostal/Documents/work/dostal/code/minerva
+target_codebase: /Users/example/Documents/work/dostal/code/minerva
 methodology: tdd
 version_bump: none
 sidecar_retention: committed

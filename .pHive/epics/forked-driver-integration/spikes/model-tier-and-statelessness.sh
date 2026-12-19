@@ -16,7 +16,7 @@
 
 set -uo pipefail
 
-FORK=/Users/dostal/Documents/work/dostal/code/plugin-hive-fork
+FORK=/Users/example/Documents/work/dostal/code/plugin-hive-fork
 SCRATCH_ROOT=$(mktemp -d /tmp/minerva-spike-XXXXXX)
 RESULTS_FILE="$SCRATCH_ROOT/results.txt"
 : > "$RESULTS_FILE"

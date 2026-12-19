@@ -116,7 +116,7 @@ Pantheon defines the same lifecycle for every integration it hosts: the four par
 durable park record (`pantheon:park-record/v1`), the `park` and `resume` verbs, and the rules for
 resuming exactly once. Its definition is a conformance suite:
 `contracts/l1/interaction-lifecycle.contract.ts` in
-[mdostal/pantheon-v2](https://github.com/mdostal/pantheon-v2), together with the contract
+mdostal/pantheon-v2, together with the contract
 `contracts/l1/interaction-lifecycle.ts`. Its guide, `docs/integration-authoring.md`, works a linux
 check that parks on `awaiting-time` through that contract.
 

@@ -27,7 +27,7 @@ description: |
   (cheaper/simpler default, operators opt in where the new mechanism's benefit -- no orphan risk
   on the question-wait step at all -- is the active need).
 
-  ALL regression testing uses `claude --plugin-dir /Users/dostal/Documents/work/dostal/code/plugin-hive-fork`
+  ALL regression testing uses `claude --plugin-dir /Users/example/Documents/work/dostal/code/plugin-hive-fork`
   against the local fork checkout.
 
 acceptance_criteria:
@@ -68,7 +68,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/dostal/Documents/work/dostal/code/minerva
+  codebase: /Users/example/Documents/work/dostal/code/minerva
   tech_stack:
     languages: [typescript]
   key_files:

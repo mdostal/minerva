@@ -157,7 +157,7 @@ items:
          driver hardcodes task-type=kickoff, which Heimdall rejects with 400 invalid_task_type.
          Real drift between Minerva and the service it depends on, not an environment artifact.
       4. Even with a corrected task type, Heimdall separately reports the local
-         claude@mathew.dostal lane as "down" ("reason": "unconfigured -- no status recorded
+         claude@demo-lane lane as "down" ("reason": "unconfigured -- no status recorded
          yet"), so a task-type fix alone would not be sufficient to unblock a live run today.
       5. All of the above surface identically to the ABI caller as
          {"error":{"code":"UNKNOWN_METHOD"}} -- src/dispatch.ts's generic catch-all mislabels any
@@ -434,7 +434,7 @@ items:
          which defaults to ~/repos/consus-seeds and fails hard on any machine without that exact
          directory. A gap the seed-repo-hermeticity story's scope missed, not a new bug.
       2. src/deadline-renewal-ownership.test.ts + src/real-forked-hive-driver.test.ts (3 failures):
-         both hardcode `FORK_PATH = "/Users/dostal/Documents/work/dostal/code/plugin-hive-fork"`
+         both hardcode `FORK_PATH = "/Users/example/Documents/work/dostal/code/plugin-hive-fork"`
          -- a DIFFERENT username (dostal) than this machine's actual user (mdostal). The path
          literally does not exist here. These are deliberate, AD-1-compliant live integration
          tests (no mocking the CLI boundary) against a local plugin-hive-fork checkout -- the

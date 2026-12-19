@@ -1,4 +1,9 @@
 /* Minerva brand tokens for MkDocs Material. Values mirror .pHive/brand/design-tokens.json. */
+:root{
+  /* theme.font is false in mkdocs.yml (no Google Fonts link); Material reads these two variables. */
+  --md-text-font:system-ui,-apple-system,"Segoe UI",sans-serif;
+  --md-code-font:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
 :root,[data-md-color-scheme="default"]{
   --md-primary-fg-color:#1E2A4A;
   --md-primary-fg-color--light:#26355C;
@@ -19,3 +24,9 @@
   --md-code-bg-color:#1E2A4A;
 }
 .md-typeset h1,.md-typeset h2,.md-typeset h3{font-family:Georgia,"Iowan Old Style",ui-serif,serif}
+
+/* Links inside running text are underlined, so they do not depend on colour alone (WCAG 1.4.1). */
+.md-typeset :is(p, li, td) a:not(.headerlink) {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}

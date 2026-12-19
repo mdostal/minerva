@@ -21,6 +21,8 @@ import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { buildReport, formatAge, renderHtml, renderText, type MinervaReport } from "./report.ts";
+import { FALSE_PARK_TEXTS } from "../tests/fixtures/pant-2968-false-park-texts.ts";
+import { SAFE_DEFAULT_REASON } from "./escalation-classification.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const BIN = join(__dirname, "..", "bin", "minerva.ts");
@@ -184,6 +186,83 @@ test("a parked run is listed individually with its open question and what would 
     assert.ok(text.includes(uuid(3)));
     assert.ok(text.includes(PARKED_Q.text));
     assert.ok(text.includes(run.resume.command!));
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+// PANT-2968: the five texts that parked real runs for months. None of them was parsed as a
+// question, so a run parked only on one is a suspect park, listed apart from real ones.
+test("runs parked on the five false-park texts are suspect parks, not listed beside a real question", () => {
+  const passthrough = (text: string) => ({ id: "q-1", text, suggested_channel: "human", confidence: 0, reason: SAFE_DEFAULT_REASON, channel: "human", status: "pending", extraction: "passthrough" });
+  const home = makeHome([
+    { id: uuid(20), status: "waiting_on_human", createdHoursAgo: 30, touchedHoursAgo: 29, questions: [{ ...PARKED_Q, extraction: "parsed" }], transcriptTurns: 2 },
+    ...FALSE_PARK_TEXTS.map((text, i) => ({ id: uuid(21 + i), status: "waiting_on_human" as const, createdHoursAgo: 2000, touchedHoursAgo: 1900, questions: [passthrough(text)], transcriptTurns: 41 })),
+  ]);
+  try {
+    const r = withHome(home, () => buildReport());
+    assert.deepEqual(r.parked.map((run) => run.run_id), [uuid(20)]);
+    assert.deepEqual(r.suspect_parks.map((run) => run.run_id).sort(), FALSE_PARK_TEXTS.map((_, i) => uuid(21 + i)));
+    assert.equal(r.attention.parked_runs, 1);
+    assert.equal(r.attention.suspect_parks, 5);
+    for (const run of r.suspect_parks) {
+      assert.equal(run.suspect_park, true);
+      assert.deepEqual(run.open_questions.map((q) => [q.suspect, q.extraction, q.confidence]), [[true, "passthrough", 0]]);
+      assert.equal(run.resume.retract_command, `minerva retract --run ${run.run_id} --question q-1 --reason "<why this is not a question>"`);
+    }
+    assert.equal(r.parked[0]!.suspect_park, false);
+    assert.equal(r.parked[0]!.resume.retract_command, undefined);
+    const text = renderText(r);
+    const parkedSection = text.slice(text.indexOf("Parked runs (1)"), text.indexOf("Suspect parks (5)"));
+    const suspectSection = text.slice(text.indexOf("Suspect parks (5)"), text.indexOf("Stalled runs (0)"));
+    assert.ok(parkedSection.includes(PARKED_Q.text));
+    for (const t of FALSE_PARK_TEXTS) {
+      assert.ok(!parkedSection.includes(t), `"${t}" must not be listed as a real park`);
+      assert.ok(suspectSection.includes(t));
+    }
+    assert.match(text, /5 suspect park\(s\)/);
+    const html = renderHtml(r);
+    assertHtmlLoadsNothing(html);
+    assert.match(html, /id="suspect"/);
+    assert.ok(html.includes("minerva retract --run"));
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("a record from before `extraction` existed is suspect when it carries the zero-confidence safe default", () => {
+  const legacy = { id: "q-1", text: FALSE_PARK_TEXTS[1], suggested_channel: "human", confidence: 0, reason: SAFE_DEFAULT_REASON, channel: "human", status: "pending" };
+  const home = makeHome([{ id: uuid(30), status: "waiting_on_human", createdHoursAgo: 2000, touchedHoursAgo: 1900, questions: [legacy] }]);
+  try {
+    const r = withHome(home, () => buildReport());
+    assert.deepEqual(r.parked, []);
+    assert.deepEqual(r.suspect_parks.map((run) => run.run_id), [uuid(30)]);
+    assert.equal(r.suspect_parks[0]!.open_questions[0]!.extraction, null);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("a stalled run is counted and listed with why it stalled, and is neither parked nor unreadable", () => {
+  const home = makeHome([{ id: uuid(40), status: "stalled", createdHoursAgo: 50, touchedHoursAgo: 40 }], (h) => {
+    const p = join(h, "runs", uuid(40), "run.yaml");
+    const record = JSON.parse(readFileSync(p, "utf8"));
+    record.stall = { kind: "no-question", at: "2026-08-31T00:00:00.000Z", text: FALSE_PARK_TEXTS[1], reason: "idle status", confidence: 0.9 };
+    writeFileSync(p, JSON.stringify(record));
+  });
+  try {
+    const r = withHome(home, () => buildReport());
+    assert.equal(r.runs.unreadable.length, 0);
+    assert.equal(r.runs.by_status.stalled, 1);
+    assert.deepEqual(r.parked, []);
+    assert.deepEqual(r.stalled.map((run) => run.run_id), [uuid(40)]);
+    assert.equal(r.stalled[0]!.stall?.text, FALSE_PARK_TEXTS[1]);
+    assert.equal(r.attention.stalled_runs, 1);
+    const text = renderText(r);
+    assert.match(text, /Stalled runs \(1\)/);
+    assert.ok(text.includes(FALSE_PARK_TEXTS[1]));
+    assert.ok(text.includes("abortRun"));
+    assert.match(renderHtml(r), /id="stalled"/);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

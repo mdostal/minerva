@@ -113,7 +113,8 @@ Check the current status of a run.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `status` | string | One of: `in_progress`, `waiting_on_human`, `complete`, `aborted` |
+| `status` | string | One of: `in_progress`, `waiting_on_human`, `stalled`, `complete`, `aborted` |
+| `stall` | object? | Only when `status` is `stalled`: `{kind: "no-question" \| "retracted", at, text, reason, confidence?, question_id?}` |
 | `metrics` | RunMetrics \| null | Per-run planning metrics (`null` for runs recorded before metrics existed) |
 | `park` | ParkRecord \| null | The open park, shaped as `pantheon:park-record/v1`; `null` when the run is not parked or is finished |
 
@@ -154,6 +155,7 @@ Check the current status of a run.
 |--------|---------|
 | `in_progress` | Run is paused awaiting the next `submitAnswers` call. Nothing is running in the background. |
 | `waiting_on_human` | A `human`-channel question is pending. The run will not advance until `submitAnswers` provides the answer. |
+| `stalled` | The last turn asked nothing and did not finish the plan, or the only pending question was withdrawn with `retractQuestion`. Nothing is waiting on anyone and no call resumes it; read `stall`, then `abortRun` to close it. |
 | `complete` | The run finished successfully. Call `getOutput` to retrieve the epic + stories. |
 | `aborted` | The run was aborted. Call `abortRun` to record cleanup and emit the cleanup event if not already done. |
 
@@ -484,6 +486,45 @@ echo '{"method":"abortRun","params":{"run_id":"<run_id>"}}' \
 
 ---
 
+## `retractQuestion`
+
+Withdraw a pending question that is not a question: turn output such as "Idle, no new task" that
+parked the run. The question is kept on the record with status `retracted` and the reason; it is
+never deleted. When no pending question is left the run becomes `stalled`; otherwise it stays
+parked on the rest of its set. An answer submitted to a retracted question gets `stale_handle`.
+
+A question records how it was read in `extraction`: `parsed` when the model returned it in the
+classification schema, `passthrough` when the turn's raw output was used because nothing could be
+parsed (always with `confidence: 0`). `minerva report` lists runs parked only on passthroughs as
+suspect parks.
+
+**Params:**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `run_id` | string (UUID) | The parked run |
+| `question_id` | string | The pending question to withdraw |
+| `reason` | string | Why it is not a question. Required, kept on the record |
+| `actor` | string? | Who withdrew it (default `operator`) |
+
+**Returns:** `{run_id, question_id, status, retraction: {actor, at, reason}, pending_questions}`.
+Idempotent: retracting an already retracted question returns its stored retraction.
+
+**Errors:**
+
+| Code | Meaning |
+|------|---------|
+| `VALIDATION_FAILED` | `question_id` or `reason` is missing or empty |
+| `NOT_FOUND` | The run or the question doesn't exist |
+| `NOT_READY` | The run is `complete` or `aborted`, the question is not pending, or a resume is in flight |
+
+**Example:**
+```bash
+npx tsx bin/minerva.ts retract --run <run_id> --question q-1 --reason "status line, asks nothing"
+```
+
+---
+
 ## `getMetrics`
 
 Summarize planning KPIs across every run in `MINERVA_HOME`, grouped overall, by driver, and by
@@ -510,7 +551,7 @@ lane falls back to `metrics.chosen_lane`, then to its frozen `plan_runtime:plan_
 | Field | Type | Description |
 |-------|------|-------------|
 | `runs` | number | Runs in the group |
-| `by_status` | `{in_progress, waiting_on_human, complete, aborted}` | Run count by current status |
+| `by_status` | `{in_progress, waiting_on_human, stalled, complete, aborted}` | Run count by current status |
 | `completion_rate` | number \| null | `complete / (complete + aborted)`. In-flight runs are excluded. `null` until a run in the group finishes |
 | `turns` | Distribution | Driver turns per run |
 | `escalations` | Distribution | Human-queue escalations per run (counted once per question) |
@@ -533,7 +574,7 @@ npx tsx bin/minerva.ts metrics
     "skipped_records": 0,
     "overall": {
       "runs": 3,
-      "by_status": {"in_progress": 0, "waiting_on_human": 1, "complete": 2, "aborted": 0},
+      "by_status": {"in_progress": 0, "waiting_on_human": 1, "stalled": 0, "complete": 2, "aborted": 0},
       "completion_rate": 1,
       "turns": {"median": 3, "p90": 5},
       "escalations": {"median": 1, "p90": 1},
@@ -809,18 +850,21 @@ npx tsx bin/minerva.ts report --output json --stale-hours 6
 | `stale_threshold_hours` | number | `--stale-hours` (default `6`) |
 | `instance` | object | `home`, `home_exists`, `host`, `cli_version`, `default_driver` (`MINERVA_DRIVER`, else `spawn`), `drivers_used`, `runtimes_used`, `lanes_used` |
 | `runs` | object | `total`, `by_status` (as stored), `by_effective_status` (with stale `in_progress` runs moved to `stuck`), `newest_created_at`, `unreadable: [{run_id, error}]` |
-| `parked` | ReportRun[] | Every `waiting_on_human` run |
+| `parked` | ReportRun[] | Every `waiting_on_human` run that is not a suspect park |
+| `suspect_parks` | ReportRun[] | `waiting_on_human` runs whose every open question is suspect: a raw passthrough that was never parsed as a question |
+| `stalled` | ReportRun[] | Every `stalled` run, with its `stall` |
 | `stuck` | ReportRun[] | Every `in_progress` run idle longer than the threshold |
 | `disk` | object | `workspaces_on_disk`, `workspaces_missing`, `workspace_bytes` (`null` with `--skip-bytes`), `ledger_entries`, `ledger_malformed_lines`, `ledger_unconsumed` (ledger entries whose workspace is still on disk), `terminal_without_ledger` (run ids) |
-| `attention` | object | `unanswered_questions`, `parked_runs`, `stuck_runs`, `sessionless_runs` (open runs with neither a session nor a transcript to replay), `unreadable_runs`, `unconsumed_cleanup_signals` |
+| `attention` | object | `unanswered_questions`, `parked_runs`, `suspect_parks`, `stalled_runs`, `stuck_runs`, `sessionless_runs` (open runs with neither a session nor a transcript to replay), `unreadable_runs`, `unconsumed_cleanup_signals` |
 | `all_runs` | ReportRun[] | Every readable run |
 
 A **ReportRun** has `run_id`, `status`, `effective_status` (`stuck` or the stored status), `created_at`, `age_hours`,
 `last_touched_at` / `idle_hours` (the newest mtime of `run.yaml`, `transcript.jsonl` and the run
 directory), `driver`, `runtime`, `lane`, `tool_id`, `target_repo`, `session_present`,
 `transcript_turns`, `workspace_path`, `workspace_on_disk`, `workspace_bytes`, `in_cleanup_ledger`,
-`park_bundle`, `open_questions: [{id, text, channel, required, escalated_at}]`, and
-`resume: {kind, continues_from, command}`. `kind` is `answer` (answer the open question),
+`park_bundle`, `open_questions: [{id, text, channel, required, escalated_at, confidence, extraction, suspect}]`,
+`suspect_park`, `stall` and `resume: {kind, continues_from, command}`. A suspect park's `resume` also carries
+`retract_command`. `kind` is `answer` (answer the open question),
 `resume-stuck` (nothing will move it; `command` is the `abortRun` call) or `none`. `continues_from`
 is `session`, `replay` (from the transcript) or `none`. A stuck run also carries `stuck_reason`.
 

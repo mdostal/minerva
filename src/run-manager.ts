@@ -27,7 +27,10 @@ import { defaultTool, resolveBaseBranch, type ToolDescriptor } from "./tool-desc
 import { gitSideEffectsEnabled } from "./git-side-effects.ts";
 
 export type WorkspaceKind = "worktree" | "fresh_init";
-export type RunStatus = "in_progress" | "waiting_on_human" | "complete" | "aborted";
+// "stalled" (PANT-2968): the run's last turn asked nothing and did not finish the work, or its only
+// pending question was retracted as not a question. Nothing is waiting on a human and no turn is
+// running, so it is neither waiting_on_human nor in_progress. Not terminal: abortRun closes it.
+export type RunStatus = "in_progress" | "waiting_on_human" | "stalled" | "complete" | "aborted";
 export type Channel = "agent" | "human";
 
 // Closed to exactly the three values the headless-question-protocol's envelope schema
@@ -76,7 +79,16 @@ export interface Question {
   // "superseded" (PANT-923): an optional question of an envelope question set that was still
   // unanswered when the set closed (every required sibling answered, so the driver moved on).
   // It can no longer be answered, so it leaves the pending view without claiming an answer.
-  status: "pending" | "answered" | "superseded";
+  // "retracted" (PANT-2968): parked as a question, then withdrawn by retractQuestion because it
+  // never was one (an idle notice, a status report). Like superseded, it can no longer be answered.
+  status: "pending" | "answered" | "superseded" | "retracted";
+  // How `text` was obtained (PANT-2968, escalation-classification.ts). "parsed": the model's
+  // structured result carried a question. "passthrough": it did not, and `text` is the turn's raw
+  // output with the safe-default classification (human, confidence 0) -- it may not be a question
+  // at all. Absent on envelope questions and on records written before this field existed.
+  extraction?: "parsed" | "passthrough";
+  // Who retracted this question, when and why. Set with status "retracted".
+  retraction?: { actor: string; at: string; reason: string };
   // Open question set (PANT-923): every question Minerva can know without driving another turn
   // shares one set_id. ForkedHiveDriver's envelope questions use the envelope id; a prose
   // driver's single question is a set of 1 whose set_id is its own id. Optional so run records
@@ -110,6 +122,18 @@ export interface Question {
   // PANT-925: the answer this question was submitted with, set when it is marked answered and
   // cleared again if the driver turn fails and the question returns to pending.
   answer?: string | string[];
+}
+
+// Why a run is stalled (PANT-2968). "no-question": the classifier's verdict on the last turn was
+// that it asked nothing, so no question was parked; `text` is that turn's closing statement.
+// "retracted": the run was parked on `question_id`, which retractQuestion withdrew.
+export interface Stall {
+  kind: "no-question" | "retracted";
+  at: string;
+  text: string;
+  reason: string;
+  confidence?: number;
+  question_id?: string;
 }
 
 // --- Park and resume (PANT-1249, p2-02; the L1 interaction-lifecycle contract in pantheon-v2) ---
@@ -243,6 +267,8 @@ export interface RunRecord {
   last_resumed_epoch?: number;
   drive_prompt?: string;
   stale_answers?: StaleAnswer[];
+  // Set while status is "stalled" (PANT-2968), null or absent otherwise.
+  stall?: Stall | null;
   // Set by parkRun (park.ts, PANT-1930) once a portable park bundle has been written for this run.
   // Records where the bundle went and which pushed commit it points at. Absent until parked.
   park?: ParkInfo;
@@ -868,7 +894,12 @@ export function getRunStatus(params: Record<string, unknown>): Record<string, un
     throw new MinervaError("VALIDATION_FAILED", "getRunStatus requires a string run_id");
   }
   const record = releaseAbandonedResume(runId);
-  return { status: record.status, metrics: record.metrics ?? null, park: parkRecordOf(record) };
+  return {
+    status: record.status,
+    metrics: record.metrics ?? null,
+    park: parkRecordOf(record),
+    ...(record.status === "stalled" && record.stall ? { stall: record.stall } : {}),
+  };
 }
 
 // A resume claim older than this is abandoned even if its pid still answers (pid reuse, or a

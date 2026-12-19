@@ -107,6 +107,7 @@ const PARK_METHODS = {
   resume: "resumeRun",
   pending: "listPending",
   questions: "getQuestions",
+  retract: "retractQuestion",
 } as const;
 
 type ParkCommand = keyof typeof PARK_METHODS;
@@ -124,6 +125,7 @@ const PARK_OPTIONS = {
   resume: { ...targetOptions, ...questionOptions, ...answerOptions },
   pending: { all: booleanOption, json: booleanOption },
   questions: { run: stringOption, channel: stringOption, json: booleanOption },
+  retract: { run: stringOption, question: stringOption, reason: stringOption, actor: stringOption },
 };
 
 const HIVE_BRIDGE_HELP = `Usage: minerva hive-bridge <start|resume|status> --ticket <id> [--cwd <dir>] [options]
@@ -248,6 +250,7 @@ async function mainPark(command: ParkCommand, args: string[]): Promise<void> {
     out: values.out,
     push: values["no-push"] === true ? false : undefined,
     all: values.all,
+    ...(command === "retract" ? { reason: values.reason, ...(values.actor !== undefined ? { actor: values.actor } : {}) } : {}),
   };
   const response = await dispatch(staged ?? { method: PARK_METHODS[command], params });
   if (command === "questions" && !values.json && "result" in response) {
@@ -497,6 +500,7 @@ const ARG_HELP = `minerva — JSON-over-stdio
   minerva answer --run UUID --answers-file FILE [--channel human|agent] [--actor NAME]
           FILE: {"answers":[{"question_id":"q-1","answer":"..."|["..."]}],"actor":"..."}
   minerva questions --run UUID [--channel human|agent] [--json]   the open set with set, required and drafts
+  minerva retract --run UUID --question ID --reason TEXT [--actor NAME]   withdraw a pending "question" that asks nothing
   minerva edit --run UUID --question ID --path RELATIVE_PATH --file FILE [--channel human|agent]
   minerva submit (--run UUID | --bundle DIR) [--force]
   minerva resume (--run UUID | --bundle DIR) --question ID --answer TEXT [--channel human|agent] [--force]

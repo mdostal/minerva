@@ -47,15 +47,11 @@
     
     
       
-        
-        
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
-        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
-      
     
     
       <link rel="stylesheet" href="../stylesheets/brand.css">
+    
+      <link rel="stylesheet" href="../stylesheets/motion-kit.css">
     
     <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
@@ -702,6 +698,17 @@
     <span class="md-ellipsis">
       
         abortRun
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#retractquestion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        retractQuestion
       
     </span>
   </a>
@@ -1745,6 +1752,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#retractquestion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        retractQuestion
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#getmetrics" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2076,7 +2094,12 @@ allowlist or <code>startRun</code> fails with <code>VALIDATION_FAILED</code>.</p
 <tr>
 <td><code>status</code></td>
 <td>string</td>
-<td>One of: <code>in_progress</code>, <code>waiting_on_human</code>, <code>complete</code>, <code>aborted</code></td>
+<td>One of: <code>in_progress</code>, <code>waiting_on_human</code>, <code>stalled</code>, <code>complete</code>, <code>aborted</code></td>
+</tr>
+<tr>
+<td><code>stall</code></td>
+<td>object?</td>
+<td>Only when <code>status</code> is <code>stalled</code>: <code>{kind: "no-question" \| "retracted", at, text, reason, confidence?, question_id?}</code></td>
 </tr>
 <tr>
 <td><code>metrics</code></td>
@@ -2235,6 +2258,10 @@ allowlist or <code>startRun</code> fails with <code>VALIDATION_FAILED</code>.</p
 <tr>
 <td><code>waiting_on_human</code></td>
 <td>A <code>human</code>-channel question is pending. The run will not advance until <code>submitAnswers</code> provides the answer.</td>
+</tr>
+<tr>
+<td><code>stalled</code></td>
+<td>The last turn asked nothing and did not finish the plan, or the only pending question was withdrawn with <code>retractQuestion</code>. Nothing is waiting on anyone and no call resumes it; read <code>stall</code>, then <code>abortRun</code> to close it.</td>
 </tr>
 <tr>
 <td><code>complete</code></td>
@@ -2839,6 +2866,76 @@ aborting an already <code>complete</code> or <code>aborted</code> run records no
 <div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:{</span><span class="nt">"result"</span><span class="p">:{}}}</span>
 </code></pre></div></p>
 <hr />
+<h2 id="retractquestion"><code>retractQuestion</code><a class="headerlink" href="#retractquestion" title="Permanent link">&para;</a></h2>
+<p>Withdraw a pending question that is not a question: turn output such as "Idle, no new task" that
+parked the run. The question is kept on the record with status <code>retracted</code> and the reason; it is
+never deleted. When no pending question is left the run becomes <code>stalled</code>; otherwise it stays
+parked on the rest of its set. An answer submitted to a retracted question gets <code>stale_handle</code>.</p>
+<p>A question records how it was read in <code>extraction</code>: <code>parsed</code> when the model returned it in the
+classification schema, <code>passthrough</code> when the turn's raw output was used because nothing could be
+parsed (always with <code>confidence: 0</code>). <code>minerva report</code> lists runs parked only on passthroughs as
+suspect parks.</p>
+<p><strong>Params:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>run_id</code></td>
+<td>string (UUID)</td>
+<td>The parked run</td>
+</tr>
+<tr>
+<td><code>question_id</code></td>
+<td>string</td>
+<td>The pending question to withdraw</td>
+</tr>
+<tr>
+<td><code>reason</code></td>
+<td>string</td>
+<td>Why it is not a question. Required, kept on the record</td>
+</tr>
+<tr>
+<td><code>actor</code></td>
+<td>string?</td>
+<td>Who withdrew it (default <code>operator</code>)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Returns:</strong> <code>{run_id, question_id, status, retraction: {actor, at, reason}, pending_questions}</code>.
+Idempotent: retracting an already retracted question returns its stored retraction.</p>
+<p><strong>Errors:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>VALIDATION_FAILED</code></td>
+<td><code>question_id</code> or <code>reason</code> is missing or empty</td>
+</tr>
+<tr>
+<td><code>NOT_FOUND</code></td>
+<td>The run or the question doesn't exist</td>
+</tr>
+<tr>
+<td><code>NOT_READY</code></td>
+<td>The run is <code>complete</code> or <code>aborted</code>, the question is not pending, or a resume is in flight</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Example:</strong>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts<span class="w"> </span>retract<span class="w"> </span>--run<span class="w"> </span>&lt;run_id&gt;<span class="w"> </span>--question<span class="w"> </span>q-1<span class="w"> </span>--reason<span class="w"> </span><span class="s2">"status line, asks nothing"</span>
+</code></pre></div></p>
+<hr />
 <h2 id="getmetrics"><code>getMetrics</code><a class="headerlink" href="#getmetrics" title="Permanent link">&para;</a></h2>
 <p>Summarize planning KPIs across every run in <code>MINERVA_HOME</code>, grouped overall, by driver, and by
 route lane. Read-only. It reads only the local run records (standalone-first), never the
@@ -2900,7 +2997,7 @@ lane falls back to <code>metrics.chosen_lane</code>, then to its frozen <code>pl
 </tr>
 <tr>
 <td><code>by_status</code></td>
-<td><code>{in_progress, waiting_on_human, complete, aborted}</code></td>
+<td><code>{in_progress, waiting_on_human, stalled, complete, aborted}</code></td>
 <td>Run count by current status</td>
 </tr>
 <tr>
@@ -2933,27 +3030,27 @@ lane falls back to <code>metrics.chosen_lane</code>, then to its frozen <code>pl
 <p><strong><code>Distribution</code> shape:</strong> <code>{median, p90}</code>, nearest-rank percentiles, so each is an observed
 value. Both are <code>null</code> when the group has no samples.</p>
 <p><strong>Example:</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"getMetrics","params":{}}'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
-<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="c1"># or, pretty-printed:</span>
-<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts<span class="w"> </span>metrics
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"getMetrics","params":{}}'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
+<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="c1"># or, pretty-printed:</span>
+<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts<span class="w"> </span>metrics
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="p">{</span>
-<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="w">  </span><span class="nt">"result"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="w">    </span><span class="nt">"generated_at"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-09-28T12:00:00.000Z"</span><span class="p">,</span>
-<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="w">    </span><span class="nt">"skipped_records"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
-<a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="w">    </span><span class="nt">"overall"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="w">      </span><span class="nt">"runs"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
-<a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="w">      </span><span class="nt">"by_status"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"in_progress"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nt">"waiting_on_human"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nt">"complete"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="nt">"aborted"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">},</span>
-<a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="w">      </span><span class="nt">"completion_rate"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
-<a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a><span class="w">      </span><span class="nt">"turns"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"median"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="nt">"p90"</span><span class="p">:</span><span class="w"> </span><span class="mi">5</span><span class="p">},</span>
-<a id="__codelineno-20-10" name="__codelineno-20-10" href="#__codelineno-20-10"></a><span class="w">      </span><span class="nt">"escalations"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"median"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nt">"p90"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">},</span>
-<a id="__codelineno-20-11" name="__codelineno-20-11" href="#__codelineno-20-11"></a><span class="w">      </span><span class="nt">"auto_resolutions"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"median"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="nt">"p90"</span><span class="p">:</span><span class="w"> </span><span class="mi">4</span><span class="p">},</span>
-<a id="__codelineno-20-12" name="__codelineno-20-12" href="#__codelineno-20-12"></a><span class="w">      </span><span class="nt">"time_to_spec_ms"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"median"</span><span class="p">:</span><span class="w"> </span><span class="mi">184000</span><span class="p">,</span><span class="w"> </span><span class="nt">"p90"</span><span class="p">:</span><span class="w"> </span><span class="mi">412000</span><span class="p">}</span>
-<a id="__codelineno-20-13" name="__codelineno-20-13" href="#__codelineno-20-13"></a><span class="w">    </span><span class="p">},</span>
-<a id="__codelineno-20-14" name="__codelineno-20-14" href="#__codelineno-20-14"></a><span class="w">    </span><span class="nt">"by_driver"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"spawn"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"runs"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="nt">"..."</span><span class="p">:</span><span class="w"> </span><span class="s2">"same MetricsGroup shape"</span><span class="p">}},</span>
-<a id="__codelineno-20-15" name="__codelineno-20-15" href="#__codelineno-20-15"></a><span class="w">    </span><span class="nt">"by_lane"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"claude@ffevents"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"runs"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="nt">"..."</span><span class="p">:</span><span class="w"> </span><span class="s2">"same MetricsGroup shape"</span><span class="p">}}</span>
-<a id="__codelineno-20-16" name="__codelineno-20-16" href="#__codelineno-20-16"></a><span class="w">  </span><span class="p">}</span>
-<a id="__codelineno-20-17" name="__codelineno-20-17" href="#__codelineno-20-17"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="p">{</span>
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="w">  </span><span class="nt">"result"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="w">    </span><span class="nt">"generated_at"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-09-28T12:00:00.000Z"</span><span class="p">,</span>
+<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="w">    </span><span class="nt">"skipped_records"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="w">    </span><span class="nt">"overall"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="w">      </span><span class="nt">"runs"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
+<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="w">      </span><span class="nt">"by_status"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"in_progress"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nt">"waiting_on_human"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nt">"stalled"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nt">"complete"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="nt">"aborted"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">},</span>
+<a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="w">      </span><span class="nt">"completion_rate"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a><span class="w">      </span><span class="nt">"turns"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"median"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="nt">"p90"</span><span class="p">:</span><span class="w"> </span><span class="mi">5</span><span class="p">},</span>
+<a id="__codelineno-21-10" name="__codelineno-21-10" href="#__codelineno-21-10"></a><span class="w">      </span><span class="nt">"escalations"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"median"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nt">"p90"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">},</span>
+<a id="__codelineno-21-11" name="__codelineno-21-11" href="#__codelineno-21-11"></a><span class="w">      </span><span class="nt">"auto_resolutions"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"median"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="nt">"p90"</span><span class="p">:</span><span class="w"> </span><span class="mi">4</span><span class="p">},</span>
+<a id="__codelineno-21-12" name="__codelineno-21-12" href="#__codelineno-21-12"></a><span class="w">      </span><span class="nt">"time_to_spec_ms"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"median"</span><span class="p">:</span><span class="w"> </span><span class="mi">184000</span><span class="p">,</span><span class="w"> </span><span class="nt">"p90"</span><span class="p">:</span><span class="w"> </span><span class="mi">412000</span><span class="p">}</span>
+<a id="__codelineno-21-13" name="__codelineno-21-13" href="#__codelineno-21-13"></a><span class="w">    </span><span class="p">},</span>
+<a id="__codelineno-21-14" name="__codelineno-21-14" href="#__codelineno-21-14"></a><span class="w">    </span><span class="nt">"by_driver"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"spawn"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"runs"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="nt">"..."</span><span class="p">:</span><span class="w"> </span><span class="s2">"same MetricsGroup shape"</span><span class="p">}},</span>
+<a id="__codelineno-21-15" name="__codelineno-21-15" href="#__codelineno-21-15"></a><span class="w">    </span><span class="nt">"by_lane"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"claude@ffevents"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"runs"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="nt">"..."</span><span class="p">:</span><span class="w"> </span><span class="s2">"same MetricsGroup shape"</span><span class="p">}}</span>
+<a id="__codelineno-21-16" name="__codelineno-21-16" href="#__codelineno-21-16"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-21-17" name="__codelineno-21-17" href="#__codelineno-21-17"></a><span class="p">}</span>
 </code></pre></div></p>
 <div class="admonition note">
 <p class="admonition-title">Lifecycle telemetry</p>
@@ -3052,10 +3149,10 @@ write it, and an existing <code>questions.yaml</code> is rewritten to show each 
 </tbody>
 </table>
 <p><strong>Example:</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"stageAnswers","params":{"run_id":"&lt;run_id&gt;","channel":"human","actor":"consus","answers":[{"question_id":"q-1","answer":"SQLite"},{"question_id":"db-host","answer":["fly","render"]}]}}'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"stageAnswers","params":{"run_id":"&lt;run_id&gt;","channel":"human","actor":"consus","answers":[{"question_id":"q-1","answer":"SQLite"},{"question_id":"db-host","answer":["fly","render"]}]}}'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:{</span><span class="nt">"run_id"</span><span class="p">:</span><span class="s2">"&lt;run_id&gt;"</span><span class="p">,</span><span class="nt">"staged"</span><span class="p">:[</span><span class="s2">"q-1"</span><span class="p">,</span><span class="s2">"q-2"</span><span class="p">],</span><span class="nt">"missing_required"</span><span class="p">:[</span><span class="s2">"q-4"</span><span class="p">]}}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:{</span><span class="nt">"run_id"</span><span class="p">:</span><span class="s2">"&lt;run_id&gt;"</span><span class="p">,</span><span class="nt">"staged"</span><span class="p">:[</span><span class="s2">"q-1"</span><span class="p">,</span><span class="s2">"q-2"</span><span class="p">],</span><span class="nt">"missing_required"</span><span class="p">:[</span><span class="s2">"q-4"</span><span class="p">]}}</span>
 </code></pre></div></p>
 <h2 id="stageedit"><code>stageEdit</code><a class="headerlink" href="#stageedit" title="Permanent link">&para;</a></h2>
 <p>Provide <code>run_id</code>, <code>question_id</code>, <code>channel</code>, a relative plan-state <code>path</code> and string
@@ -3078,10 +3175,10 @@ an existing resume lease. <code>resumed_from</code> reports <code>session</code>
 <code>status</code> tells the outcomes apart: <code>complete</code> when the plan finished, <code>waiting_on_human</code> when
 the run parked on a new question set (read it with <code>getQuestions</code>).</p>
 <p><strong>Example:</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"submitStaged","params":{"run_id":"&lt;run_id&gt;"}}'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
+<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"submitStaged","params":{"run_id":"&lt;run_id&gt;"}}'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:{</span><span class="nt">"run_id"</span><span class="p">:</span><span class="s2">"&lt;run_id&gt;"</span><span class="p">,</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"waiting_on_human"</span><span class="p">,</span><span class="nt">"resumed_from"</span><span class="p">:</span><span class="s2">"session"</span><span class="p">}}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:{</span><span class="nt">"run_id"</span><span class="p">:</span><span class="s2">"&lt;run_id&gt;"</span><span class="p">,</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"waiting_on_human"</span><span class="p">,</span><span class="nt">"resumed_from"</span><span class="p">:</span><span class="s2">"session"</span><span class="p">}}</span>
 </code></pre></div></p>
 <h2 id="resumerun"><code>resumeRun</code><a class="headerlink" href="#resumerun" title="Permanent link">&para;</a></h2>
 <p>Provide either <code>run_id</code> or <code>bundle</code>, a <code>channel</code> and exactly one
@@ -3141,10 +3238,10 @@ no envelope, and the result carries a <code>warning</code>.</p>
 <code>qids</code>), <code>already_parked</code> (this ticket already waits on that envelope; the skill is not run again),
 <code>complete</code> (the skill finished with no question) or <code>claimed</code> (another process holds the ticket).</p>
 <p><strong>Example:</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"startHiveBridge","params":{"cwd":"/work/repo","ticket_id":"PANT-1255","skill_prompt":"/hive:kickoff plan the widget"}}'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
+<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"startHiveBridge","params":{"cwd":"/work/repo","ticket_id":"PANT-1255","skill_prompt":"/hive:kickoff plan the widget"}}'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:{</span><span class="nt">"outcome"</span><span class="p">:</span><span class="s2">"parked"</span><span class="p">,</span><span class="nt">"ticket_id"</span><span class="p">:</span><span class="s2">"PANT-1255"</span><span class="p">,</span><span class="nt">"park_epoch"</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nt">"envelope_id"</span><span class="p">:</span><span class="s2">"kickoff-e1"</span><span class="p">,</span><span class="nt">"qids"</span><span class="p">:[</span><span class="s2">"kickoff-e1/q1"</span><span class="p">]}}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:{</span><span class="nt">"outcome"</span><span class="p">:</span><span class="s2">"parked"</span><span class="p">,</span><span class="nt">"ticket_id"</span><span class="p">:</span><span class="s2">"PANT-1255"</span><span class="p">,</span><span class="nt">"park_epoch"</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nt">"envelope_id"</span><span class="p">:</span><span class="s2">"kickoff-e1"</span><span class="p">,</span><span class="nt">"qids"</span><span class="p">:[</span><span class="s2">"kickoff-e1/q1"</span><span class="p">]}}</span>
 </code></pre></div></p>
 <h2 id="resumehivebridge"><code>resumeHiveBridge</code><a class="headerlink" href="#resumehivebridge" title="Permanent link">&para;</a></h2>
 <p>Run this when the ticket comes back after an answer (submitting the question ticket moves it to
@@ -3190,26 +3287,26 @@ on-disk state. If it parks again the next envelope is raised on the same ticket 
 </table>
 <p>A multi-select answer is read as a JSON array of option labels, or as a single label.</p>
 <p><strong>Example:</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"resumeHiveBridge","params":{"cwd":"/work/repo","ticket_id":"PANT-1255"}}'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
+<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"method":"resumeHiveBridge","params":{"cwd":"/work/repo","ticket_id":"PANT-1255"}}'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:{</span><span class="nt">"outcome"</span><span class="p">:</span><span class="s2">"complete"</span><span class="p">,</span><span class="nt">"ticket_id"</span><span class="p">:</span><span class="s2">"PANT-1255"</span><span class="p">,</span><span class="nt">"park_epoch"</span><span class="p">:</span><span class="mi">1</span><span class="p">}}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:{</span><span class="nt">"outcome"</span><span class="p">:</span><span class="s2">"complete"</span><span class="p">,</span><span class="nt">"ticket_id"</span><span class="p">:</span><span class="s2">"PANT-1255"</span><span class="p">,</span><span class="nt">"park_epoch"</span><span class="p">:</span><span class="mi">1</span><span class="p">}}</span>
 </code></pre></div></p>
 <p>The CLI form is <code>minerva hive-bridge start|resume|status --ticket &lt;id&gt; [--cwd &lt;dir&gt;] [--prompt &lt;text&gt;]</code>.</p>
 <h2 id="the-stage-and-submit-commands">The stage and submit commands<a class="headerlink" href="#the-stage-and-submit-commands" title="Permanent link">&para;</a></h2>
 <p>The CLI wraps the stage/submit methods for surfaces that would rather run a command than speak
 JSON over stdin. Each command prints the ABI envelope as JSON and exits <code>0</code> on success (staged,
 listed or resumed) or <code>1</code> with the error <code>code</code> in the envelope.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="c1"># Stage one answer (stageAnswer), or one with an actor (stageAnswers)</span>
-<a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a>minerva<span class="w"> </span>answer<span class="w"> </span>--run<span class="w"> </span>&lt;run_id&gt;<span class="w"> </span>--question<span class="w"> </span>q-1<span class="w"> </span>--answer<span class="w"> </span><span class="s2">"SQLite"</span><span class="w"> </span><span class="o">[</span>--channel<span class="w"> </span>human<span class="p">|</span>agent<span class="o">]</span><span class="w"> </span><span class="o">[</span>--actor<span class="w"> </span>NAME<span class="o">]</span>
-<a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a><span class="c1"># Stage a batch from a file (stageAnswers)</span>
-<a id="__codelineno-29-4" name="__codelineno-29-4" href="#__codelineno-29-4"></a>minerva<span class="w"> </span>answer<span class="w"> </span>--run<span class="w"> </span>&lt;run_id&gt;<span class="w"> </span>--answers-file<span class="w"> </span>answers.json<span class="w"> </span><span class="o">[</span>--channel<span class="w"> </span>human<span class="p">|</span>agent<span class="o">]</span><span class="w"> </span><span class="o">[</span>--actor<span class="w"> </span>NAME<span class="o">]</span>
-<a id="__codelineno-29-5" name="__codelineno-29-5" href="#__codelineno-29-5"></a><span class="c1"># The open set with set_id, required and each question's latest draft (getQuestions)</span>
-<a id="__codelineno-29-6" name="__codelineno-29-6" href="#__codelineno-29-6"></a>minerva<span class="w"> </span>questions<span class="w"> </span>--run<span class="w"> </span>&lt;run_id&gt;<span class="w"> </span><span class="o">[</span>--channel<span class="w"> </span>human<span class="p">|</span>agent<span class="o">]</span><span class="w"> </span><span class="o">[</span>--json<span class="o">]</span>
-<a id="__codelineno-29-7" name="__codelineno-29-7" href="#__codelineno-29-7"></a><span class="c1"># Every parked run with the same per-question fields (listPending)</span>
-<a id="__codelineno-29-8" name="__codelineno-29-8" href="#__codelineno-29-8"></a>minerva<span class="w"> </span>pending<span class="w"> </span><span class="o">[</span>--all<span class="o">]</span><span class="w"> </span><span class="o">[</span>--json<span class="o">]</span>
-<a id="__codelineno-29-9" name="__codelineno-29-9" href="#__codelineno-29-9"></a><span class="c1"># Submit the whole open set once (submitStaged)</span>
-<a id="__codelineno-29-10" name="__codelineno-29-10" href="#__codelineno-29-10"></a>minerva<span class="w"> </span>submit<span class="w"> </span><span class="o">(</span>--run<span class="w"> </span>&lt;run_id&gt;<span class="w"> </span><span class="p">|</span><span class="w"> </span>--bundle<span class="w"> </span>&lt;dir&gt;<span class="o">)</span><span class="w"> </span><span class="o">[</span>--force<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="c1"># Stage one answer (stageAnswer), or one with an actor (stageAnswers)</span>
+<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>minerva<span class="w"> </span>answer<span class="w"> </span>--run<span class="w"> </span>&lt;run_id&gt;<span class="w"> </span>--question<span class="w"> </span>q-1<span class="w"> </span>--answer<span class="w"> </span><span class="s2">"SQLite"</span><span class="w"> </span><span class="o">[</span>--channel<span class="w"> </span>human<span class="p">|</span>agent<span class="o">]</span><span class="w"> </span><span class="o">[</span>--actor<span class="w"> </span>NAME<span class="o">]</span>
+<a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a><span class="c1"># Stage a batch from a file (stageAnswers)</span>
+<a id="__codelineno-30-4" name="__codelineno-30-4" href="#__codelineno-30-4"></a>minerva<span class="w"> </span>answer<span class="w"> </span>--run<span class="w"> </span>&lt;run_id&gt;<span class="w"> </span>--answers-file<span class="w"> </span>answers.json<span class="w"> </span><span class="o">[</span>--channel<span class="w"> </span>human<span class="p">|</span>agent<span class="o">]</span><span class="w"> </span><span class="o">[</span>--actor<span class="w"> </span>NAME<span class="o">]</span>
+<a id="__codelineno-30-5" name="__codelineno-30-5" href="#__codelineno-30-5"></a><span class="c1"># The open set with set_id, required and each question's latest draft (getQuestions)</span>
+<a id="__codelineno-30-6" name="__codelineno-30-6" href="#__codelineno-30-6"></a>minerva<span class="w"> </span>questions<span class="w"> </span>--run<span class="w"> </span>&lt;run_id&gt;<span class="w"> </span><span class="o">[</span>--channel<span class="w"> </span>human<span class="p">|</span>agent<span class="o">]</span><span class="w"> </span><span class="o">[</span>--json<span class="o">]</span>
+<a id="__codelineno-30-7" name="__codelineno-30-7" href="#__codelineno-30-7"></a><span class="c1"># Every parked run with the same per-question fields (listPending)</span>
+<a id="__codelineno-30-8" name="__codelineno-30-8" href="#__codelineno-30-8"></a>minerva<span class="w"> </span>pending<span class="w"> </span><span class="o">[</span>--all<span class="o">]</span><span class="w"> </span><span class="o">[</span>--json<span class="o">]</span>
+<a id="__codelineno-30-9" name="__codelineno-30-9" href="#__codelineno-30-9"></a><span class="c1"># Submit the whole open set once (submitStaged)</span>
+<a id="__codelineno-30-10" name="__codelineno-30-10" href="#__codelineno-30-10"></a>minerva<span class="w"> </span>submit<span class="w"> </span><span class="o">(</span>--run<span class="w"> </span>&lt;run_id&gt;<span class="w"> </span><span class="p">|</span><span class="w"> </span>--bundle<span class="w"> </span>&lt;dir&gt;<span class="o">)</span><span class="w"> </span><span class="o">[</span>--force<span class="o">]</span>
 </code></pre></div>
 <p><code>--channel</code> defaults to <code>human</code>. <code>minerva submit</code> also writes one line to stderr with the new
 status, e.g. <code>Run &lt;run_id&gt;: complete</code>, or <code>Run &lt;run_id&gt;: waiting_on_human (parked on a new
@@ -3241,11 +3338,11 @@ question set: ...)</code> when the driver raised more questions.</p>
 string or string-array <code>answer</code> is rejected with <code>VALIDATION_FAILED</code> before the run is read.
 <code>stageAnswers</code> then checks each entry against the open set as usual.</p>
 <p><strong>Example</strong> (<code>answers.json</code>):
-<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="p">{</span><span class="nt">"answers"</span><span class="p">:[{</span><span class="nt">"question_id"</span><span class="p">:</span><span class="s2">"q-4"</span><span class="p">,</span><span class="nt">"answer"</span><span class="p">:</span><span class="s2">"Postgres later"</span><span class="p">}],</span><span class="nt">"actor"</span><span class="p">:</span><span class="s2">"consus"</span><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="p">{</span><span class="nt">"answers"</span><span class="p">:[{</span><span class="nt">"question_id"</span><span class="p">:</span><span class="s2">"q-4"</span><span class="p">,</span><span class="nt">"answer"</span><span class="p">:</span><span class="s2">"Postgres later"</span><span class="p">}],</span><span class="nt">"actor"</span><span class="p">:</span><span class="s2">"consus"</span><span class="p">}</span>
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>minerva<span class="w"> </span>answer<span class="w"> </span>--run<span class="w"> </span>&lt;run_id&gt;<span class="w"> </span>--answers-file<span class="w"> </span>answers.json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a>minerva<span class="w"> </span>answer<span class="w"> </span>--run<span class="w"> </span>&lt;run_id&gt;<span class="w"> </span>--answers-file<span class="w"> </span>answers.json
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:{</span><span class="nt">"run_id"</span><span class="p">:</span><span class="s2">"&lt;run_id&gt;"</span><span class="p">,</span><span class="nt">"staged"</span><span class="p">:[</span><span class="s2">"q-4"</span><span class="p">],</span><span class="nt">"missing_required"</span><span class="p">:[]}}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="p">{</span><span class="nt">"result"</span><span class="p">:{</span><span class="nt">"run_id"</span><span class="p">:</span><span class="s2">"&lt;run_id&gt;"</span><span class="p">,</span><span class="nt">"staged"</span><span class="p">:[</span><span class="s2">"q-4"</span><span class="p">],</span><span class="nt">"missing_required"</span><span class="p">:[]}}</span>
 </code></pre></div></p>
 <p><code>minerva-plan</code> reports the same fields when it exits <code>2</code>: each entry of <code>pending_questions</code> has
 <code>id</code>, <code>text</code>, <code>channel</code>, <code>set_id</code>, <code>required</code> and <code>draft</code>.</p>
@@ -3255,7 +3352,7 @@ string or string-array <code>answer</code> is rejected with <code>VALIDATION_FAI
 <code>--output json</code> (or <code>--json</code>) prints one object that a caller such as a Pantheon adapter can parse.
 The default text view and <code>--output html</code> (<code>--html</code>, a single self-contained file on stdout) render
 that same object.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts<span class="w"> </span>report<span class="w"> </span>--output<span class="w"> </span>json<span class="w"> </span>--stale-hours<span class="w"> </span><span class="m">6</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a>npx<span class="w"> </span>tsx<span class="w"> </span>bin/minerva.ts<span class="w"> </span>report<span class="w"> </span>--output<span class="w"> </span>json<span class="w"> </span>--stale-hours<span class="w"> </span><span class="m">6</span>
 </code></pre></div>
 <table>
 <thead>
@@ -3294,7 +3391,17 @@ that same object.</p>
 <tr>
 <td><code>parked</code></td>
 <td>ReportRun[]</td>
-<td>Every <code>waiting_on_human</code> run</td>
+<td>Every <code>waiting_on_human</code> run that is not a suspect park</td>
+</tr>
+<tr>
+<td><code>suspect_parks</code></td>
+<td>ReportRun[]</td>
+<td><code>waiting_on_human</code> runs whose every open question is suspect: a raw passthrough that was never parsed as a question</td>
+</tr>
+<tr>
+<td><code>stalled</code></td>
+<td>ReportRun[]</td>
+<td>Every <code>stalled</code> run, with its <code>stall</code></td>
 </tr>
 <tr>
 <td><code>stuck</code></td>
@@ -3309,7 +3416,7 @@ that same object.</p>
 <tr>
 <td><code>attention</code></td>
 <td>object</td>
-<td><code>unanswered_questions</code>, <code>parked_runs</code>, <code>stuck_runs</code>, <code>sessionless_runs</code> (open runs with neither a session nor a transcript to replay), <code>unreadable_runs</code>, <code>unconsumed_cleanup_signals</code></td>
+<td><code>unanswered_questions</code>, <code>parked_runs</code>, <code>suspect_parks</code>, <code>stalled_runs</code>, <code>stuck_runs</code>, <code>sessionless_runs</code> (open runs with neither a session nor a transcript to replay), <code>unreadable_runs</code>, <code>unconsumed_cleanup_signals</code></td>
 </tr>
 <tr>
 <td><code>all_runs</code></td>
@@ -3322,8 +3429,9 @@ that same object.</p>
 <code>last_touched_at</code> / <code>idle_hours</code> (the newest mtime of <code>run.yaml</code>, <code>transcript.jsonl</code> and the run
 directory), <code>driver</code>, <code>runtime</code>, <code>lane</code>, <code>tool_id</code>, <code>target_repo</code>, <code>session_present</code>,
 <code>transcript_turns</code>, <code>workspace_path</code>, <code>workspace_on_disk</code>, <code>workspace_bytes</code>, <code>in_cleanup_ledger</code>,
-<code>park_bundle</code>, <code>open_questions: [{id, text, channel, required, escalated_at}]</code>, and
-<code>resume: {kind, continues_from, command}</code>. <code>kind</code> is <code>answer</code> (answer the open question),
+<code>park_bundle</code>, <code>open_questions: [{id, text, channel, required, escalated_at, confidence, extraction, suspect}]</code>,
+<code>suspect_park</code>, <code>stall</code> and <code>resume: {kind, continues_from, command}</code>. A suspect park's <code>resume</code> also carries
+<code>retract_command</code>. <code>kind</code> is <code>answer</code> (answer the open question),
 <code>resume-stuck</code> (nothing will move it; <code>command</code> is the <code>abortRun</code> call) or <code>none</code>. <code>continues_from</code>
 is <code>session</code>, <code>replay</code> (from the transcript) or <code>none</code>. A stuck run also carries <code>stuck_reason</code>.</p>
 <h2 id="error-codes">Error codes<a class="headerlink" href="#error-codes" title="Permanent link">&para;</a></h2>
@@ -3437,6 +3545,8 @@ is <code>session</code>, <code>replay</code> (from the transcript) or <code>none
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../javascripts/theme-wipe.js" type="module"></script>
       
     
   </body>

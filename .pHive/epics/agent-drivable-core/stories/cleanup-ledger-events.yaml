@@ -52,7 +52,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/dostal/Documents/work/dostal/code/minerva
+  codebase: /Users/example/Documents/work/dostal/code/minerva
   tech_stack:
     languages: [typescript]
   key_files:

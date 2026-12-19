@@ -1,0 +1,14 @@
+# Written after review. The operator's existing mark is KEPT; this exploration is an option only.
+direction: 3
+candidate: 0
+notes: >-
+  No change to the shipped logo. Minerva already has a real, hand-drawn mark: assets/icon.svg
+  (indigo badge, ivory owl with shield-shaped head and ear tufts, gold beak and pupils), already
+  used for the README, favicons, apple-touch icon and the Pages hero. The brief says to keep a real
+  logo and offer the exploration as an option, so nothing was replaced.
+  Offered option: direction-3/0.png, an owl inside a shield with a pause mark on its chest. It
+  states Minerva's one distinctive behaviour (parks a run and waits) and reads well at small
+  sizes, but it is raster output and would need a hand redraw as SVG before use.
+  Runners-up: direction-1/1.png (clean angular owl shield) and direction-2/1.png (owl over an open
+  book, more literal about "spec"). Candidates are downsized to 384px; regenerate with
+  kit logo-gen.mjs for full resolution. Models: gemini-nano-banana-3 and grok-imagine-image.

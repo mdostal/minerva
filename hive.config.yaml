@@ -24,3 +24,6 @@ planning:
 
 meta_team:
   github_forwarding: false
+
+task_tracking:
+  adapter: multica

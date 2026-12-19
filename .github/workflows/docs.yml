@@ -1,0 +1,87 @@
+name: Deploy Docs
+
+# Two-zone gh-pages architecture:
+#
+#   Zone 1 — /         hand-authored landing page (index.html, assets/, install.sh)
+#                       Lives in the root of the gh-pages branch.
+#                       THIS WORKFLOW NEVER TOUCHES IT.
+#
+#   Zone 2 — /docs/    MkDocs-built documentation: the reference pages plus the
+#                       Process & Design section staged by scripts/docs_sync.py.
+#                       Deployed here, and ONLY here, by this workflow.
+#
+# Safe mechanism: peaceiris/actions-gh-pages with destination_dir: docs.
+# That action checks out the gh-pages branch, replaces ONLY the docs/ subdirectory,
+# and commits the result — root-zone files are untouched in every run.
+#
+# This is explicitly NOT `mkdocs gh-deploy --force`, which rewrites the entire
+# gh-pages branch as a single force-pushed commit on every run (portunus incident).
+#
+# Triggers:
+#   push to main        build + deploy. No path filter: the site is staged from docs/,
+#                       .pHive/, assets/ and mkdocs_docs/, and a push to main is a release.
+#   pull_request        build only (strict), so a PR that breaks the docs shows it.
+#   workflow_dispatch   build + deploy from the chosen ref.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - 'mkdocs_docs/**'
+      - 'mkdocs.yml'
+      - 'requirements.txt'
+      - 'docs/**'
+      - '.pHive/epics/**'
+      - '.pHive/brand/**'
+      - 'assets/**'
+      - 'scripts/docs_sync.py'
+      - 'scripts/test_docs_sync.py'
+      - 'scripts/build-docs.sh'
+      - '.github/workflows/docs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  docs:
+    name: build and deploy docs
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install docs dependencies
+        run: pip install -r requirements.txt
+
+      - name: Test the staging script
+        run: python -m unittest discover -s scripts -p 'test_*.py'
+
+      - name: Build docs (stage process artifacts, strict build)
+        run: bash scripts/build-docs.sh
+        env:
+          PYTHON: python
+          NO_MKDOCS_2_WARNING: '1'
+
+      - name: Deploy to /docs/ — zone 2 only, root untouched
+        if: github.event_name != 'pull_request'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./.docs-site
+          publish_branch: gh-pages
+          # destination_dir scopes the write to docs/ only.
+          # Files outside docs/ (the root zone) are preserved by the action.
+          destination_dir: docs

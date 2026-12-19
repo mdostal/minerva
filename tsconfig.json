@@ -16,5 +16,5 @@
     "allowImportingTsExtensions": true
   },
   "include": ["bin/**/*.ts", "src/**/*.ts", "tests/**/*.ts"],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "tests/contract"]
 }

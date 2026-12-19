@@ -1,13 +1,7 @@
 // driver-selection.test.ts — wire-driver-selection story (swappable-driver epic)
 //
-// Fast, live-API-free tests for MINERVA_DRIVER's selection logic. The actual claim that
-// SubagentDriver satisfies the same contract as SpawnDriver end-to-end is proven separately by
-// re-running the driver-touching integration suites (kickoff-engine, output-emitter,
-// cleanup-ledger, completeness) with MINERVA_DRIVER=subagent -- see this story's review notes.
-// Files that don't touch the Driver at all (run-manager's allocateRun-only tests, types.test.ts
-// by design, the pure-parsing escalation-classification/question-extraction tests, driver.test.ts
-// and subagent-driver.test.ts which already test each driver directly) aren't rerun here --
-// they'd be identical regardless of which driver is selected.
+// Fast, live-API-free tests for MINERVA_DRIVER's selection logic: spawn (default), forked
+// (opt-in), and a loud failure for the retired subagent value or anything unrecognized.
 //
 // Also covers MINERVA_TURN_TIMEOUT_MS validation (post-merge hardening, 2026-07-26 production
 // finding): CLAUDE_TIMEOUT_MS is computed unconditionally at driver.ts's module top level on
@@ -48,15 +42,20 @@ test("MINERVA_DRIVER=spawn explicitly selects SpawnDriver -- process starts and 
   assert.match(result.stdout, /abi_version/);
 });
 
-test("MINERVA_DRIVER=subagent selects SubagentDriver -- process starts and responds normally", () => {
+// PANT-2082: SubagentDriver waited on a timed `claude agents --json` loop, which the operator's
+// no-polling rule forbids, and the claude CLI offers no completion event to wait on instead. It
+// is retired: selecting it fails loudly and names what to use, never a silent fallback to spawn.
+test("MINERVA_DRIVER=subagent fails loudly -- the driver was retired, with no silent fallback", () => {
   const result = runCliRaw({ MINERVA_DRIVER: "subagent" });
-  assert.equal(result.status, 0);
-  assert.match(result.stdout, /abi_version/);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /MINERVA_DRIVER/);
+  assert.match(result.stderr, /subagent/);
+  assert.match(result.stderr, /retired/);
+  assert.match(result.stderr, /spawn/);
 });
 
 // wire-forked-driver-selection story (forked-driver-integration epic): forked is opt-in only,
-// same "fail loudly on unrecognized value, default stays spawn" pattern as subagent's own
-// precedent. The actual claim that ForkedHiveDriver satisfies the driver contract end-to-end is
+// same "fail loudly on unrecognized value, default stays spawn" pattern. The actual claim that ForkedHiveDriver satisfies the driver contract end-to-end is
 // proven separately by real-forked-hive-driver.test.ts and deadline-renewal-ownership.test.ts
 // (live, --plugin-dir) -- this is just the selection wiring, live-API-free.
 test("MINERVA_DRIVER=forked selects ForkedHiveDriver -- process starts and responds normally", () => {

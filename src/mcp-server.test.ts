@@ -61,22 +61,52 @@ after(async () => {
   if (previousSeedRepo) process.env.MINERVA_SEED_REPO = previousSeedRepo; else delete process.env.MINERVA_SEED_REPO;
 });
 
-test("listTools returns all 8 ABI methods as real MCP tools with names + descriptions + schemas", async () => {
+test("listTools returns all ABI methods as real MCP tools with names + descriptions + schemas", async () => {
   const { tools } = await client.listTools();
   const names = tools.map((t) => t.name).sort();
   assert.deepEqual(names, [
     "abortRun",
     "capabilities",
+    "getMetrics",
     "getOutput",
     "getQuestions",
     "getRunStatus",
+    "listPending",
     "listRuns",
+    "parkRun",
+    "resumeOnCause",
+    "resumeRun",
+    "stageAnswer",
+    "stageAnswers",
+    "stageEdit",
     "startRun",
     "submitAnswers",
+    "submitStaged",
   ]);
   for (const tool of tools) {
     assert.ok(tool.description && tool.description.length > 0, `${tool.name} needs a real description`);
     assert.equal(tool.inputSchema.type, "object");
+  }
+});
+
+// PANT-2082: the operator rule is "no repeated polling by anyone". The tool surface an agent
+// reads must not tell it to poll; it points at the park/wake push path instead.
+test("no tool name, description or schema text tells the caller to poll", async () => {
+  const { tools } = await client.listTools();
+  for (const tool of tools) {
+    assert.doesNotMatch(JSON.stringify(tool), /poll/i, `${tool.name} still carries poll wording`);
+  }
+});
+
+test("startRun, getRunStatus and getQuestions describe one-shot reads and the park/wake push path", async () => {
+  const { tools } = await client.listTools();
+  const description = (name: string) => tools.find((t) => t.name === name)?.description ?? "";
+  // startRun returns once the run has parked or finished: nothing is left to wait for in a loop.
+  assert.match(description("startRun"), /returns once the run has parked/i);
+  assert.match(description("startRun"), /signal/i);
+  assert.match(description("startRun"), /woken/i);
+  for (const name of ["getRunStatus", "getQuestions"]) {
+    assert.match(description(name), /one-shot read/i, `${name} must be described as a one-shot read`);
   }
 });
 
@@ -118,17 +148,19 @@ test("a full startRun -> getRunStatus -> listRuns round trip works identically t
 // validate-run-id-uuid-shape story -- mcp-server.ts's CallToolRequestSchema handler is the other
 // of the two ABI boundaries (alongside dispatch.ts's method routing) that must reject a non-UUID
 // run_id with VALIDATION_FAILED before forwarding to dispatch() at all, for exactly these five
-// tools.
-const RUN_ID_TOOLS = ["getRunStatus", "getQuestions", "submitAnswers", "getOutput", "abortRun"] as const;
+// tools (six, with resumeRun).
+const RUN_ID_TOOLS = ["getRunStatus", "getQuestions", "submitAnswers", "resumeRun", "getOutput", "abortRun"] as const;
 const NON_UUID_RUN_IDS = ["x", "", "../../etc/passwd", "not-a-uuid-at-all", "12345"];
 
-// Every one of these tools declares other required params too (channel, answers) -- pass
+// Every one of these tools declares other required params too (channel, answers, cause, evidence) -- pass
 // well-formed values for those so a rejection can only be attributed to run_id shape.
 function fullArgsFor(runId: string): Record<string, unknown> {
   return {
     run_id: runId,
     channel: "agent",
     answers: [{ question_id: "q1", answer: "an answer" }],
+    cause: "time",
+    evidence: { observed_at: "2026-10-31T00:00:00Z" },
   };
 }
 

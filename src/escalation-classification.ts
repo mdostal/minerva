@@ -98,7 +98,7 @@ export function extractClassifiedQuestion(rawResult: string): ClassifiedQuestion
 
 // --- Classification-only path (forked-driver-integration epic) -----------------------------
 // ForkedHiveDriver's envelope questions arrive already-structured (text/kind/options straight
-// from the envelope) -- no extraction step is needed, unlike SpawnDriver/SubagentDriver's
+// from the envelope) -- no extraction step is needed, unlike SpawnDriver's
 // prose-scraping turns. This is a SEPARATE, smaller schema that requests only the
 // classification fields, reusing the exact same safe-default fallback discipline as
 // extractClassifiedQuestion() above. Each call classifies exactly one question -- callers

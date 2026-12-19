@@ -1,6 +1,6 @@
 name: swappable-driver
 title: Lock the types, make the driver swappable
-target_codebase: /Users/dostal/Documents/work/dostal/code/minerva
+target_codebase: /Users/example/Documents/work/dostal/code/minerva
 methodology: tdd
 version_bump: patch
 sidecar_retention: committed

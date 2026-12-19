@@ -73,7 +73,7 @@ Expands `docs/product-brief.md` into testable requirements. Feeds `docs/architec
 - **User value:** Preserves the "never guess" hard exclusion even under async, unattended
   operation.
 - **Acceptance criteria:**
-  - Given a run has an unanswered human-escalated question, when the driving agent polls run
+  - Given a run has an unanswered human-escalated question, when the driving agent reads run
     status, then Minerva reports "waiting on human," not "in progress" or "complete."
   - Given a run is in "waiting on human" state, when time passes with no answer, then Minerva
     does not auto-select a default answer or advance the run.

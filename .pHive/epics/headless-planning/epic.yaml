@@ -1,6 +1,6 @@
 name: headless-planning
 title: Slice-3 Delivery Epic - Headless Planning with Defaults & Metrics
-target_codebase: /Users/dostal/multica_workspaces_dostal/7feca4c9-01be-4b1a-826f-50c560a58d43/13e0028c/workdir/minerva
+target_codebase: /path/to/multica_workspaces/7feca4c9-01be-4b1a-826f-50c560a58d43/13e0028c/workdir/minerva
 methodology: tdd
 version_bump: minor
 sidecar_retention: committed

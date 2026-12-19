@@ -6,6 +6,13 @@
 <meta name="color-scheme" content="light dark">
 <title>Minerva — turns an idea into a spec and a plan, headless</title>
 <meta name="description" content="Minerva drives an interactive planning tool one turn at a time, parks the run on disk when it needs an answer, and resumes when the answer arrives. It ends in an epic with dependency-tracked stories. Free and open source.">
+<link rel="canonical" href="https://mdostal.github.io/minerva/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Minerva">
+<meta property="og:url" content="https://mdostal.github.io/minerva/">
+<meta property="og:image" content="https://mdostal.github.io/minerva/assets/apple-touch-icon.png">
+<meta property="og:image:alt" content="The Minerva mark.">
+<meta name="twitter:card" content="summary">
 <meta property="og:title" content="Minerva — idea in, approved plan out">
 <meta property="og:description" content="A headless engine that parks on disk when it needs a human and resumes days later. CLI, JSON ABI and MCP server.">
 <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
@@ -13,7 +20,7 @@
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <style>
-/* Tokens mirror .pHive/brand/design-tokens.json (dark is the default, light follows the system). */
+/* Tokens mirror .pHive/brand/design-tokens.json (dark is the default, light follows the system; the theme button sets <html data-theme> to choose). */
 :root{
   --bg:#12162A;--surface:#1E2A4A;--surface-2:#26355C;--text:#F4E9D8;--muted:#B8B6C8;--accent:#E3BC72;--gold:#C99A46;
   --line:#34416A;--line-strong:#7782A8;--card-line:#5E6C96;--shadow:rgba(0,0,0,.35);
@@ -22,14 +29,22 @@
   --ease:cubic-bezier(.2,0,0,1);
   color-scheme:dark light;
 }
-@media (prefers-color-scheme:light){:root{
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){
   --bg:#F4E9D8;--surface:#FFFDF7;--surface-2:#FBF3E3;--text:#1E2A4A;--muted:#4A5470;--accent:#6E5220;--gold:#8C6A28;
   --line:#D8CBB2;--line-strong:#7D7360;--card-line:#8F8268;--shadow:rgba(30,42,74,.12);
   --needs-fg:#6E5220;--needs-bg:#F6E2B0;--ok-fg:#1F6B43;--ok-bg:#D6EBDD;
 }}
+:root[data-theme="light"]{
+  --bg:#F4E9D8;--surface:#FFFDF7;--surface-2:#FBF3E3;--text:#1E2A4A;--muted:#4A5470;--accent:#6E5220;--gold:#8C6A28;
+  --line:#D8CBB2;--line-strong:#7D7360;--card-line:#8F8268;--shadow:rgba(30,42,74,.12);
+  --needs-fg:#6E5220;--needs-bg:#F6E2B0;--ok-fg:#1F6B43;--ok-bg:#D6EBDD;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{color-scheme:dark}
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:no-preference){html:not([data-motion=reduce]){scroll-behavior:smooth}}
 body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 var(--body);-webkit-font-smoothing:antialiased}
 img,svg{max-width:100%}
 a{color:var(--accent);text-underline-offset:3px;text-decoration-color:var(--line-strong)}
@@ -52,6 +67,14 @@ p{margin:0}
 .nav a:hover{background:var(--surface-2)}
 .nav a.cta{background:var(--accent);color:var(--bg)}
 .nav a.cta:hover{filter:brightness(1.08)}
+.bar .wrap{justify-content:flex-start}
+.bar .nav{margin-left:auto}
+/* theme button: auto, light, dark (motion.js; the wipe is the kit's themeWipe) */
+.theme-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;min-width:44px;padding:0 12px;flex:none;background:transparent;color:var(--text);border:1px solid var(--line-strong);border-radius:8px;font:600 14px var(--body);cursor:pointer}
+.theme-btn:hover{background:var(--surface-2)}
+.theme-btn svg{width:18px;height:18px;flex:none}
+/* the finished run's check (motion.js draws it once the demo completes) */
+.stat-check{width:1em;height:1em;margin-left:6px;vertical-align:-.15em}
 
 /* hero */
 .hero{position:relative;overflow:hidden;padding:84px 0 72px}
@@ -195,7 +218,9 @@ footer p{color:var(--muted);font-size:15px;max-width:42ch;margin-top:12px}
     section.band{padding:56px 0}
   .bar{position:static}
   .bar .wrap{flex-wrap:wrap;padding-bottom:8px}
-  .nav{width:100%;flex-wrap:nowrap;overflow-x:auto;gap:2px}
+  .bar .nav{width:100%;flex-wrap:nowrap;overflow-x:auto;gap:2px;margin-left:0;order:2}
+  .bar .theme-btn{order:1;margin-left:auto}
+  .theme-btn .lbl{display:none}
   .nav a{flex:none;min-height:44px;display:inline-flex;align-items:center}
   .nav a.cta{order:-1}
   .choices .btn{flex:1 1 100%}
@@ -207,18 +232,21 @@ footer p{color:var(--muted);font-size:15px;max-width:42ch;margin-top:12px}
   @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
   @keyframes ring{0%{box-shadow:0 0 0 0 var(--needs-fg)}70%,100%{box-shadow:0 0 0 12px transparent}}
   @keyframes line{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
-  .hero .eyebrow,.hero h1,.hero .dek,.hero .install,.hero .links,.hero .facts{animation:rise .7s var(--ease) backwards}
-  .hero h1{animation-delay:70ms}.hero .dek{animation-delay:140ms}.hero .install{animation-delay:210ms}.hero .links{animation-delay:280ms}.hero .facts{animation-delay:340ms}
-  .js .rv{transform:translateY(18px);transition:transform .6s var(--ease),border-color .2s var(--ease),translate .2s var(--ease),box-shadow .25s var(--ease)}
-  .js .rv.in{transform:none}
-  .js .loop li.park.in{animation:ring 1.6s ease-out .4s 3}
-  .log li:not([hidden]){animation:line .3s var(--ease) backwards}
-  .epic li{animation:rise .4s var(--ease) backwards}.epic li:nth-child(2){animation-delay:60ms}.epic li:nth-child(3){animation-delay:120ms}.epic li:nth-child(4){animation-delay:180ms}
-  .pane{transition:box-shadow .25s var(--ease)}.pane:hover{box-shadow:0 18px 44px var(--shadow)}
-  .links a:active,.nav a:active{transform:scale(.97)}
+  html:not([data-motion=reduce]) .hero .eyebrow,html:not([data-motion=reduce]) .hero h1,html:not([data-motion=reduce]) .hero .dek,html:not([data-motion=reduce]) .hero .install,html:not([data-motion=reduce]) .hero .links,html:not([data-motion=reduce]) .hero .facts{animation:rise .7s var(--ease) backwards}
+  html:not([data-motion=reduce]) .hero h1{animation-delay:70ms}html:not([data-motion=reduce]) .hero .dek{animation-delay:140ms}html:not([data-motion=reduce]) .hero .install{animation-delay:210ms}html:not([data-motion=reduce]) .hero .links{animation-delay:280ms}html:not([data-motion=reduce]) .hero .facts{animation-delay:340ms}
+  html.js:not([data-motion=reduce]) .rv{transform:translateY(18px);transition:transform .6s var(--ease),border-color .2s var(--ease),translate .2s var(--ease),box-shadow .25s var(--ease)}
+  html.js:not([data-motion=reduce]) .rv.in{transform:none}
+  html.js:not([data-motion=reduce]) .loop li.park.in{animation:ring 1.6s ease-out .4s 3}
+  html:not([data-motion=reduce]) .log li:not([hidden]){animation:line .3s var(--ease) backwards}
+  html:not([data-motion=reduce]) .epic li{animation:rise .4s var(--ease) backwards}html:not([data-motion=reduce]) .epic li:nth-child(2){animation-delay:60ms}html:not([data-motion=reduce]) .epic li:nth-child(3){animation-delay:120ms}html:not([data-motion=reduce]) .epic li:nth-child(4){animation-delay:180ms}
+  html:not([data-motion=reduce]) .pane{transition:box-shadow .25s var(--ease)}html:not([data-motion=reduce]) .pane:hover{box-shadow:0 18px 44px var(--shadow)}
+  html:not([data-motion=reduce]) .links a:active,html:not([data-motion=reduce]) .nav a:active{transform:scale(.97)}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
+html[data-motion=reduce] *,html[data-motion=reduce] *::before,html[data-motion=reduce] *::after{transition:none!important;animation:none!important}
 </style>
+<link rel="stylesheet" href="assets/motion-kit.css">
+<script>try{var t=localStorage.getItem('minerva-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -228,6 +256,10 @@ footer p{color:var(--muted);font-size:15px;max-width:42ch;margin-top:12px}
     <nav class="nav" aria-label="Primary">
       <a href="#try">Try it</a><a href="#capabilities">Capabilities</a><a href="#how">How it works</a><a href="docs/">Docs</a><a class="cta" href="#quickstart">Quickstart</a>
     </nav>
+    <button class="theme-btn" type="button" data-theme-btn aria-label="Colour theme: auto. Change theme">
+      <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="7.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 2.75a7.25 7.25 0 0 1 0 14.5z" fill="currentColor"/></svg>
+      <span class="lbl">Theme: auto</span>
+    </button>
   </div>
 </header>
 
@@ -417,7 +449,6 @@ minerva report --html > report.html   # see the whole instance</pre>
       <div>
         <h3>Learn</h3>
         <ul>
-          <li><a href="docs/">Documentation</a></li>
           <li><a href="docs/quickstart/">Quickstart reference</a></li>
           <li><a href="docs/mcp-server/">MCP server</a></li>
           <li><a href="docs/abi-reference/">ABI reference</a></li>
@@ -429,7 +460,7 @@ minerva report --html > report.html   # see the whole instance</pre>
           <li><a href="https://github.com/mdostal/minerva">GitHub</a></li>
           <li><a href="https://github.com/mdostal/minerva/blob/main/VISION.md">Vision</a></li>
           <li><a href="https://github.com/mdostal/minerva/blob/main/CHANGELOG.md">Changelog</a></li>
-          <li><a href="install.sh">install.sh</a></li>
+          <li><a href="https://tools.mdostal.com">More tools</a></li>
         </ul>
       </div>
     </div>
@@ -440,7 +471,7 @@ minerva report --html > report.html   # see the whole instance</pre>
 <script>
 (function(){
   document.documentElement.classList.add("js");
-  var reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var reduce=matchMedia("(prefers-reduced-motion: reduce)").matches||document.documentElement.dataset.motion==="reduce";
 
   // copy the install command
   var copy=document.getElementById("copy"),status=document.getElementById("copy-status");
@@ -497,5 +528,6 @@ minerva report --html > report.html   # see the whole instance</pre>
   })});
 })();
 </script>
+<script type="module" src="assets/motion.js"></script>
 </body>
 </html>

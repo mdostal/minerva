@@ -223,7 +223,7 @@ const LIVE_ROUTE_SELECT_PAYLOAD = {
   chosen_lane: "claude@ffevents",
   ranked_candidates: [
     { laneId: "claude@ffevents", score: 100 },
-    { laneId: "claude@mathew.dostal", score: 100 },
+    { laneId: "claude@demo-lane", score: 100 },
     { laneId: "gemini", score: 80 },
     { laneId: "openrouter", score: 0 },
   ],

@@ -1,7 +1,7 @@
 name: fix-route-response-contract
 title: Fix Heimdall route-response contract mismatch and enable mode=off Consus PARK
 description: Resolves a contract mismatch where Heimdall returns runtime but Minerva expects cli, maps runtimes to appropriate CLIs, and ensures the mode=off plan flow correctly PARKS and POSTs to Consus.
-target_codebase: /Users/dostal/.minerva/runs/1956b8aa-4d02-4901-977a-0e3fedac37b1/workspace
+target_codebase: /Users/example/.minerva/runs/1956b8aa-4d02-4901-977a-0e3fedac37b1/workspace
 methodology: classic
 version_bump: minor
 stories:

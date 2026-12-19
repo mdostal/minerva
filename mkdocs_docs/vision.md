@@ -4,7 +4,7 @@
 brain** — one that auto-detects the right methodology per idea, scores the quality of the plans it
 produces, and A/B-tests whole planning strategies against real build outcomes.
 
-Minerva is one god in [Pantheon](https://github.com/mdostal/pantheon-v2). The platform-wide
+Minerva is one god in Pantheon. The platform-wide
 direction applies here too: **everything is swappable, and you can toggle any language / model /
 plugin / god on and off and compare metrics at every step.** Minerva's `Driver` abstraction is the
 first concrete expression of that — the mechanism that drives a planning turn is a selectable

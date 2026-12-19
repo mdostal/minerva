@@ -1,7 +1,7 @@
 # Spike findings — stateless-turn feasibility + minimum reliable model tier
 
 Story: `spike-stateless-model-tier`. All testing via `claude --plugin-dir
-/Users/dostal/Documents/work/dostal/code/plugin-hive-fork` against the local fork checkout, per
+/Users/example/Documents/work/dostal/code/plugin-hive-fork` against the local fork checkout, per
 the epic's own testing-mechanism decision.
 
 ## Headline result: this epic's pre-planning finding was WRONG, and the real cause is more

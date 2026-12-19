@@ -1,7 +1,7 @@
 name: minerva-auto-resume
 title: Minerva AUTO-RESUME
 description: Poll Consus for parked-question answers and automatically resume the Minerva run with the answer.
-target_codebase: /Users/dostal/.minerva/runs/07f8d897-ee95-4ee7-bd9b-f1796cfc8d8f/workspace
+target_codebase: /Users/example/.minerva/runs/07f8d897-ee95-4ee7-bd9b-f1796cfc8d8f/workspace
 methodology: classic
 version_bump: minor
 status: superseded

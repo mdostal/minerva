@@ -59,7 +59,7 @@ description: |
      than today's clear 400.
 
   Note: even with the correct task-type value, this story alone will NOT make `startRun` succeed
-  end-to-end in every environment -- the live test also found the local `claude@mathew.dostal`
+  end-to-end in every environment -- the live test also found the local `claude@demo-lane`
   Heimdall lane reporting `"down"`/`"unconfigured"`, which is a Heimdall-side/deployment-side
   configuration gap outside Minerva's code and explicitly out of scope for this story.
 

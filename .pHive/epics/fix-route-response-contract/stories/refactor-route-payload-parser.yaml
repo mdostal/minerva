@@ -37,7 +37,7 @@ steps:
     agent: developer
 
 context:
-  codebase: /Users/dostal/.minerva/runs/1956b8aa-4d02-4901-977a-0e3fedac37b1/workspace
+  codebase: /Users/example/.minerva/runs/1956b8aa-4d02-4901-977a-0e3fedac37b1/workspace
   tech_stack: {}
   key_files:
     - path: src/driver.ts

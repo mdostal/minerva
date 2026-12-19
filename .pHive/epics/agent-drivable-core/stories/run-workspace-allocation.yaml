@@ -64,7 +64,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/dostal/Documents/work/dostal/code/minerva
+  codebase: /Users/example/Documents/work/dostal/code/minerva
   tech_stack:
     languages: [typescript]
     runtime: "node >=20.19, tsx, child_process for git commands"

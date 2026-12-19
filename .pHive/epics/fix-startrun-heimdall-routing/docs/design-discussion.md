@@ -46,7 +46,7 @@ Delphi, Multica), and the North Star above hedges with "Auriga-style routing" in
 directly — worth resolving, not leaving implicit. Heimdall is confirmed to be its own real,
 standalone Pantheon service, a sibling repo (`pantheon/heimdall`), not a rename or subsystem of
 Auriga. Its own README: *"The health-aware lane gateway for Pantheon. Heimdall watches every
-LLM/runtime lane — a provider × account × runtime triple like claude@mathew.dostal, codex, or
+LLM/runtime lane — a provider × account × runtime triple like claude@demo-lane, codex, or
 gemini-3-pro — reports whether each one is up, down, out of credit, or degraded, and actuates on
 that signal... Today Heimdall is the gateway plus advisory-router half of that vision: it senses
 lane health across 6 providers, actuates by toggling Multica agent concurrency, keeps each
@@ -316,7 +316,7 @@ small, API surface change — anything consuming Minerva's dispatch responses an
 on the current 5 values should be checked for exhaustiveness assumptions.
 
 **Even a fully correct fix does not unblock a live run in this environment today.** The
-live-tested Heimdall instance reports the `claude@mathew.dostal` execution lane as `"down"` /
+live-tested Heimdall instance reports the `claude@demo-lane` execution lane as `"down"` /
 unconfigured. That's a Heimdall-side deployment/config gap, not a Minerva code defect, and it's
 explicitly out of this epic's scope — worth stating plainly so nobody treats "the live re-test in
 §7 still doesn't fully succeed end-to-end" as evidence the code fix failed.
@@ -382,7 +382,7 @@ Unit / existing suite:
 
 Live / integration (secondary, environment-permitting):
   - Once task-type + fail-fast decisions land, re-run the same live black-box startRun invocation used in this epic's research (npx tsx bin/minerva.ts against dev) to confirm the first drive turn now gets PAST resolveRuntimeRoute() -- i.e. either a valid Heimdall route response, or a clean, correctly-labeled error instead of today's UNKNOWN_METHOD-mislabeled throw.
-  - Full end-to-end success (an actual completed turn) is expected to still be blocked by the out-of-scope Heimdall claude@mathew.dostal lane status ("down") -- this is a known, accepted limit on what "verified" can mean for this epic, not a fix failure.
+  - Full end-to-end success (an actual completed turn) is expected to still be blocked by the out-of-scope Heimdall claude@demo-lane lane status ("down") -- this is a known, accepted limit on what "verified" can mean for this epic, not a fix failure.
 ```
 
 ## 8. Scale Assessment

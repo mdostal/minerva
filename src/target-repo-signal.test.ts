@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 test("parseTargetRepoLine: reads the first target_repo: line, case/whitespace tolerant", () => {
-  assert.equal(parseTargetRepoLine("do a thing\n\ntarget_repo: mdostal/cron-maker\n"), "mdostal/cron-maker");
+  assert.equal(parseTargetRepoLine("do a thing\n\ntarget_repo: example-org/cron-maker\n"), "example-org/cron-maker");
   assert.equal(parseTargetRepoLine("Target_Repo:   owner/repo  "), "owner/repo");
   assert.equal(parseTargetRepoLine("no signal here"), null);
   assert.equal(parseTargetRepoLine(""), null);
@@ -38,16 +38,16 @@ test("parseTargetRepoLine: reads the first target_repo: line, case/whitespace to
 });
 
 test("normalizeTargetRepoValue: slug, ssh URL, and https URL all yield owner/repo + repoName", () => {
-  assert.deepEqual(normalizeTargetRepoValue("mdostal/cron-maker"), { slug: "mdostal/cron-maker", repoName: "cron-maker" });
-  assert.deepEqual(normalizeTargetRepoValue("git@github.com:mdostal/cron-maker.git"), { slug: "mdostal/cron-maker", repoName: "cron-maker" });
-  assert.deepEqual(normalizeTargetRepoValue("https://github.com/mdostal/cron-maker"), { slug: "mdostal/cron-maker", repoName: "cron-maker" });
+  assert.deepEqual(normalizeTargetRepoValue("example-org/cron-maker"), { slug: "example-org/cron-maker", repoName: "cron-maker" });
+  assert.deepEqual(normalizeTargetRepoValue("git@github.com:example-org/cron-maker.git"), { slug: "example-org/cron-maker", repoName: "cron-maker" });
+  assert.deepEqual(normalizeTargetRepoValue("https://github.com/example-org/cron-maker"), { slug: "example-org/cron-maker", repoName: "cron-maker" });
 });
 
 test("stampTargetRepo: appends the build-lane signal, never double-stamps, no-op on null slug", () => {
-  assert.equal(stampTargetRepo("id: s1\ntitle: X\n", "mdostal/cron-maker"), "id: s1\ntitle: X\ntarget_repo: mdostal/cron-maker\n");
+  assert.equal(stampTargetRepo("id: s1\ntitle: X\n", "example-org/cron-maker"), "id: s1\ntitle: X\ntarget_repo: example-org/cron-maker\n");
   // already declared -> unchanged
   const already = "id: s1\ntarget_repo: a/b\n";
-  assert.equal(stampTargetRepo(already, "mdostal/cron-maker"), already);
+  assert.equal(stampTargetRepo(already, "example-org/cron-maker"), already);
   // unknown slug -> unchanged
   assert.equal(stampTargetRepo("id: s1\n", null), "id: s1\n");
 });
@@ -159,21 +159,21 @@ function captureClone(value: string): { cloneUrl: string | undefined; calls: str
 
 test("resolveLocalCheckout: clones a bare slug over https by default", () => {
   delete process.env.MINERVA_GIT_CLONE_PROTOCOL;
-  assert.equal(captureClone("mdostal/cron-maker").cloneUrl, "https://github.com/mdostal/cron-maker.git");
+  assert.equal(captureClone("example-org/cron-maker").cloneUrl, "https://github.com/example-org/cron-maker.git");
 });
 
 test("resolveLocalCheckout: clones a bare slug over ssh when MINERVA_GIT_CLONE_PROTOCOL=ssh", () => {
   process.env.MINERVA_GIT_CLONE_PROTOCOL = "ssh";
-  assert.equal(captureClone("mdostal/cron-maker").cloneUrl, "git@github.com:mdostal/cron-maker.git");
+  assert.equal(captureClone("example-org/cron-maker").cloneUrl, "git@github.com:example-org/cron-maker.git");
   process.env.MINERVA_GIT_CLONE_PROTOCOL = "https";
-  assert.equal(captureClone("mdostal/cron-maker").cloneUrl, "https://github.com/mdostal/cron-maker.git");
+  assert.equal(captureClone("example-org/cron-maker").cloneUrl, "https://github.com/example-org/cron-maker.git");
 });
 
 test("resolveLocalCheckout: explicit ssh and https URLs are passed through untouched, whatever the protocol setting", () => {
   const urls = [
-    "git@github.com:mdostal/cron-maker.git",
-    "https://github.com/mdostal/cron-maker",
-    "ssh://git@github.com/mdostal/cron-maker.git",
+    "git@github.com:example-org/cron-maker.git",
+    "https://github.com/example-org/cron-maker",
+    "ssh://git@github.com/example-org/cron-maker.git",
   ];
   for (const protocol of ["https", "ssh"]) {
     process.env.MINERVA_GIT_CLONE_PROTOCOL = protocol;

@@ -37,7 +37,7 @@ steps:
     agent: developer
 
 context:
-  codebase: /Users/dostal/.minerva/runs/07f8d897-ee95-4ee7-bd9b-f1796cfc8d8f/workspace
+  codebase: /Users/example/.minerva/runs/07f8d897-ee95-4ee7-bd9b-f1796cfc8d8f/workspace
   tech_stack: {}
   key_files: []
 

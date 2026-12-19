@@ -1,7 +1,7 @@
 name: agnostic-driver-args
 title: Agnostic CLI Args for Drivers
 description: Refactor Minerva's driver layer to support agnostic arguments and output parsing for opencode and codex, removing hardcoded claude flags.
-target_codebase: /Users/dostal/.minerva/runs/02e0ab45-c5fa-4113-bdeb-cae587723e3f/workspace
+target_codebase: /Users/example/.minerva/runs/02e0ab45-c5fa-4113-bdeb-cae587723e3f/workspace
 methodology: classic
 version_bump: minor
 stories:

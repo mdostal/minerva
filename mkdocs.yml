@@ -14,11 +14,19 @@ site_dir: .docs-site
 
 extra_css:
   - stylesheets/brand.css
+  - stylesheets/motion-kit.css
+# The palette toggle's change runs inside the motion kit's themeWipe (mkdocs_docs/javascripts/theme-wipe.js).
+extra_javascript:
+  - path: javascripts/theme-wipe.js
+    type: module
 
 theme:
   name: material
   logo: assets/icon.svg
   favicon: assets/favicon.ico
+  # false: no Google Fonts request. The landing page uses the system font stack, so the docs do too
+  # (--md-text-font and --md-code-font in stylesheets/brand.css).
+  font: false
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default

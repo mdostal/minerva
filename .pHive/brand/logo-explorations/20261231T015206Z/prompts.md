@@ -80,4 +80,3 @@ Use case: logo-brand. Minerva is a headless planning engine that turns an idea i
 Exact prompt:
 
 Use case: logo-brand. Minerva is a headless planning engine that turns an idea into a spec and dependency-tracked plan, pauses for a human decision, and resumes from disk. Calm, precise, editorial, grown-up identity. Explore a sophisticated small-scale mark, not a cartoon mascot. Midnight navy #1E2A4A, warm ivory #F4E9D8, restrained gold #C99A46. Flat solid shapes, crisp vector-friendly silhouette, centered on plain ivory, no text, no mockup, no gradient, no shadow, no watermark. Direction: Decision path. Candidate: Two offset brackets cradle a small gold diamond at center, a minimal editorial symbol for a decision held safely until ready, compact proportions.
-

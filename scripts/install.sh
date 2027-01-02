@@ -1,49 +1,59 @@
 #!/usr/bin/env bash
-# Minerva one-command installer.
-#
-#   curl -fsSL https://mdostal.github.io/minerva/install.sh | bash
-#
-# This is the CANONICAL copy -- it lives in the repo at scripts/install.sh and gets published
-# as-is to the gh-pages site root. If you're editing the published copy directly, edit here
-# instead and re-publish.
-#
-# Installs the CLI + MCP server, then wires it into whatever AI coding agent CLIs are already on
-# this machine (Claude Code, Codex CLI today) -- `minerva agent init` owns that part and is
-# idempotent, safe to re-run.
-#
-# npm's existing "minerva" is an unrelated, unmaintained package (an old data-visualization tool
-# at infovizconsulting.com) -- same shape of collision the sibling Pantheon project Portunus hit
-# on PyPI, same fix: this installs under package.json's real distribution name,
-# `pantheon-minerva`; the installed command is still just `minerva` (package.json's own `bin`
-# field maps the command name independently of the package name).
-#
-# Not yet published to npm -- installs straight from GitHub until a real npm release ships.
+# Canonical installer; published as-is at the site root after owner approval.
+# Keep the source checkout: npm's global Git install can link into a deleted temp clone.
 set -euo pipefail
 
-REPO="git+https://github.com/mdostal/minerva.git"
+REPO="${MINERVA_INSTALL_REPO:-https://github.com/mdostal/minerva.git}"
+INSTALL_ROOT="${MINERVA_INSTALL_ROOT:-$HOME/.minerva/cli}"
 
-if ! command -v node >/dev/null 2>&1; then
-  echo "error: node (>=20.19) is required and wasn't found on PATH." >&2
+echo 'Minerva runs Claude with bypassPermissions: planning runs skip Claude permission prompts.'
+echo 'Only run it with repositories and tools you trust.'
+
+for tool in node npm git; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    echo "error: $tool is required (Node >=20.19)." >&2
+    exit 1
+  fi
+done
+node -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (major < 20 || (major === 20 && minor < 19)) process.exit(1)' || {
+  echo 'error: Node >=20.19 is required.' >&2
+  exit 1
+}
+
+BIN_DIR="${MINERVA_BIN_DIR:-$(npm prefix --global)/bin}"
+mkdir -p "$INSTALL_ROOT" "$BIN_DIR"
+INSTALL_ROOT="$(cd "$INSTALL_ROOT" && pwd)"
+BIN_DIR="$(cd "$BIN_DIR" && pwd)"
+if [ ! -w "$BIN_DIR" ]; then
+  echo 'error: bin directory is not writable; set MINERVA_BIN_DIR to a writable directory on PATH.' >&2
   exit 1
 fi
+case ":$PATH:" in
+  *":$BIN_DIR:"*) ;;
+  *) echo "error: add $BIN_DIR to PATH before installing (or set MINERVA_BIN_DIR to a directory already on PATH)." >&2; exit 1 ;;
+esac
 
-if ! command -v npm >/dev/null 2>&1; then
-  echo "error: npm is required and wasn't found on PATH." >&2
-  exit 1
-fi
+# Each installation gets its own persistent checkout; never overwrite local edits.
+checkout="$(mktemp -d "$INSTALL_ROOT/install.XXXXXXXX")"
+echo '-- installing into a persistent checkout'
+git clone --depth 1 "$REPO" "$checkout"
+# tsx is a dev dependency used by the CLI. Optional private integrations are not required.
+npm --prefix "$checkout" ci --include=dev --omit=optional
 
-echo "-- installing pantheon-minerva from GitHub"
-npm install --global "$REPO"
+launcher="$(mktemp "$BIN_DIR/.minerva.XXXXXXXX")"
+trap 'rm -f "$launcher"' EXIT
+{
+  printf '#!/usr/bin/env bash\n'
+  printf 'exec node %q %q "$@"\n' "$checkout/node_modules/tsx/dist/cli.mjs" "$checkout/bin/minerva.ts"
+} > "$launcher"
+chmod +x "$launcher"
+# Verify the actual launcher before replacing an existing command.
+printf '%s\n' '{"method":"capabilities"}' | "$launcher"
+mv -f "$launcher" "$BIN_DIR/minerva"
 
-if ! command -v minerva >/dev/null 2>&1; then
-  echo "error: minerva installed but isn't on PATH. Check npm's global bin dir (npm config get prefix) is on \$PATH and re-run." >&2
-  exit 1
-fi
+# curl | bash uses stdin for this script, not for agent setup.
+echo '-- wiring up any agent CLIs already on this machine'
+"$BIN_DIR/minerva" agent init </dev/null
 
-echo "-- wiring up any agent CLIs already on this machine"
-minerva agent init
-
-echo
-echo "Done. 'minerva' is installed and wired into every agent CLI detected above."
-echo "Next: 'minerva agent status' any time to see what's registered, or"
-echo "      https://github.com/mdostal/minerva#readme for the full picture."
+echo "Done. minerva is installed in $BIN_DIR; source is retained in $checkout."
+echo "Run 'minerva agent status' to see registered agents."

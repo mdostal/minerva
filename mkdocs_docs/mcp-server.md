@@ -9,6 +9,8 @@ result/error contract; identical semantics. No new business logic.
 
 ## Quick start: one-command onboarding
 
+**Permission mode:** Minerva runs Claude with `bypassPermissions`, which skips Claude permission prompts during planning. Only use it with repositories and tools you trust.
+
 ```bash
 # Install Minerva AND wire the MCP server into your agent CLIs in one step
 curl -fsSL https://mdostal.github.io/minerva/install.sh | bash

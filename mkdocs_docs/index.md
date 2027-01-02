@@ -22,6 +22,8 @@ the planner: questions go to the decision surface, and the approved epic is hand
 
 ## Get your agent using it in one command
 
+**Permission mode:** Minerva runs Claude with `bypassPermissions`, which skips Claude permission prompts during planning. Only use it with repositories and tools you trust.
+
 ```bash
 curl -fsSL https://mdostal.github.io/minerva/install.sh | bash
 ```

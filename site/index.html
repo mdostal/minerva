@@ -238,6 +238,7 @@ footer p{color:var(--muted);font-size:15px;max-width:42ch;margin-top:12px}
     <p class="eyebrow">The Pantheon's planner · free and open source</p>
     <h1>Turns an idea into a spec and a plan. <em>Headless.</em></h1>
     <p class="dek">Give Minerva an idea and it does the planning for you: it runs your planning tool, <strong>asks only the questions that need a person</strong>, then saves the run to disk and waits, as long as it takes. When the answer arrives it carries on and hands back an epic of dependency-tracked stories. <em>Headless</em> means no terminal session to babysit.</p>
+    <p class="note">Minerva runs Claude with <code>bypassPermissions</code>: planning skips Claude permission prompts. Only use repositories and tools you trust.</p>
     <div class="install">
       <div class="label" id="install-label">Install and wire it into your agent</div>
       <div class="term">
@@ -397,10 +398,10 @@ minerva report --html > report.html   # see the whole instance</pre>
     <div class="trust" id="trust">
       <h3>What the installer changes</h3>
       <ul>
-        <li>Runs <code>npm install --global</code> for <code>pantheon-minerva</code> from GitHub, then <code>minerva agent init</code>.</li>
+        <li>Clones into a persistent directory under <code>~/.minerva/cli</code>, installs dependencies, and puts a launcher in npm’s global bin directory (writable and on PATH), then runs <code>minerva agent init</code>. Use <code>MINERVA_BIN_DIR</code> to choose another writable directory on PATH.</li>
         <li>Registers the MCP server with Claude Code and Codex CLI if present, and copies the <code>minerva-plan</code> skill to <code>~/.claude/skills/</code>.</li>
         <li>Keeps run state under <code>~/.minerva</code> (<code>MINERVA_HOME</code>). The whole script is short and public: <a href="install.sh">install.sh</a>.</li>
-        <li>Undo: <code>npm uninstall --global pantheon-minerva</code> and remove the <code>minerva</code> entry from your harness's MCP list.</li>
+        <li>Undo: remove the <code>minerva</code> launcher and retained checkouts under <code>~/.minerva/cli</code>, and remove the <code>minerva</code> entry from your harness's MCP list.</li>
       </ul>
     </div>
   </div>

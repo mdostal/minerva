@@ -31,9 +31,17 @@ the planner: questions go to the decision surface, and the approved epic is hand
 
 ## Get your agent using it in one command
 
+**Permission mode:** Minerva runs Claude with `bypassPermissions`, which skips Claude permission prompts during planning. Only use it with repositories and tools you trust.
+
 ```bash
 curl -fsSL https://mdostal.github.io/minerva/install.sh | bash
 ```
+
+Keeps a persistent source checkout under `~/.minerva/cli`, installs its dependencies, and places
+a launcher in npm’s global bin directory (which must be writable and on `PATH`). Set
+`MINERVA_BIN_DIR` to use another writable directory already on `PATH`. Re-running creates a new
+checkout and preserves previous ones. To uninstall, remove the `minerva` launcher and retained
+checkouts, and remove Minerva from your agent’s MCP configuration.
 
 Installs the CLI, wires the MCP server into whatever AI coding agent CLIs are already on the
 machine (Claude Code, Codex CLI today), and drops in the `minerva-plan` usage skill — so an agent

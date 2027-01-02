@@ -5,6 +5,8 @@ on `result`, exit `1` on `error`. No server to start.
 
 ## Install
 
+**Permission mode:** Minerva runs Claude with `bypassPermissions`, which skips Claude permission prompts during planning. Only use it with repositories and tools you trust.
+
 ```bash
 npm install
 ```
